@@ -1,4 +1,4 @@
-# Carnet de voyage
+# Mapstep
 ## Mise en ligne
 1. Crée un dépôt sur GitHub.
 2. « Add file » > « Upload files » : glisse le contenu du dossier (tous les fichiers), puis « Commit ».

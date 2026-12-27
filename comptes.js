@@ -140,7 +140,7 @@ const LEGAL='<a href="confidentialite.html" target="_blank" rel="noopener">Confi
 const locked=()=>ACCOUNTS&&!account(),askAccount=()=>!!account()?.out;
 const joinNote=()=>{const n=Object.keys(local()).length;return locked()&&n?`<p><small>${n>1?`Les ${n} voyages de cet appareil rejoindront`:'Le voyage de cet appareil rejoindra'} ton compte.</small></p>`:''};
 function loginPage(){
- V.innerHTML=`<div class="homepage login"><section class="welcome"><h1>Carnet de voyage</h1><p>${ls.get('invitation')?'Un voyage t’attend. Connecte-toi ou crée un compte pour le rejoindre.':'Connecte-toi pour retrouver tes voyages, sur tous tes appareils.'}</p><button class="big" data-a="signin">Se connecter</button><button class="wide" data-a="signup">Créer un compte</button>${joinNote()}<small>${LEGAL}</small></section></div>`;
+ V.innerHTML=`<div class="homepage login"><section class="welcome"><h1>Mapstep</h1><p>${ls.get('invitation')?'Un voyage t’attend. Connecte-toi ou crée un compte pour le rejoindre.':'Connecte-toi pour retrouver tes voyages, sur tous tes appareils.'}</p><button class="big" data-a="signin">Se connecter</button><button class="wide" data-a="signup">Créer un compte</button>${joinNote()}<small>${LEGAL}</small></section></div>`;
 }
 /* une fois connecté : l'invitation reçue avant la connexion est suivie */
 const entered=text=>()=>{const h=ls.get('invitation');localStorage.removeItem('invitation');if(h)join(h).then(k=>k&&open_(k));else if(text)toast(text)};
