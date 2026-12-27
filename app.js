@@ -277,12 +277,6 @@ const goto_=(s,mode='transit')=>`https://www.google.com/maps/dir/?api=1&destinat
 
 const checks=()=>ls.get('check-'+id,[]);
 const resa=(d,s)=>`resa|${d.date}|${s.name}|${s.booking}`;
-function converter(cur){
- const G=$('#g'),E=$('#e'),num=x=>parseFloat(x.value.replace(',','.'))||0;let r=ls.get('rate-'+cur,T.rate||0);
- const ge=()=>E.value=r?(num(G)*r).toFixed(2).replace('.',','):'',info=t=>$('#info')&&($('#info').textContent=r?`1 ${cur} = ${String(+(+r).toPrecision(4)).replace('.',',')} € (${t})`:'Taux inconnu, à saisir.');
- G.oninput=V.ge=ge;E.oninput=()=>G.value=r?(num(E)/r).toFixed(2).replace('.',','):'';ge();info('taux enregistré, à vérifier');
- fetch(`https://api.frankfurter.app/latest?from=${encodeURIComponent(cur)}&to=EUR`).then(x=>x.json()).then(j=>{if(!(j.rates?.EUR>0))return;ls.set('rate-'+cur,j.rates.EUR);if($('#g')!==G)return;r=j.rates.EUR;ge();info('mis à jour le '+fr(j.date,{day:'numeric',month:'long'}))}).catch(()=>{});
-}
 
 /* partage */
 const pipe=(data,Stream)=>new Response(new Blob([data]).stream().pipeThrough(new Stream('deflate-raw')));
@@ -320,7 +314,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  quick:()=>form('Ajouter plusieurs lieux',[['list','Un lieu par ligne, avec l’heure si tu veux (10:00 Musée d’art)','','area']],x=>quick(d,x.list),'','Ajouter'),
  dup:()=>form('Dupliquer',[['name','Nom de la copie',T.name+' (copie)'],['start','Nouvelle date de départ',T.days[0].date,'date']],duplicate,'','Créer la copie'),
  backup:()=>{download(local(),'mes-voyages-'+iso(new Date())+'.json');ls.set('backup',iso(new Date()));home()},restore,
- rate:()=>form('Taux de change',[['r','Combien d’euros pour 1 '+esccurOf()+' ?']],x=>{const r=parseFloat(x.r.replace(',','.'));if(r>0){ls.set('rate-'+curOf(),r);render()}}),
+ rate:()=>form('Taux de change',[['r','Combien d’euros pour 1 '+esc(convCur())+' ?']],x=>{const r=parseFloat(x.r.replace(',','.'));if(r>0){ls.set('rate-'+convCur(),r);render()}}),
  offline,
  share,amt:()=>{$('#g').value=v;V.ge()},
  export:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(T,null,1)],{type:'application/json'}));a.download=(published[id]?id:'voyage-'+T.days[0].date)+'.json';a.click()},
