@@ -145,7 +145,7 @@ function personForm(u){
  form('Participant',[['name','Prénom',p.name],{html:`<label class="check"><input type="checkbox" name="me" ${p===myself()?'checked':''}><span>C’est moi</span></label>`}],v=>{
   const n=v.name.trim().slice(0,30);if(folk().some(x=>x!==p&&norm(x.name)===norm(n)))return toast(`« ${n} » participe déjà.`);
   if(v.me)ls.set('moi-'+id,u);else if(ls.get('moi-'+id,'')===u)ls.set('moi-'+id,'');
-  if(n&&n!==p.name){p.name=n;save()}render()},usedIn(u)?'<p><small>Présent dans des dépenses : impossible de le retirer.</small></p>':`<button type="button" class="ghost danger" data-a="delperson" data-v="${esc(u)}">Retirer</button>`);
+  if(n&&n!==p.name){p.name=n;save()}render()},usedIn(u)?'<p><small>Présent dans des dépenses : retrait impossible.</small></p>':`<button type="button" class="ghost danger" data-a="delperson" data-v="${esc(u)}">Retirer</button>`);
 }
 
 /* ---- saisie ---- */

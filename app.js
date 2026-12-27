@@ -3,7 +3,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const ls={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{alert('Enregistrement impossible sur cet appareil.');return false}}};
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const day_=s=>new Date(s+'T12:00'),add=(s,n)=>{const d=day_(s);d.setDate(d.getDate()+n);return iso(d)};
-const fr=(s,o={weekday:'long',day:'numeric',month:'long'})=>day_(s).toLocaleDateString('fr-FR',o);
+const fr=(s,o={weekday:'long',day:'numeric',month:'long'})=>day_(s).toLocaleDateString('fr-FR',o).replace(/(^|\s)1(?=\s|$)/,'$11er');
 const cats=['Visite','Musée','Activité','Restaurant','Pause','Transport','Hôtel','Logement'],colors=['#b8382d','#2f4a7a','#8a5a00','#0b7285','#8f2f6b'];
 let published={},T=null,id='',secret=null,tab='jour',sel='',edit=false,sim=iso(new Date());
 const local=()=>ls.get('trips',{});
@@ -133,6 +133,8 @@ function form(title,fields,done,extra='',ok='Enregistrer'){
  const more=fields.some(f=>f.more);
  S.innerHTML=`<form><h2 tabindex="-1" autofocus>${title}</h2>${fields.map(f=>{if(f.more)return`<details class="more" ${f.open?'open':''}><summary>${f.more}</summary>`;if(f.html)return f.html;const[k,l,v='',type='text',hint='']=f;return`<div class="field"><span>${l}</span>${type==='stay'?stepper(v):type==='walk'?chips(k,WALKS.map(x=>[String(x),mins(x)]),String(walkMax())):type==='cats'?chips(k,cats.filter(x=>x!=='Logement'||x===v).map(x=>[x,x]),v):type==='when'?whenField(v):type==='days'?chips(k,[...T.days.map(x=>[fr(x.date),fr(x.date,{weekday:'short',day:'numeric'})]),['envie','Mes envies']],v):Array.isArray(type)?chips(k,type.map(x=>[x,x]),v):type==='area'?`<textarea name="${k}" rows="3">${esc(v)}</textarea>`:type==='city'||type==='air'?`<input name="${k}" data-addr="${type}" value="${esc(v)}" autocomplete="off" ${type==='city'?'required':''} placeholder="Tape le nom de la ville"><div class="sugg"></div>`:type==='place'?`<input name="${k}" data-addr="place" data-place value="${esc(v)}" autocomplete="off" required placeholder="Nom du lieu"><div class="sugg"></div>`:type==='addr'?`<input name="${k}" data-addr value="${esc(v)}" autocomplete="off" placeholder="Commence à écrire…"><div class="sugg"></div>`:`<input name="${k}" type="${type}" value="${esc(v)}" ${k==='name'?'required':''} placeholder="${esc(hint)}">`}</div>`}).join('')}${more?'</details>':''}<div class="foot"><button class="big">${ok}</button></div>${extra}<button type="button" class="ghost" data-a="close">Annuler</button></form>`;
  S.querySelector('form').onsubmit=e=>{e.preventDefault();S.close();done(Object.fromEntries(new FormData(e.target)),geo)};
+ /* chaque champ porte son nom pour les lecteurs d'écran */
+ S.querySelectorAll('.field').forEach(f=>{const n=f.querySelector('span')?.textContent,c=f.querySelector('input:not([type=radio]):not([type=checkbox]),textarea');if(c&&!c.getAttribute('aria-label')&&!c.labels?.length)c.setAttribute('aria-label',n);const g=f.querySelector('.chips');if(g){g.setAttribute('role','group');g.setAttribute('aria-label',n)}});
  S.staying=null;const geo={};S.querySelectorAll('[data-addr]').forEach(i=>suggest(i,geo));
  S.showModal();
 }
@@ -255,7 +257,7 @@ S.addEventListener('click',e=>{if(downOut&&outside(e)&&(!typed()||confirm('Quitt
 let timerToast;
 function toast(msg,before){
  document.querySelector('#toast')?.remove();clearTimeout(timerToast);
- const el=document.createElement('div'),b=document.createElement('button'),trip=T;el.id='toast';el.textContent=msg;b.textContent=before?'Annuler':'OK';
+ const el=document.createElement('div'),b=document.createElement('button'),trip=T;m=document.createElement('span');el.id='toast';m.textContent=msg;el.append(m);b.textContent=before?'Annuler':'OK';
  b.onclick=()=>{el.remove();if(!before||T!==trip)return;if(typeof before==='function')return before();T.days=before;save();render()};el.append(b);(S.open?S:document.body).append(el);timerToast=setTimeout(()=>el.remove(),7000);
 }
 S.addEventListener('close',()=>{const e=$('#toast');if(e&&S.contains(e))document.body.append(e)});

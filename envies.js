@@ -8,7 +8,9 @@ function nearStep(d,w){
  if(!placed(w))return null;
  return d.steps.map((s,i)=>placed(s)&&!sleeps(s)&&s.cat!=='Transport'?{s,i,d,km:km(s,w)}:null).filter(x=>x&&x.km<=.95).sort((a,b)=>a.km-b.km)[0]||null;
 }
-const nearDay=w=>T.days.filter(d=>d.date>=sim).map(d=>nearStep(d,w)).filter(Boolean).sort((a,b)=>a.km-b.km)[0]||null;
+/* une journée finie ne propose plus rien */
+const dayOver=d=>d.date<sim||d.date===sim&&d.steps.length>0&&pastCount(d)===d.steps.length;
+const nearDay=w=>T.days.filter(d=>!dayOver(d)).map(d=>nearStep(d,w)).filter(Boolean).sort((a,b)=>a.km-b.km)[0]||null;
 const nearText=n=>`à ${n.km<.05?'deux pas':mins(Math.max(1,Math.round(n.km*1.3*13)))+' à pied'} de « ${n.s.name} »`;
 const shortDay=x=>fr(x,{weekday:'long',day:'numeric'});
 function wishBox(){
@@ -16,7 +18,7 @@ function wishBox(){
 }
 /* envies proches des étapes d'une journée */
 function dayWishes(d){
- if(d.date<sim)return'';const l=wishes().map((w,i)=>({w,i,n:nearStep(d,w)})).filter(x=>x.n).sort((a,b)=>a.n.km-b.n.km).slice(0,3);
+ if(dayOver(d))return'';const l=wishes().map((w,i)=>({w,i,n:nearStep(d,w)})).filter(x=>x.n).sort((a,b)=>a.n.km-b.n.km).slice(0,3);
  return l.length?`<div class="nearby"><h3>Envies tout près</h3>${l.map(({w,i,n})=>`<div class="hint"><span><b>${esc(w.name)}</b><small>${esc(cap(nearText(n)))}</small></span><button data-a="placewish" data-v="${i}" data-d="${d.date}">Ajouter</button></div>`).join('')}</div>`:'';
 }
 function wishSheet(i){
