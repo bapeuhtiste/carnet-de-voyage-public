@@ -135,7 +135,7 @@ function vaultSoon(){if(!account())return;clearTimeout(vaultTimer);vaultTimer=se
 function clearDevice(){clearTimeout(vaultTimer);closeStream();for(const k of Object.keys(localStorage))if(/^(check|versions|journal|pw)-/.test(k)||['trips','sync','compte','last','prenom','backup'].includes(k))localStorage.removeItem(k);idToken=null;vaultState='';keepCopies()}
 
 /* ---- écrans ---- */
-const LEGAL='<a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a>';
+const LEGAL='<a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a> · <a href="mentions-legales.html" target="_blank" rel="noopener">Mentions légales</a>';
 /* le compte est l'entrée de l'app : sans lui, seul l'écran de connexion s'affiche. Session finie : les voyages restent visibles */
 const locked=()=>ACCOUNTS&&!account(),askAccount=()=>!!account()?.out;
 const joinNote=()=>{const n=Object.keys(local()).length;return locked()&&n?`<p><small>${n>1?`Les ${n} voyages de cet appareil rejoindront`:'Le voyage de cet appareil rejoindra'} ton compte.</small></p>`:''};
