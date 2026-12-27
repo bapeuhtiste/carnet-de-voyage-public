@@ -306,7 +306,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  del:()=>{{const before=structuredClone(T.days);d.steps.splice(d.steps.indexOf(S.current.s),1);S.close();save();render();toast('Étape supprimée.',before)}},
  up:()=>move(d.steps,+v,+v-1),down:()=>move(d.steps,+v,+v+1),
  title:()=>form('Titre de la journée',[['title','Titre',d.title]],x=>{d.title=x.title;save();render()}),
- item:()=>form('À préparer',[['name','Quoi ?']],x=>{T.checklist.push(x.name);save();render()},'','Ajouter'),
+ item:()=>form('À préparer',[['list','Quoi ? Un élément par ligne','','area']],x=>{const l=[...new Set(x.list.split('\n').map(y=>y.trim()).filter(Boolean))].filter(y=>!T.checklist.includes(y));if(!l.length)return;T.checklist.push(...l);save();render()},'','Ajouter'),
  delitem:()=>{const[x]=T.checklist.splice(+v,1);save();render();toast(`« ${x} » retiré.`,()=>{T.checklist.splice(+v,0,x);save();render()})},
  info:()=>{const o=T.info[+v];form('Info pratique',[['name','Titre',o?.title],['text','Détails (pas de code secret ici)',o?.text,'area']],x=>{const n={...o,title:x.name,text:x.text};o?T.info[+v]=n:T.info.push(n);save();render()},'',o?'Enregistrer':'Ajouter')},
  unlock:()=>form('Mot de passe',[['pw','Mot de passe','','password']],async x=>{try{await unlock(x.pw);ls.set('pw-'+id,x.pw);render()}catch{toast('Mot de passe incorrect.')}}),

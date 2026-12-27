@@ -52,11 +52,30 @@ function convTool(){
  return[`<div class="conv"><h2>Convertisseur</h2><label class="field"><span>Monnaie</span><select id="convcur">${curOptions(cur,[cur,curOf(),...CURS].filter(x=>x!=='EUR'))}</select></label><div class="two"><label class="field"><span>${esc(cur)}</span><input id="g" inputmode="decimal" value="10"></label><label class="field"><span>EUR</span><input id="e" inputmode="decimal"></label></div><div class="row">${[5,10,20,50].map(x=>`<button data-a="amt" data-v="${x}">${x}</button>`).join('')}<button data-a="rate">Changer le taux</button></div><small id="info"></small></div>`];
 }
 document.addEventListener('change',e=>{if(e.target.id==='convcur'&&T){convPick[id]=e.target.value;render()}});
+/* taux du jour en euros {rate,date}, gardé une heure ; deux adresses du même service, la seconde en secours */
+const dayRates={};
+function dayRate(cur){
+ const old=dayRates[cur];if(old&&Date.now()-old.at<36e5)return old.p;
+ const c=encodeURIComponent(cur),get=u=>{const a=new AbortController(),t=setTimeout(()=>a.abort(),6000);return fetch(u,{signal:a.signal}).then(x=>{if(!x.ok)throw Error(x.status);return x.json()}).finally(()=>clearTimeout(t))},ok=(rate,date)=>{if(!(rate>0)||!Number.isFinite(rate)||!/^\d{4}-\d\d-\d\d$/.test(date))throw Error('taux');ls.set('rate-'+cur,rate);return{rate,date}};
+ const p=get(`https://api.frankfurter.dev/v2/rate/${c}/EUR`).then(j=>ok(j.rate,j.date)).catch(()=>get(`https://api.frankfurter.app/latest?from=${c}&to=EUR`).then(j=>ok(j.rates?.EUR,j.date)));
+ dayRates[cur]={at:Date.now(),p};p.catch(()=>{delete dayRates[cur]});return p;
+}
 function converter(cur){
  const G=$('#g'),E=$('#e'),num=x=>amount(x.value)||0;let r=knownRate(cur);
  const ge=()=>E.value=r?(num(G)*r).toFixed(2).replace('.',','):'',info=t=>$('#info')&&($('#info').textContent=r?`1 ${cur} = ${String(+(+r).toPrecision(4)).replace('.',',')} € (${t})`:'Taux inconnu, à saisir.');
  G.oninput=V.ge=ge;E.oninput=()=>G.value=r?(num(E)/r).toFixed(2).replace('.',','):'';ge();info('taux enregistré, à vérifier');
- fetch(`https://api.frankfurter.app/latest?from=${encodeURIComponent(cur)}&to=EUR`).then(x=>x.json()).then(j=>{if(!(j.rates?.EUR>0))return;ls.set('rate-'+cur,j.rates.EUR);if($('#g')!==G)return;r=j.rates.EUR;ge();info('mis à jour le '+fr(j.date,{day:'numeric',month:'long'}))}).catch(()=>{});
+ dayRate(cur).then(x=>{if($('#g')!==G)return;r=x.rate;if(document.activeElement===E)E.oninput();else ge();info('mis à jour le '+fr(x.date,{day:'numeric',month:'long'}))}).catch(()=>{});
+}
+const payLines=(pay,me)=>pay.map(x=>`<div class="hint"><span><b>${x.from===me?.uid?'Tu dois':esc(whoIs(x.from))+(x.to===me?.uid?' te doit':' doit')} ${cash(x.n)}${x.to===me?.uid?'':` à ${esc(whoIs(x.to))}`}</b></span><button data-a="paid" data-v="${esc([x.from,x.to,x.n].join('|'))}">C’est remboursé</button></div>`).join('');
+/* rappel des comptes une fois le voyage terminé */
+function lastBills(){
+ const me=myself();if(folk().length<2||!bills().length)return'';const pay=settle(balances()),mine=me?pay.filter(x=>x.from===me.uid||x.to===me.uid):pay;
+ return`<h2>Les comptes</h2>${mine.length?payLines(mine,me):`<p>${me&&pay.length?'Tu es à l’équilibre.':'Tout le monde est à l’équilibre.'}</p>`}<button class="plain" data-a="tobills">Voir les dépenses ${ic('next',18)}</button>`;
+}
+/* récapitulatif en texte, pour un message */
+function recapText(){
+ const all=bills().filter(c=>c.kind!=='remb'),pay=settle(balances());
+ return[`${T.name} : ${cash(all.reduce((n,c)=>n+c.sum.eur,0))} dépensés`,...(pay.length?pay.map(x=>`${whoIs(x.from)} doit ${cash(x.n)} à ${whoIs(x.to)}`):['Tout le monde est à l’équilibre.'])].join('\n');
 }
 function billTool(){
  const l=folk(),all=bills(),me=myself(),b=balances(),pay=settle(b),spent=all.filter(c=>c.kind!=='remb'),total=spent.reduce((n,c)=>n+c.sum.eur,0);
@@ -69,8 +88,8 @@ function billTool(){
  return[`<h2>Dépenses</h2>${l.length?`${status}
   ${total?`<p class="sub">${cash(total)} dépensés au total${me&&l.length>1?`, dont ${cash(part)} pour toi`:''}</p>`:''}
   <button class="big" data-a="costnew">${ic('more',20)} Ajouter une dépense</button>
-  ${l.length>1&&all.length?`<h3>Qui doit combien à qui</h3>${pay.length?pay.map((x,i)=>`<div class="hint"><span><b>${x.from===me?.uid?'Tu dois':esc(whoIs(x.from))+(x.to===me?.uid?' te doit':' doit')} ${cash(x.n)}${x.to===me?.uid?'':` à ${esc(whoIs(x.to))}`}</b></span><button data-a="paid" data-v="${esc([x.from,x.to,x.n].join('|'))}">C’est remboursé</button></div>`).join(''):'<p>Tout le monde est à l’équilibre.</p>'}
-  <h3>Équilibre de chacun</h3><dl class="balance">${l.map(p=>`<div><dt>${you(p)}</dt><dd class="${b[p.uid]>0?'plus':b[p.uid]<0?'minus':''}">${cash(b[p.uid],'EUR',{signDisplay:'exceptZero'})}</dd></div>`).join('')}</dl><button class="plain" data-a="repay">${ic('more',18)} Noter un autre remboursement</button>`:''}
+  ${l.length>1&&all.length?`<h3>Qui doit combien à qui</h3>${pay.length?payLines(pay,me):'<p>Tout le monde est à l’équilibre.</p>'}
+  <h3>Équilibre de chacun</h3><dl class="balance">${l.map(p=>`<div><dt>${you(p)}</dt><dd class="${b[p.uid]>0?'plus':b[p.uid]<0?'minus':''}">${cash(b[p.uid],'EUR',{signDisplay:'exceptZero'})}</dd></div>`).join('')}</dl><button class="plain" data-a="repay">${ic('more',18)} Noter un autre remboursement</button><button class="wide" data-a="recap">${ic('people',20)} Envoyer le récapitulatif</button>`:''}
   ${lineBtn('folk','people','Participants',l.map(you).join(', '))}
   ${SYNC&&!shared(id)&&l.length>1?lineBtn('group','people','Noter à plusieurs','Invite les membres : chacun ajoute ses dépenses depuis son téléphone.'):''}`
   :`<p>Note qui a payé quoi pendant le voyage. Mapstep calcule qui doit combien à qui.</p><button class="big" data-a="addfolk">Commencer</button>`}`,
@@ -110,14 +129,15 @@ const putBill=c=>{const l=T.costs??=[],i=l.findIndex(x=>x.uid===c.uid);if(i<0)l.
 const wrong=t=>{const e=$('#costerr');e.textContent=t;e.hidden=false;e.scrollIntoView({block:'center'})};
 const errorLine={html:'<p class="warn" id="costerr" role="alert" hidden></p>'},dropBtn=c=>c?`<button type="button" class="ghost danger" data-a="delcost" data-v="${esc(c.uid)}">Supprimer</button>`:'';
 const plainNumber=(n,cur)=>(n/10**digits(cur)).toFixed(digits(cur)).replace('.',',').replace(/,0+$/,'');
-function costForm(c){
+/* « near » : étape du programme d'où vient la dépense */
+function costForm(c,near){
  const l=folk(),last=bills().find(x=>x.kind!=='remb'),cur0=c?.sum.cur||last?.sum.cur||(CURS.includes(curOf())?curOf():'EUR'),mode0=c?.split.mode||'egal',old=c?.split.parts,opts=curOptions(cur0,['EUR',curOf(),cur0,...CURS]);
  const val=p=>!old?mode0==='parts'?'1':'':!old[p.uid]?'':mode0==='parts'?String(old[p.uid]/100).replace('.',','):mode0==='montants'?plainNumber(old[p.uid],cur0):'';
- form(c?'Modifier la dépense':'Nouvelle dépense',[['name','Quoi ?',c?.what,'text','Restaurant, taxi, courses…'],
+ form(c?'Modifier la dépense':'Nouvelle dépense',[['name','Quoi ?',c?.what||near?.what,'text','Restaurant, taxi, courses…'],
   {html:`<div class="field"><span>Combien ?</span><div class="money"><input name="n" inputmode="decimal" autocomplete="off" required aria-label="Montant" placeholder="0" value="${c?plainNumber(c.sum.n,c.sum.cur):''}"><select name="cur" aria-label="Monnaie">${opts}</select></div><label class="rate" hidden><span></span><input name="rate" inputmode="decimal" autocomplete="off"><span>€</span></label><small id="ineur"></small></div>`},
   {html:`<div class="field"><span>Payé par</span>${chips('by',l.map(p=>[p.uid,p.name]),c?.by||myself()?.uid||l[0].uid)}</div>`},
   {html:`<div class="field"><span>Pour qui ?</span>${chips('mode',[['egal','À égalité'],['parts','En parts'],['montants','Montants']],mode0)}<div class="whos">${l.map((p,i)=>`<div><label><input type="checkbox" name="w${i}" ${!old||old[p.uid]?'checked':''}><span>${esc(p.name)}</span></label><input name="x${i}" inputmode="decimal" autocomplete="off" aria-label="${esc(p.name)}" placeholder="0" value="${val(p)}"><output></output></div>`).join('')}</div><small id="left"></small></div>`},
-  ['date','Date',c?.date||today_(),'date'],errorLine],()=>{},dropBtn(c));
+  ['date','Date',c?.date||near?.date||today_(),'date'],errorLine],()=>{},dropBtn(c));
  const f=S.querySelector('form'),E=f.elements,rateBox=f.querySelector('.rate');let touched_=false,seen_=cur0;
  const mode=()=>f.querySelector('[name=mode]:checked').value,unit=x=>10**digits(x);
  function read(){
@@ -134,7 +154,7 @@ function costForm(c){
  /* taux : celui de la dépense, sinon le dernier connu, puis celui du jour si le réseau répond */
  function rateFor(cur){
   const kept=c?.sum.cur===cur&&c.sum.rate,known=kept||knownRate(cur);touched_=false;E.rate.value=known?String(+(+known).toPrecision(6)).replace('.',','):'';if(kept||cur==='EUR')return;
-  fetch(`https://api.frankfurter.app/latest?from=${encodeURIComponent(cur)}&to=EUR`).then(x=>x.json()).then(j=>{if(!(j.rates?.EUR>0))return;ls.set('rate-'+cur,j.rates.EUR);if(touched_||!f.isConnected||E.cur.value!==cur)return;E.rate.value=String(j.rates.EUR).replace('.',',');draw()}).catch(()=>{});
+  dayRate(cur).then(x=>{if(touched_||!f.isConnected||E.cur.value!==cur)return;E.rate.value=String(+x.rate.toPrecision(6)).replace('.',',');draw()}).catch(()=>{});
  }
  let was=mode0;
  f.addEventListener('input',e=>{
@@ -164,6 +184,9 @@ function repayForm(c){
 /* retire une dépense, avec annulation */
 function dropBill(u){const c=(T.costs||[]).find(x=>x.uid===u);if(!c)return;T.costs=T.costs.filter(x=>x!==c);save();render();toast(c.kind==='remb'?'Remboursement supprimé.':'Dépense supprimée.',()=>putBill(c))}
 const toolActions={
+ tobills:()=>{tab='outils';tool='depenses';render();scrollTo(0,0)},
+ stepcost:()=>{const{s,d}=S.staying||{};if(!s)return;S.close();costForm(null,{what:s.name,date:d.date<today_()?d.date:today_()})},
+ recap:()=>{const text=recapText();if(navigator.share)navigator.share({text}).catch(()=>{});else navigator.clipboard.writeText(text).then(()=>toast('Récapitulatif copié.')).catch(()=>toast('Copie impossible sur cet appareil.'))},
  tool:(b,v)=>{tool=v;render();scrollTo(0,0)},
  costnew:()=>costForm(),cost:(b,v)=>{const c=bills().find(x=>x.uid===v);if(c)(c.kind==='remb'?repayForm:costForm)(c)},
  delcost:(b,v)=>{S.close();dropBill(v)},
