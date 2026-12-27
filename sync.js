@@ -128,19 +128,19 @@ async function startGroup(b){
  catch(e){console.warn(e);b.disabled=false;b.textContent='Réessayer';toast('Impossible de créer le partage. Vérifie ta connexion.')}
 }
 async function join(text){
- const m=String(text).match(/#g=([a-f0-9]{32})\.([\w-]{43})/);if(!m)return alert('Ce lien d’invitation est incomplet.');
+ const m=String(text).match(/#g=([a-f0-9]{32})\.([\w-]{43})/);if(!m)return toast('Ce lien d’invitation est incomplet.');
  const s={id:m[1],key:m[2].replace(/-/g,'+').replace(/_/g,'/')+'='},had=Object.entries(syncs()).find(([k,x])=>x.id===s.id&&local()[k]);if(had)return had[0];
- try{const r=await call(s.id);if(!r.ok)throw Error(r.status);const x=await r.json();if(!x)return alert('Ce partage n’existe plus.');
-  const{by,...d}=await unseal(s,x.d);if(!confirm(`Rejoindre le voyage « ${d.trip.name} » ?`))return;
+ try{const r=await call(s.id);if(!r.ok)throw Error(r.status);const x=await r.json();if(!x)return toast('Ce partage n’existe plus.');
+  const{by,...d}=await unseal(s,x.d);if(!confirm(`Rejoindre le voyage « ${d.trip.name} » ?`))return;
   const k='g'+s.id.slice(0,12),l=local();l[k]=d.trip;if(!ls.set('trips',l))return;ls.set('check-'+k,d.resas);setSync(k,{...s,n:x.n,base:d,dirty:false});if(!myName())setName(prompt('Ton prénom, pour que les autres sachent qui modifie (facultatif) :'));return k}
- catch(e){console.warn(e);alert('Impossible de rejoindre ce voyage. Vérifie ta connexion et le lien.')}
+ catch(e){console.warn(e);toast('Impossible de rejoindre ce voyage. Vérifie ta connexion et le lien.')}
 }
 const groupActions={
  group:groupSheet,startgroup:startGroup,
  copyinvite:b=>navigator.clipboard.writeText(S.querySelector('textarea').value).then(()=>b.textContent='Copié ✓').catch(()=>S.querySelector('textarea').select()),
- sendinvite:()=>navigator.share({title:T.name,text:`Rejoins le voyage « ${T.name} »`,url:S.querySelector('textarea').value}).catch(()=>{}),
+ sendinvite:()=>navigator.share({title:T.name,text:`Rejoins le voyage « ${T.name} »`,url:S.querySelector('textarea').value}).catch(()=>{}),
  leavegroup:()=>{if(!confirm('Quitter le groupe ? Tes prochaines modifications ne seront plus partagées.'))return;setSync(id);closeStream();S.close();render()},
  endgroup:async()=>{if(!confirm('Arrêter le partage pour tous les membres ? Chacun gardera sa copie.'))return;
-  try{const r=await call(syncs()[id].id,null,'DELETE');if(!r.ok)throw Error(r.status);setSync(id);closeStream();S.close();render();toast('Partage arrêté pour tous.')}catch{alert('Impossible pour le moment. Vérifie ta connexion.')}},
- join:()=>form('Rejoindre un voyage',[['link','Colle ici le lien d’invitation']],async x=>{const k=await join(x.link);if(k)open_(k)})
+  try{const r=await call(syncs()[id].id,null,'DELETE');if(!r.ok)throw Error(r.status);setSync(id);closeStream();S.close();render();toast('Partage arrêté pour tous.')}catch{toast('Impossible pour le moment. Vérifie ta connexion.')}},
+ join:()=>form('Rejoindre un voyage',[['link','Colle ici le lien d’invitation']],async x=>{const k=await join(x.link);if(k)open_(k)},'','Rejoindre')
 };

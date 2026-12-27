@@ -77,6 +77,8 @@ const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLo
 const airports=q=>{q=norm(q).split(',')[0];return q.length<2?[]:AIR.filter(a=>norm(a.city).startsWith(q)||norm(a.label).includes(q)||norm(a.code)===q)};
 const MONEY={GB:'GBP',US:'USD',CH:'CHF',JP:'JPY',CA:'CAD',DK:'DKK',SE:'SEK',NO:'NOK',IS:'ISK',CZ:'CZK',PL:'PLN',HU:'HUF',RO:'RON',MA:'MAD',TN:'TND',TR:'TRY',AE:'AED',AU:'AUD',NZ:'NZD',CN:'CNY',HK:'HKD',TH:'THB',SG:'SGD',IN:'INR',BR:'BRL',MX:'MXN',ZA:'ZAR',EG:'EGP',ID:'IDR',KR:'KRW',IL:'ILS',VN:'VND',AL:'ALL',BA:'BAM',MK:'MKD',RS:'RSD',MD:'MDL',UA:'UAH',GE:'GEL',AM:'AMD',AZ:'AZN',RU:'RUB',LI:'CHF',GI:'GIP',AR:'ARS',CL:'CLP',CO:'COP',PE:'PEN',BO:'BOB',UY:'UYU',PY:'PYG',EC:'USD',SV:'USD',PA:'USD',PR:'USD',CR:'CRC',GT:'GTQ',HN:'HNL',NI:'NIO',CU:'CUP',DO:'DOP',JM:'JMD',BS:'BSD',BB:'BBD',TT:'TTD',BZ:'BZD',DZ:'DZD',LY:'LYD',SN:'XOF',CI:'XOF',BJ:'XOF',TG:'XOF',ML:'XOF',BF:'XOF',NE:'XOF',CM:'XAF',GA:'XAF',CG:'XAF',TD:'XAF',KE:'KES',TZ:'TZS',UG:'UGX',RW:'RWF',ET:'ETB',GH:'GHS',NG:'NGN',MG:'MGA',MU:'MUR',SC:'SCR',NA:'NAD',BW:'BWP',ZM:'ZMW',MZ:'MZN',CV:'CVE',JO:'JOD',LB:'LBP',SA:'SAR',QA:'QAR',KW:'KWD',BH:'BHD',OM:'OMR',IR:'IRR',IQ:'IQD',PK:'PKR',LK:'LKR',NP:'NPR',BD:'BDT',MV:'MVR',BT:'BTN',MM:'MMK',KH:'KHR',LA:'LAK',MY:'MYR',PH:'PHP',TW:'TWD',MO:'MOP',MN:'MNT',KZ:'KZT',UZ:'UZS',KG:'KGS',BN:'BND',FJ:'FJD',PF:'XPF',NC:'XPF',WS:'WST',VU:'VUV'};
 'FR BE DE ES IT PT NL IE AT GR FI LU CY MT SK SI EE LV LT HR BG ME XK GP MQ RE GF YT AD MC SM VA'.split(' ').forEach(c=>MONEY[c]='EUR');
+/* monnaie du voyage ; les anciens voyages à Londres n'en ont pas */
+const curOf=()=>T.currency||(norm(T.city)==='londres'||T.days.some(d=>d.steps.some(s=>placed(s)&&inLondon(s)))?'GBP':'EUR');
 const KIND_OF={};for(const[c,l]of Object.entries({Restaurant:'restaurant cafe pub bar fast_food food_court ice_cream bakery biergarten',Musée:'museum gallery',Hôtel:'hotel hostel guest_house',Pause:'park garden',Transport:'station aerodrome'}))l.split(' ').forEach(x=>KIND_OF[x]=c);
 const photon=async(q,more='')=>(await json(`https://photon.komoot.io/api/?limit=5&lang=fr${more}&q=${encodeURIComponent(q)}`,8000)).features.map(f=>{const p=f.properties;return{name:p.name,cat:KIND_OF[p.osm_value],cc:p.countrycode,lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0],label:[...new Set([p.name,[p.housenumber,p.street].filter(Boolean).join(' '),[p.postcode,p.city].filter(Boolean).join(' '),p.country].filter(Boolean))].join(', ')}});
 /* secours, seulement à la demande : ce service n'accepte pas la recherche à chaque lettre */
@@ -107,7 +109,7 @@ function suggest(input,geo){
     if(me===n)r.length?show(r):say(NONE,q)}
    catch{if(me===n)say(navigator.onLine?'La recherche ne répond pas.':'Pas de réseau : la recherche reprendra plus tard.',navigator.onLine?q:'')}finally{clearTimeout(wait)}},350)};
 }
-const travelFields=(t={})=>[['hotel','Nom de l’hôtel',t.hotel],['hotelAddr','Adresse de l’hôtel',t.hotelAddr,'addr'],['from','Aéroport de départ',t.from??ls.get('airport',''),'air'],['to','Aéroport d’arrivée',t.to,'air'],['dep','Aller : heure de départ',t.dep,'time'],['arr','Aller : heure d’arrivée',t.arr,'time'],['rdep','Retour : heure de départ (facultatif)',t.rdep,'time'],['rarr','Retour : heure d’arrivée (facultatif)',t.rarr,'time']];
+const travelFields=(t={})=>[['from','Aéroport de départ',t.from??ls.get('airport',''),'air'],['to','Aéroport d’arrivée',t.to,'air'],['dep','Aller : heure de départ',t.dep,'time'],['arr','Aller : heure d’arrivée',t.arr,'time'],['rdep','Retour : heure de départ',t.rdep,'time'],['rarr','Retour : heure d’arrivée',t.rarr,'time'],['hotel','Nom de l’hôtel',t.hotel],['hotelAddr','Adresse de l’hôtel',t.hotelAddr,'addr']];
 function applyTravel(t,v,geo){
  const old=t.travel||{},g={...old.geo,...geo};for(const k of['from','to']){const a=AIR.find(a=>a.label===v[k]);if(a)g[k]={lat:a.lat,lng:a.lng}}if(v.from)ls.set('airport',v.from);
  for(const k of['hotelAddr','from','to'])if(v[k]!==old[k]&&!geo[k]&&!AIR.some(a=>a.label===v[k]))delete g[k];
@@ -126,9 +128,9 @@ const chips=(k,l,v)=>`<div class="chips">${l.map(([x,t])=>`<label><input type="r
 const WHENS=['Matin','Midi','Après-midi','Fin de journée','Soir'];
 function whenField(v){const h=/^\d\d:\d\d$/.test(v),l=[...WHENS];if(v&&!h&&!l.includes(v))l.unshift(v);
  return chips('when',[...l.map(x=>[x,x]),['heure','Heure précise'],['','Peu importe']],h?'heure':v)+`<input class="hourbox" name="time" type="time" value="${h?v:''}" aria-label="Heure précise">`}
-function form(title,fields,done,extra=''){
+function form(title,fields,done,extra='',ok='Enregistrer'){
  const more=fields.some(f=>f.more);
- S.innerHTML=`<form><h2 tabindex="-1" autofocus>${title}</h2>${fields.map(f=>{if(f.more)return`<details class="more" ${f.open?'open':''}><summary>${f.more}</summary>`;if(f.html)return f.html;const[k,l,v='',type='text',hint='']=f;return`<div class="field"><span>${l}</span>${type==='stay'?stepper(v):type==='walk'?chips(k,WALKS.map(x=>[String(x),mins(x)]),String(walkMax())):type==='cats'?chips(k,cats.map(x=>[x,x]),v):type==='when'?whenField(v):type==='days'?chips(k,[...T.days.map(x=>[fr(x.date),fr(x.date,{weekday:'short',day:'numeric'})]),['envie','Sans date']],v):Array.isArray(type)?`<select name="${k}">${type.map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select>`:type==='area'?`<textarea name="${k}" rows="3">${esc(v)}</textarea>`:type==='city'||type==='air'?`<input name="${k}" data-addr="${type}" value="${esc(v)}" autocomplete="off" ${type==='city'?'required':''} placeholder="Tape le nom de la ville"><div class="sugg"></div>`:type==='place'?`<input name="${k}" data-addr="place" data-place value="${esc(v)}" autocomplete="off" required placeholder="Ex. British Museum"><div class="sugg"></div>`:type==='addr'?`<input name="${k}" data-addr value="${esc(v)}" autocomplete="off" placeholder="Commence à écrire…"><div class="sugg"></div>`:`<input name="${k}" type="${type}" value="${esc(v)}" ${k==='name'?'required':''} placeholder="${esc(hint)}">`}</div>`}).join('')}${more?'</details>':''}<div class="foot"><button class="big">Enregistrer</button></div>${extra}<button type="button" class="plain" data-a="close">Annuler</button></form>`;
+ S.innerHTML=`<form><h2 tabindex="-1" autofocus>${title}</h2>${fields.map(f=>{if(f.more)return`<details class="more" ${f.open?'open':''}><summary>${f.more}</summary>`;if(f.html)return f.html;const[k,l,v='',type='text',hint='']=f;return`<div class="field"><span>${l}</span>${type==='stay'?stepper(v):type==='walk'?chips(k,WALKS.map(x=>[String(x),mins(x)]),String(walkMax())):type==='cats'?chips(k,cats.filter(x=>x!=='Logement'||x===v).map(x=>[x,x]),v):type==='when'?whenField(v):type==='days'?chips(k,[...T.days.map(x=>[fr(x.date),fr(x.date,{weekday:'short',day:'numeric'})]),['envie','Mes envies']],v):Array.isArray(type)?chips(k,type.map(x=>[x,x]),v):type==='area'?`<textarea name="${k}" rows="3">${esc(v)}</textarea>`:type==='city'||type==='air'?`<input name="${k}" data-addr="${type}" value="${esc(v)}" autocomplete="off" ${type==='city'?'required':''} placeholder="Tape le nom de la ville"><div class="sugg"></div>`:type==='place'?`<input name="${k}" data-addr="place" data-place value="${esc(v)}" autocomplete="off" required placeholder="Nom du lieu"><div class="sugg"></div>`:type==='addr'?`<input name="${k}" data-addr value="${esc(v)}" autocomplete="off" placeholder="Commence à écrire…"><div class="sugg"></div>`:`<input name="${k}" type="${type}" value="${esc(v)}" ${k==='name'?'required':''} placeholder="${esc(hint)}">`}</div>`}).join('')}${more?'</details>':''}<div class="foot"><button class="big">${ok}</button></div>${extra}<button type="button" class="ghost" data-a="close">Annuler</button></form>`;
  S.querySelector('form').onsubmit=e=>{e.preventDefault();S.close();done(Object.fromEntries(new FormData(e.target)),geo)};
  S.staying=null;const geo={};S.querySelectorAll('[data-addr]').forEach(i=>suggest(i,geo));
  S.showModal();
@@ -136,10 +138,10 @@ function form(title,fields,done,extra=''){
 function newTrip(){form('Nouveau voyage',[...whereFields(),['start','Date de départ',add(sim,30),'date'],['end','Date de retour',add(sim,33),'date'],{more:'Vol, hôtel et autres options'},['tname','Nom du voyage (facultatif)'],['cur','Monnaie (remplie automatiquement)'],...travelFields()],async(v,geo)=>{
  let c=geo.city;const city=v.city.split(',')[0].trim(),land=v.mode==='pays';if(!c)try{c=await cityPoint(v.city,land?'country':'city')}catch{}
  const start=v.start||sim,n=Math.min(60,Math.max(1,Math.round((day_(v.end||start)-day_(start))/864e5)+1)),k='v'+Date.now();
- const l=local();l[k]={name:v.tname||(land?`${city} ${start.slice(0,4)}`:'Voyage à '+city),...(land?{country:city,cc:c?.cc}:{city}),lat:c?.lat,lng:c?.lng,currency:v.cur.toUpperCase().trim()||MONEY[c?.cc]||'EUR',days:Array.from({length:n},(_,i)=>({date:add(start,i),title:'',steps:[]})),checklist:['Papiers d’identité','Billets','Chargeur'],info:[]};
+ const l=local();l[k]={name:v.tname||`${city} ${start.slice(0,4)}`,...(land?{country:city,cc:c?.cc}:{city}),lat:c?.lat,lng:c?.lng,currency:v.cur.toUpperCase().trim()||MONEY[c?.cc]||'EUR',days:Array.from({length:n},(_,i)=>({date:add(start,i),title:'',steps:[]})),checklist:['Papiers d’identité','Billets','Chargeur'],info:[]};
  delete geo.city;applyTravel(l[k],v,geo);
  if(ls.set('trips',l)){await open_(k);if(land&&id===k)cityForm(T.days[0],true)}
-});
+},'','Créer le voyage');
  whereMode();const a=S.querySelector('[name=start]'),z=S.querySelector('[name=end]');a.onchange=()=>{if(a.value&&z.value<a.value)z.value=add(a.value,3)};
 }
 async function weather(d){
@@ -155,15 +157,20 @@ async function locate(s,d=curDay()){
 }
 const hour=x=>/^\d\d:\d\d$/.test(x.time||'')?x.time:'';
 const cleanTime=t=>{const m=(t||'').trim().match(/^(\d{1,2})\s*[:hH]\s*(\d{2})?$/);return m&&+m[1]<24&&+(m[2]||0)<60?m[1].padStart(2,'0')+':'+(m[2]||'00'):(t||'').trim()};
-/* heure exacte, ou approximative pour « Matin », « Soir »… */
+/* heure exacte, ou approximative pour « Matin », « Soir »… */
 const MOMENTS={matin:'09:00',midi:'12:00','apres-midi':'14:00','fin de journee':'17:30',soir:'19:00'},moment=x=>hour(x)||MOMENTS[norm(x.time)]||'';
-/* un moment couvre une plage : 10:00 fait partie de « Matin » et ne doit pas changer de place */
+/* un moment couvre une plage : 10:00 fait partie de « Matin » et ne doit pas changer de place */
 const SPAN={matin:['06:00','12:00'],midi:['11:30','14:00'],'apres-midi':['12:00','18:00'],'fin de journee':['16:00','20:00'],soir:['18:00','23:59']};
 const span=x=>hour(x)?[hour(x),hour(x)]:SPAN[norm(x.time)];
 const later=(x,o)=>{const p=span(x),q=span(o);return!!p&&!!q&&p[0]>q[1]};
 const misplaced=(l,o)=>{const i=l.indexOf(o);return l.some((x,k)=>k<i?later(x,o):k>i&&later(o,x))};
 /* place une étape avant la première dont l'heure est plus tardive, sinon à la fin */
-function insert(steps,o){const i=steps.findIndex(x=>later(x,o));steps.splice(i<0?steps.length:i,0,o)}
+/* sans heure : après la dernière visite, donc avant le retour à l'hôtel ou l'avion ; jour sans visite : au début le dernier jour (on repart), sinon à la fin */
+function slotFor(steps,o){
+ const isMove=x=>typeOf(x)==='move',last=steps.map(isMove).lastIndexOf(false),n=T.days.findIndex(d=>d.steps===steps);
+ return isMove(o)?steps.length:last>=0?last+1:n>0&&n===T.days.length-1?firstOf(steps):steps.length;
+}
+function insert(steps,o){const i=steps.findIndex(x=>later(x,o));steps.splice(i<0?slotFor(steps,o):i,0,o)}
 /* garde les réservations cochées quand une étape change de nom ou de date */
 const recheck=f=>{ls.set('check-'+id,checks().map(f));touched()};
 function stepForm(d,s,wish=false){
@@ -175,16 +182,16 @@ function stepForm(d,s,wish=false){
   if(s&&(from!==into||!later_&&retime&&misplaced(from,o)))from.splice(from.indexOf(s),1);
   if(!into.includes(o))later_?into.push(o):insert(into,o);if(later_)wishFields(o);
   if(old&&!later_&&checks().includes(old))recheck(k=>k===old?resa(to,o):k);
-  if(!later_)sel=to.date;save();render();if(later_&&!wish)toast(`« ${o.name} » est dans tes envies.`);
+  if(!later_)sel=to.date;save();render();if(later_&&!wish)toast(`« ${o.name} » est dans tes envies.`);
   if(moved&&!geo.address){const k=id;busy++;try{await locate(o,to)}finally{busy--}if(k!==id)return;save();if(tab!=='voyage'||later_)render()}
  },s&&!wish?'<button type="button" class="ghost danger" data-a="del">Supprimer l’étape</button>':'');
  S.current={d,s};if(s&&placed(s))pickMap(d,s);
- const F=S.querySelector('form'),dur=F.elements.duration,est=()=>{const m=guessStay({name:F.elements.name.value,cat:F.elements.cat.value});dur.dataset.est=m;dur.placeholder='environ '+mins(m)};F.addEventListener('input',est);F.addEventListener('click',est);
+ const F=S.querySelector('form'),dur=F.elements.duration,est=()=>{const m=guessStay({name:F.elements.name.value,cat:F.elements.cat.value});dur.dataset.est=m;dur.placeholder='environ '+mins(m);dur.closest('.field').hidden=!m&&!dur.value};F.addEventListener('input',est);F.addEventListener('click',est);est();
  if(!s){const b=S.querySelector('.foot .big'),name=()=>{const v=S.querySelector('[name=day]:checked')?.value||'';b.textContent=v==='envie'?'Garder dans mes envies':'Ajouter au '+v.replace(/ [^ ]+$/,'')};S.querySelectorAll('[name=day]').forEach(x=>x.onchange=name);name()}
 }
 async function quick(d,text){
  const trip=T,key=id,added=text.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(\d{1,2})[:h](\d{2})?\s+(.+)/i);return{cat:/restaurant|brasserie|bistrot|petit.d[ée]jeuner|d[ée]jeuner|d[îi]ner|\bcaf[ée]\b|\bpub\b/i.test(l)?'Restaurant':'Visite',time:m?m[1].padStart(2,'0')+':'+(m[2]||'00'):'',name:m?m[3]:l}});
- d.steps.push(...added);save();render();busy++;
+ added.forEach(x=>insert(d.steps,x));save();render();busy++;
  try{for(const x of added){await locate(x,d);const l=local();if(!l[key])break;l[key]=trip;ls.set('trips',l);touched(key);await new Promise(r=>setTimeout(r,1100))}}finally{busy--;touched(key)}
  if(T===trip&&tab==='carte')render();
 }
@@ -209,7 +216,7 @@ function restore(){
  const f=document.createElement('input');f.type='file';f.accept='.json,application/json';
  f.onchange=async()=>{try{const data=JSON.parse(await f.files[0].text()),list=data.days?{['v'+Date.now()]:{name:'Voyage importé',...data}}:data,l=local();
   let n=0;for(const[k,t]of Object.entries(list)){if(!t.days?.[0]?.steps)continue;t.checklist??=[];t.info??=[];l[l[k]?k+'-'+Date.now():k]=t;n++}
-  if(!n)throw 0;if(ls.set('trips',l)){home();alert(n+' voyage(s) importé(s).')}}catch{alert('Ce fichier ne contient pas de voyage lisible.')}};
+  if(!n)throw 0;if(ls.set('trips',l)){home();toast(n>1?n+' voyages importés.':'Voyage importé.')}}catch{toast('Ce fichier ne contient pas de voyage lisible.')}};
  f.click();
 }
 let drag=null;
@@ -217,7 +224,7 @@ const km=(a,b)=>111*Math.hypot(a.lat-b.lat,(a.lng-b.lng)*Math.cos(a.lat*Math.PI/
 async function offline(){
  const names=T.days.flatMap(d=>d.steps).filter(pic).map(x=>x.name);toast('Préparation en cours…');
  let missed=0;for(const n of names){const w=await wiki(n),u=w?.thumbnail?.source;if(!w){missed++;continue}if(u)await new Promise(r=>{const i=new Image();i.onload=i.onerror=r;i.src=u})}
- toast(missed?`Prêt, sauf ${missed} lieu(x) sans fiche.`:'Programme et photos prêts.');
+ toast(missed?`Prêt, sauf ${missed} lieu${missed>1?'x':''} sans photo trouvée.`:'Photos gardées sur cet appareil.');
 }
 /* glisser une étape : elle suit le doigt, et la place visée est celle de la ligne la plus proche en hauteur */
 document.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-h]');if(!h||drag)return;e.preventDefault();
@@ -234,16 +241,16 @@ document.addEventListener('pointermove',e=>{if(!drag)return;
 function moveDay(d,i,date){
  const to=T.days.find(x=>x.date===date),before=structuredClone(T.days),marks=checks(),[s]=d.steps.splice(i,1),old=resa(d,s);
  insert(to.steps,s);recheck(k=>k===old?resa(to,s):k);save();render();
- toast(`« ${s.name} » est passé au ${fr(date)}.`,()=>{T.days=before;ls.set('check-'+id,marks);save();render()});
+ toast(`« ${s.name} » est passé au ${fr(date)}.`,()=>{T.days=before;ls.set('check-'+id,marks);save();render()});
 }
 const drop=cancel=>{if(!drag)return;const{from,to,card,day}=drag;drag=null;card.classList.remove('dragging');card.style.transform='';
  const d=T.days.find(x=>x.date===sel)||T.days[0];
  if(!cancel&&day)return moveDay(d,from,day);
  const y=scrollY;if(cancel||from===to){render();return scrollTo(0,y)}
- /* « Matin », « Puis »… restent à leur place dans la journée, sauf si une étape à heure fixe est franchie */
+ /* « Matin », « Puis »… restent à leur place dans la journée, sauf si une étape à heure fixe est franchie */
  const before=structuredClone(T.days),loose=x=>LOOSE.test(norm(x.time)),was=d.steps.map(x=>loose(x)?x.time:null),s=d.steps[from];
  d.steps.splice(to,0,...d.steps.splice(from,1));if(d.steps.every((x,i)=>loose(x)===(was[i]!=null)))d.steps.forEach((x,i)=>{if(was[i]!=null)x.time=was[i]});
- save();render();scrollTo(0,y);toast(`« ${s.name} » est maintenant en position ${to+1}.`,before)};
+ save();render();scrollTo(0,y);toast(`« ${s.name} » est maintenant en position ${to+1}.`,before)};
 document.addEventListener('pointerup',()=>drop(false));document.addEventListener('pointercancel',()=>drop(true));
 /* toucher à côté d'une fenêtre la ferme ; une saisie en cours demande confirmation */
 const outside=e=>{const q=S.getBoundingClientRect();return e.target===S&&(e.clientX<q.left||e.clientX>q.right||e.clientY<q.top||e.clientY>q.bottom)};
@@ -254,13 +261,14 @@ let timerToast;
 function toast(msg,before){
  document.querySelector('#toast')?.remove();clearTimeout(timerToast);
  const el=document.createElement('div'),b=document.createElement('button'),trip=T;el.id='toast';el.textContent=msg;b.textContent=before?'Annuler':'OK';
- b.onclick=()=>{el.remove();if(!before||T!==trip)return;if(typeof before==='function')return before();T.days=before;save();render()};el.append(b);document.body.append(el);timerToast=setTimeout(()=>el.remove(),7000);
+ b.onclick=()=>{el.remove();if(!before||T!==trip)return;if(typeof before==='function')return before();T.days=before;save();render()};el.append(b);(S.open?S:document.body).append(el);timerToast=setTimeout(()=>el.remove(),7000);
 }
+S.addEventListener('close',()=>{const e=$('#toast');if(e&&S.contains(e))document.body.append(e)});
 const pt=s=>s.lat!=null?`${s.lat},${s.lng}`:s.address||`${s.name}, ${whereOf(dayOf(s))}`;
 function routes(to,from){
  const q=encodeURIComponent,d=q(pt(to)),o=from?q(pt(from)):'';
  const g=m=>`https://www.google.com/maps/dir/?api=1&destination=${d}${o?'&origin='+o:''}&travelmode=${m}`;
- const links=[['Google, transports',g('transit')],['Google, à pied',g('walking')],['Plans',`https://maps.apple.com/?daddr=${d}${o?'&saddr='+o:''}`]];
+ const links=[['Google Maps, transports',g('transit')],['Google Maps, à pied',g('walking')],['Plans',`https://maps.apple.com/?daddr=${d}${o?'&saddr='+o:''}`]];
  if(to.lat!=null)links.push(['Citymapper',`https://citymapper.com/directions?endcoord=${d}&endname=${q(to.name)}${from?.lat!=null?'&startcoord='+o:''}`]);
  return `<div class="row">${links.map(([n,u])=>`<a class="btn" target="_blank" rel="noopener" href="${u}">${n}</a>`).join('')}</div>`;
 }
@@ -270,9 +278,9 @@ const checks=()=>ls.get('check-'+id,[]);
 const resa=(d,s)=>`resa|${d.date}|${s.name}|${s.booking}`;
 function converter(cur){
  const G=$('#g'),E=$('#e'),num=x=>parseFloat(x.value.replace(',','.'))||0;let r=ls.get('rate-'+cur,T.rate||0);
- const ge=()=>E.value=r?(num(G)*r).toFixed(2):'',info=t=>$('#info')&&($('#info').textContent=r?`1 ${cur} = ${r} € (${t})`:'Taux inconnu, à saisir.');
- G.oninput=V.ge=ge;E.oninput=()=>G.value=r?(num(E)/r).toFixed(2):'';ge();info('taux enregistré, à vérifier');
- fetch(`https://api.frankfurter.app/latest?from=${encodeURIComponent(cur)}&to=EUR`).then(x=>x.json()).then(j=>{if(!(j.rates?.EUR>0))return;ls.set('rate-'+cur,j.rates.EUR);if($('#g')!==G)return;r=j.rates.EUR;ge();info('mis à jour le '+j.date)}).catch(()=>{});
+ const ge=()=>E.value=r?(num(G)*r).toFixed(2).replace('.',','):'',info=t=>$('#info')&&($('#info').textContent=r?`1 ${cur} = ${String(+(+r).toPrecision(4)).replace('.',',')} € (${t})`:'Taux inconnu, à saisir.');
+ G.oninput=V.ge=ge;E.oninput=()=>G.value=r?(num(E)/r).toFixed(2).replace('.',','):'';ge();info('taux enregistré, à vérifier');
+ fetch(`https://api.frankfurter.app/latest?from=${encodeURIComponent(cur)}&to=EUR`).then(x=>x.json()).then(j=>{if(!(j.rates?.EUR>0))return;ls.set('rate-'+cur,j.rates.EUR);if($('#g')!==G)return;r=j.rates.EUR;ge();info('mis à jour le '+fr(j.date,{day:'numeric',month:'long'}))}).catch(()=>{});
 }
 
 /* partage */
@@ -292,35 +300,35 @@ async function receive(){
  try{const b=Uint8Array.from(atob(location.hash.slice(3).replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
   const t=JSON.parse(await pipe(b,DecompressionStream).text());if(!t.days?.[0]?.steps)throw 0;
   t.checklist??=[];t.info??=[];const l=local();l['recu-'+t.name+'-'+t.days[0].date]=t;ls.set('trips',l);history.replaceState(null,'',location.pathname)}
- catch{alert('Ce lien de partage est incomplet ou illisible.')}
+ catch{toast('Ce lien de partage est incomplet ou illisible.')}
 }
 
 const move=(a,i,j)=>{if(j>=0&&j<a.length){[a[i],a[j]]=[a[j],a[i]];save();render()}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v,d=T&&(T.days.find(x=>x.date===sel)||T.days[0]);
  ({home,new:newTrip,open:()=>open_(v),close:()=>S.close(),tab:()=>{tab=v;edit=false;render();scrollTo(0,0)},day:()=>{sel=v;mapAll=false;render()},mode:()=>{edit=!edit;render()},
  step:()=>edit?stepForm(d,d.steps[+v]):sheet(d,+v),add:()=>stepForm(d),edit:()=>{S.close();stepForm(d,d.steps[+v])},
- del:()=>{{const before=structuredClone(T.days);d.steps.splice(d.steps.indexOf(S.current.s),1);S.close();save();render();toast('Étape supprimée',before)}},
+ del:()=>{{const before=structuredClone(T.days);d.steps.splice(d.steps.indexOf(S.current.s),1);S.close();save();render();toast('Étape supprimée.',before)}},
  up:()=>move(d.steps,+v,+v-1),down:()=>move(d.steps,+v,+v+1),
  addday:()=>{const y=T.days.at(-1),x={date:add(y.date,1),title:'',steps:[],...(y.city?{city:y.city,lat:y.lat,lng:y.lng}:{})};T.days.push(x);sel=x.date;save();render()},
- delday:()=>{{const before=structuredClone(T.days);T.days.splice(T.days.indexOf(d),1);sel=T.days[0].date;save();render();toast('Journée supprimée',before)}},
+ delday:()=>{{const before=structuredClone(T.days);T.days.splice(T.days.indexOf(d),1);sel=T.days[0].date;save();render();toast('Journée supprimée.',before)}},
  title:()=>form('Titre de la journée',[['title','Titre',d.title]],x=>{d.title=x.title;save();render()}),
- item:()=>form('À préparer',[['name','Quoi ?']],x=>{T.checklist.push(x.name);save();render()}),
- delitem:()=>{const[x]=T.checklist.splice(+v,1);save();render();toast(`« ${x} » retiré`,()=>{T.checklist.splice(+v,0,x);save();render()})},
- rename:()=>form('Nom et dates',[['name','Nom',T.name],['start','Date de départ (tout le programme se décale)',T.days[0].date,'date']],x=>{
+ item:()=>form('À préparer',[['name','Quoi ?']],x=>{T.checklist.push(x.name);save();render()},'','Ajouter'),
+ delitem:()=>{const[x]=T.checklist.splice(+v,1);save();render();toast(`« ${x} » retiré.`,()=>{T.checklist.splice(+v,0,x);save();render()})},
+ rename:()=>form('Nom et dates',[['name','Nom',T.name],['start','Date de départ',T.days[0].date,'date'],{html:'<p><small>Tout le programme se décale avec elle.</small></p>'}],x=>{
   const n=x.start?Math.round((day_(x.start)-day_(T.days[0].date))/864e5):0;T.name=x.name;
   if(n){T.days.forEach(y=>y.date=add(y.date,n));recheck(k=>k.startsWith('resa|')?k.replace(/^resa\|([\d-]{10})/,(_,y)=>'resa|'+add(y,n)):k);sel=T.days[0].date}
   save();render();if(n)toast('Dates décalées. Pense à vérifier tes réservations.')}),
- info:()=>{const o=T.info[+v];form('Info pratique',[['name','Titre',o?.title],['text','Détails (pas de code secret ici)',o?.text,'area']],x=>{const n={...o,title:x.name,text:x.text};o?T.info[+v]=n:T.info.push(n);save();render()})},
- unlock:()=>form('Mot de passe',[['pw','Mot de passe','','password']],async x=>{try{await unlock(x.pw);ls.set('pw-'+id,x.pw);render()}catch{alert('Mot de passe incorrect.')}}),
+ info:()=>{const o=T.info[+v];form('Info pratique',[['name','Titre',o?.title],['text','Détails (pas de code secret ici)',o?.text,'area']],x=>{const n={...o,title:x.name,text:x.text};o?T.info[+v]=n:T.info.push(n);save();render()},'',o?'Enregistrer':'Ajouter')},
+ unlock:()=>form('Mot de passe',[['pw','Mot de passe','','password']],async x=>{try{await unlock(x.pw);ls.set('pw-'+id,x.pw);render()}catch{toast('Mot de passe incorrect.')}}),
  travel:()=>form('Vol et hôtel',travelFields(T.travel),(x,geo)=>{applyTravel(T,x,geo);save();render()}),
- quick:()=>form('Ajout rapide',[['list','Un lieu par ligne, avec l’heure si tu veux (10:00 Tate Modern)','','area']],x=>quick(d,x.list)),
- dup:()=>form('Dupliquer',[['name','Nom de la copie',T.name+' (copie)'],['start','Nouvelle date de départ',T.days[0].date,'date']],duplicate),
+ quick:()=>form('Ajouter plusieurs lieux',[['list','Un lieu par ligne, avec l’heure si tu veux (10:00 Musée d’art)','','area']],x=>quick(d,x.list),'','Ajouter'),
+ dup:()=>form('Dupliquer',[['name','Nom de la copie',T.name+' (copie)'],['start','Nouvelle date de départ',T.days[0].date,'date']],duplicate,'','Créer la copie'),
  backup:()=>{download(local(),'mes-voyages-'+iso(new Date())+'.json');ls.set('backup',iso(new Date()));home()},restore,
- rate:()=>form('Taux de change',[['r','Combien d’euros pour 1 '+esc(T.currency||'GBP')+' ?']],x=>{const r=parseFloat(x.r.replace(',','.'));if(r>0){ls.set('rate-'+(T.currency||'GBP'),r);render()}}),
+ rate:()=>form('Taux de change',[['r','Combien d’euros pour 1 '+esccurOf()+' ?']],x=>{const r=parseFloat(x.r.replace(',','.'));if(r>0){ls.set('rate-'+curOf(),r);render()}}),
  offline,
  share,amt:()=>{$('#g').value=v;V.ge()},
  export:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(T,null,1)],{type:'application/json'}));a.download=(published[id]?id:'voyage-'+T.days[0].date)+'.json';a.click()},
- remove:()=>{const l=local(),k=id,t=l[k],y=syncs()[k];if(!confirm(`Supprimer « ${t.name} » de cet appareil ?${y?' Les autres membres le gardent.':''}`))return;delete l[k];ls.set('trips',l);setSync(k);forget(k);keepCopies();home();toast('Voyage supprimé',()=>{const m=local();m[k]=t;ls.set('trips',m);if(y)setSync(k,y);home()})}})[a]?.();
+ remove:()=>{const l=local(),k=id,t=l[k],y=syncs()[k];if(!confirm(`Supprimer « ${t.name} » de cet appareil ?${y?' Les autres membres le gardent.':''}`))return;delete l[k];ls.set('trips',l);setSync(k);forget(k);keepCopies();home();toast('Voyage supprimé.',()=>{const m=local();m[k]=t;ls.set('trips',m);if(y)setSync(k,y);home()})}})[a]?.();
  mapActions[a]?.(b,v);groupActions[a]?.(b,v);historyActions[a]?.(b,v);placeActions[a]?.(b,v);wishActions[a]?.(b,v);ideaActions[a]?.(b,v);cityActions[a]?.(b,v);orderActions[a]?.(b,v);viewActions[a]?.(b,v);
 });
 document.addEventListener('change',e=>{const t=e.target;
@@ -336,6 +344,6 @@ document.addEventListener('change',e=>{const t=e.target;
 })();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 navigator.storage?.persist?.().catch(()=>{});
-/* retour dans l'outil : heure, « à suivre » et jour courant à jour */
+/* retour dans l'outil : heure, « à suivre » et jour courant à jour */
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!T||S.open||edit||drag||tab==='carte')return;
  const now=iso(new Date());if(now!==sim){if(sel===sim&&T.days.some(d=>d.date===now))sel=now}const y=scrollY;render();scrollTo(0,y)});

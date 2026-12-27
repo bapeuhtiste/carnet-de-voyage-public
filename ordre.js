@@ -1,5 +1,5 @@
 /* Propose plusieurs ordres pour une journée, selon les trajets, les horaires d'ouverture et le type de lieu.
-   Chaque étape déplacée prend le moment (« Matin »…) de sa nouvelle place. Rien ne change sans accord. */
+   Chaque étape déplacée prend le moment (« Matin »…) de sa nouvelle place. Rien ne change sans accord. */
 const LOOSE=/^(|puis|ensuite|matin|midi|apres-midi|etape \d+)$/;
 /* positions des étapes que l'on peut déplacer */
 function movable(d){
@@ -55,14 +55,14 @@ async function orderDay(d){
  const me=plan={d,trip:T,was:JSON.stringify(d.steps)},alive=()=>plan===me&&S.open&&T===me.trip;run++;
  S.innerHTML='<h2 tabindex="-1" autofocus>Quel ordre préfères-tu ?</h2><p role="status">Calcul…</p>';S.showModal();
  if(d.steps.some(s=>hoursOf(s)?.h))await loadHours().catch(()=>{});
- const names=l=>l.map(x=>`« ${esc(x)} »`).join(', '),line=l=>[origin(d),...l].filter(x=>x&&placed(x));
+ const names=l=>l.map(x=>`« ${esc(x)} »`).join(', '),line=l=>[origin(d),...l].filter(x=>x&&placed(x));
  const guess=l=>line(l).some((x,i,a)=>i&&linked(a[i-1],x)&&km(a[i-1],x)>.03&&!leg(a[i-1],x).sure);
- const facts=(x,l)=>`${guess(l)?'environ ':''}${mins(x.travel)} de trajets, fin vers ${clock(Math.round(x.end/15)*15)}`;
+ const facts=(x,l)=>`${guess(l)?'Environ ':''}${mins(x.travel)} de trajets, fin vers ${clock(Math.round(x.end/15)*15)}`;
  const show=busy=>{
   const{now,list}=me.found=proposals(d),y=S.scrollTop,unknown=d.steps.filter(s=>wanted(s)&&!hoursOf(s)?.h).length;
   S.innerHTML=`<h2 tabindex="-1" autofocus>${list.length?'Quel ordre préfères-tu ?':'Ton ordre est déjà le bon'}</h2><p id="calc" role="status"><small>${busy?'Je précise les temps de trajet…':'Étapes à heure fixe, repas et réservations cochées ne bougent pas.'}</small></p>
   <div class="choice now"><h3>Ton ordre actuel</h3><p>${facts(now,d.steps)}</p>${now.shut.length?`<p class="warn">Peut-être fermé à l’heure prévue : ${names(now.shut)}.</p>`:''}</div>
-  ${list.map((x,k)=>{const g=now.travel-x.travel;return`<div class="choice"><h3>${x.name}</h3><p>${facts(x,x.steps)}${Math.abs(g)>=5?` <b class="${g>0?'less':''}">${mins(Math.abs(g))} de ${g>0?'moins':'plus'}</b>`:''}</p><ol class="order">${x.steps.map((s,i)=>`<li><small>${esc(s.time||'')}</small><b>${title(s)}</b>${s.name!==d.steps[i].name?'<em>déplacé</em>':''}</li>`).join('')}</ol>${x.shut.length?`<p class="warn">Peut-être fermé à l’heure prévue : ${names(x.shut)}.</p>`:''}<button class="big" data-a="orderok" data-v="${k}">Choisir cet ordre</button></div>`}).join('')}
+  ${list.map((x,k)=>{const g=now.travel-x.travel;return`<div class="choice"><h3>${x.name}</h3><p>${facts(x,x.steps)}${Math.abs(g)>=5?`, <b class="${g>0?'less':''}">${mins(Math.abs(g))} de ${g>0?'moins':'plus'}</b>`:''}</p><ol class="order">${x.steps.map((s,i)=>`<li><small>${esc(s.time||'')}</small><b>${title(s)}</b>${s.name!==d.steps[i].name?'<em>déplacé</em>':''}</li>`).join('')}</ol>${x.shut.length?`<p class="warn">Peut-être fermé à l’heure prévue : ${names(x.shut)}.</p>`:''}<button class="big" data-a="orderok" data-v="${k}">Choisir cet ordre</button></div>`}).join('')}
   ${unknown?`<p><small>Horaires d’ouverture inconnus pour ${unknown} lieu${unknown>1?'x':''}, à vérifier.</small></p>`:''}<button class="ghost" data-a="close">Garder mon ordre</button>`;S.scrollTop=y;
  };
  await new Promise(r=>setTimeout(r));if(!alive())return;show(navigator.onLine);

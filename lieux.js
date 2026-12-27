@@ -65,13 +65,13 @@ function tooLate(d,s,i,l,when){
  if(!timed(d)||(d.date===today_()&&when[i]<nowMin()))return[];
  const t=when[i],need=Math.min(stay(s),30),end=l.at(-1)[1];if(end>=t+need)return[];
  const about=clock(Math.round(t/5)*5),left=Math.floor((end-t)/5)*5;
- return[{i,late:true,t:`À ce rythme, tu arriverais vers ${about} à « ${s.name} », qui ferme à ${clock(end)}${left>=5?` : il resterait ${left} min`:''}. À vérifier.`}];
+ return[{i,late:true,t:`À ce rythme, tu arriverais vers ${about} à « ${s.name} », qui ferme à ${clock(end)}${left>=5?` : il resterait ${left} min`:''}. À vérifier.`}];
 }
 function hoursAlerts(d){
  const when=schedule(d);return d.steps.flatMap((s,i)=>{const h=wanted(s)&&hoursOf(s)?.h,l=h&&slots(h,d.date,s);if(!l)return[];
-  if(!l.length)return[{i,t:`« ${s.name} » semble fermé ${fr(d.date,{weekday:'long',day:'numeric',month:'long'})}. À vérifier sur le site officiel.`}];
+  if(!l.length)return[{i,t:`« ${s.name} » semble fermé ${fr(d.date,{weekday:'long',day:'numeric',month:'long'})}. À vérifier sur le site officiel.`}];
   const f=fixedTime(d,i),p=f?[f,f]:span(s);if(!p)return tooLate(d,s,i,l,when);const a=toMin(p[0]),b=toMin(p[1]);
-  return l.some(([x,y])=>x<=b&&(a===b?y>a:y>a+15))?(f?[]:tooLate(d,s,i,l,when)):[{i,t:`« ${s.name} » est prévu ${f?'à '+f:`« ${s.time} »`}, mais les horaires connus sont ${slotText(l)}. À vérifier.`}];
+  return l.some(([x,y])=>x<=b&&(a===b?y>a:y>a+15))?(f?[]:tooLate(d,s,i,l,when)):[{i,t:`« ${s.name} » est prévu ${f?'à '+f:`« ${s.time} »`}, mais les horaires connus sont ${slotText(l)}. À vérifier.`}];
  });
 }
 function hoursLine(d,s){const x=hoursOf(s),l=x?.h&&slots(x.h,d.date,s);if(!l)return'';
@@ -79,7 +79,7 @@ function hoursLine(d,s){const x=hoursOf(s),l=x?.h&&slots(x.h,d.date,s);if(!l)ret
  return`<p><b>Horaires ce jour-là</b><br>${l.length?slotText(l):'Semble fermé'}<small>D’après OpenStreetMap, à vérifier${site}</small></p>`}
 
 /* autour d'un point */
-const KINDS={cafe:['Café','[amenity~"^(cafe|ice_cream)$"]','Restaurant'],resto:['Restaurant','[amenity=restaurant]','Restaurant'],rapide:['Sur le pouce','[~"^(amenity|shop)$"~"^(fast_food|food_court|bakery|sandwich)$"]','Restaurant'],pub:['Pub ou bar','[amenity~"^(pub|bar)$"]','Restaurant'],voir:['À visiter','[tourism~"^(museum|attraction|gallery|viewpoint)$"][name]','Visite'],parc:['Parc','[leisure~"^(park|garden)$"][name]','Pause'],wc:['Toilettes','[amenity=toilets][access!~"^(private|customers|no)$"]','Pause'],courses:['Courses','[shop~"^(supermarket|convenience)$"]','Pause'],pharma:['Pharmacie','[amenity=pharmacy]','Pause'],argent:['Distributeur','[amenity=atm]','Pause']};
+const KINDS={cafe:['Café','[amenity~"^(cafe|ice_cream)$"]','Restaurant'],resto:['Restaurant','[amenity=restaurant]','Restaurant'],rapide:['Sur le pouce','[~"^(amenity|shop)$"~"^(fast_food|food_court|bakery|sandwich)$"]','Restaurant'],pub:['Pub ou bar','[amenity~"^(pub|bar)$"]','Restaurant'],voir:['À visiter','[tourism~"^(museum|attraction|gallery|viewpoint)$"][name]','Visite'],parc:['Parc','[leisure~"^(park|garden)$"][name]','Pause'],wc:['Toilettes','[amenity=toilets][access!~"^(private|customers|no)$"]','Pause'],courses:['Supermarché','[shop~"^(supermarket|convenience)$"]','Pause'],pharma:['Pharmacie','[amenity=pharmacy]','Pause'],argent:['Distributeur','[amenity=atm]','Pause']};
 /* secours sans horaires */
 const TAGS={cafe:'amenity:cafe',resto:'amenity:restaurant',rapide:'amenity:fast_food',pub:'amenity:pub',voir:'tourism:museum',parc:'leisure:park',wc:'amenity:toilets',courses:'shop:supermarket',pharma:'amenity:pharmacy',argent:'amenity:atm'};
 async function photonNear(kind,la,ln){return(await json(`https://photon.komoot.io/reverse?lat=${la}&lon=${ln}&radius=1.5&limit=30&osm_tag=${TAGS[kind]}`)).features.map(f=>({lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0],g:{name:f.properties.name}}))}
@@ -129,7 +129,7 @@ async function findPhoto(x){
  const l=await commons(`generator=search&gsrnamespace=6&gsrlimit=5&gsrsearch=${encodeURIComponent(`intitle:"${x.g.name.replace(/"/g,'')}" nearcoord:150m,${(+x.lat).toFixed(5)},${(+x.lng).toFixed(5)}`)}`);
  return l.filter(p=>words(p.t).includes(words(x.g.name))).slice(0,3);
 }
-/* une recherche à la fois, seulement pour les lieux visibles ; le résultat est gardé, même « pas de photo ». Une autre recherche vide la file. */
+/* une recherche à la fois, seulement pour les lieux visibles ; le résultat est gardé, même « pas de photo ». Une autre recherche vide la file. */
 let photoLine=Promise.resolve();
 function photoOf(x,wanted){
  const k=norm(x.g.name)+'|'+near5(x),kept=ls.get('photos',{});if(k in kept)return Promise.resolve(kept[k]);
@@ -169,10 +169,9 @@ const foodNote=(x,kind)=>{const p=priceOf(x.g,kind),d=dietOf(x.g);return`${p.t}$
 const foodLinks=(x,kind)=>FOOD.includes(kind)?`${x.g.menu||x.g.site?`<a class="btn" target="_blank" rel="noopener" href="${esc(x.g.menu||x.g.site)}">${x.g.menu?'Menu':'Site et menu'}</a>`:''}${x.g.tel&&kind==='resto'?`<a class="btn" href="tel:${esc(x.g.tel)}">Appeler</a>`:''}`:'';
 let around=null,search=0;
 const filters={open:false,veg:false,price:''};
-const kindLabel=k=>around.meal&&k==='courses'?'Magasin':KINDS[k][0];
 function aroundSheet(){
  const a=around,m=a.meal;
- S.innerHTML=`<h2 tabindex="-1" autofocus>${m?`Pause déjeuner vers ${clock(m.at)}`:a.step?`Autour de «\u00a0${esc(a.step.name)}\u00a0»`:'Autour de moi'}</h2>${m?`<p>Près de «\u00a0${esc(m.s.name)}\u00a0»${m.to?`, sur le chemin de «\u00a0${esc(m.to.name)}\u00a0»`:''}</p>`:''}<div class="row">${(m?['resto','courses','rapide','cafe']:Object.keys(KINDS)).map(k=>`<button data-a="kind" data-v="${k}" class="chip ${a.kind===k?'on':''}">${kindLabel(k)}</button>`).join('')}</div><div id="found" role="status">${a.html||'<p><small>Que cherches-tu ?</small></p>'}</div><button class="ghost" data-a="close">Fermer</button>`;
+ S.innerHTML=`<h2 tabindex="-1" autofocus>${m?`Pause déjeuner vers ${clock(m.at)}`:a.step?`Autour de «\u00a0${esc(a.step.name)}\u00a0»`:'Autour de moi'}</h2>${m?`<p>Près de «\u00a0${esc(m.s.name)}\u00a0»${m.to?`, sur le chemin de «\u00a0${esc(m.to.name)}\u00a0»`:''}</p>`:''}${a.kind||m?'':'<p>Que cherches-tu ?</p>'}<div class="row">${(m?['resto','courses','rapide','cafe']:Object.keys(KINDS)).map(k=>`<button data-a="kind" data-v="${k}" class="chip ${a.kind===k?'on':''}">${KINDS[k][0]}</button>`).join('')}</div><div id="found" role="status">${a.html||''}</div><button class="ghost" data-a="close">Fermer</button>`;
  if(!S.open)S.showModal();
 }
 function setFound(html){around.html=html;const b=$('#found');if(b)b.innerHTML=html}
@@ -194,17 +193,19 @@ function drawFound(){
  const l=a.all.filter(pass),chip=(k,v,on,t)=>`<button class="chip small ${on?'on':''}" data-a="filter" data-v="${k}" data-x="${v}" aria-pressed="${on}">${t}</button>`;
  a.list=l.slice(0,20);
  const bar=any&&(food||hours)?`<div class="row filters"><small>Filtrer :</small>${hours?chip('open','',f.open,m||a.step?'Ouvert à ce moment':'Ouvert maintenant'):''}${food?chip('veg','',f.veg,'Végétarien')+['€','€€','€€€'].map(p=>chip('price',p,f.price===p,p)).join(''):''}</div>`:'';
- const about=x=>food?aboutOf(x,kind):m?`Sandwichs, salades et boissons à emporter en général.${(T.currency||'GBP')==='GBP'&&SHOPS.test(norm(x.g.name))?' Formule déjeuner (« meal deal ») souvent proposée.':''}`:'';
+ const about=x=>food?aboutOf(x,kind):m?`Sandwichs, salades et boissons à emporter en général.${curOf()==='GBP'&&SHOPS.test(norm(x.g.name))?' Formule déjeuner (« meal deal ») souvent proposée.':''}`:'';
  const card=(x,i)=>`<div class="found" data-i="${i}"><div class="shots" hidden></div><div><b>${esc(x.name)}</b><small>${x.d<1?Math.max(10,Math.round(x.d*100)*10)+' m':x.d.toFixed(1).replace('.',',')+' km'}${x.g.fee==='yes'?' · payant':x.g.fee==='no'?' · gratuit':''}</small>${x.s?`<small class="${x.shut?'shut':'open'}">${m&&x.shut&&x.s.length?'Fermé à cette heure-là : '+slotText(x.s):a.step?(x.s.length?'Ce jour-là : '+slotText(x.s):'Fermé ce jour-là'):x.open?'Ouvert · '+slotText(x.s):'Fermé en ce moment'}</small>`:''}${about(x)?`<p class="about">${esc(about(x))}</p>`:''}${foodInfo(x,kind,a.date,!!m)}</div><div class="row"><button class="add" data-a="addfound" data-v="${i}">${ic('more',18)} Ajouter</button>${m?'':`<button data-a="keepfound" data-v="${i}">${kept_(x)?'Gardé':'Garder'}</button>`}<a class="btn" target="_blank" rel="noopener" href="${esc(plansPage(x))}">Plans</a><a class="btn" target="_blank" rel="noopener" href="${esc(mapsPage(x))}">Google Maps</a>${foodLinks(x,kind)}</div></div>`;
  setFound(bar+(!any?'<p>Rien trouvé à moins de 1,5 km.</p>':!l.length?'<p>Aucun lieu avec ces filtres.</p><button data-a="filter" data-v="none">Enlever les filtres</button>':
-  (food?'<p><small>Par personne : <span class="nb">€ moins de 15 €</span>, <span class="nb">€€ de 15 à 35 €</span>, <span class="nb">€€€ plus de 35 €</span>. « Estimé » : d’après le type de cuisine, pas le vrai menu.</small></p>':'')+(f.open&&hours||food&&f.veg?'<p><small>Les lieux sans information sont masqués.</small></p>':'')+a.list.map(card).join('')+(a.poor?'<p><small>Horaires indisponibles pour le moment.</small></p>':'')+`<p><small>Lieux, horaires, options et prix : © OpenStreetMap, à vérifier sur place.${PHOTO_KINDS.includes(kind)?' Photos : Wikimedia Commons. Quand il n’y en a pas, Google Maps en montre souvent.':''}</small></p>`));
+  (food?'<p><small>Par personne : <span class="nb">€ moins de 15 €</span>, <span class="nb">€€ de 15 à 35 €</span>, <span class="nb">€€€ plus de 35 €</span>. « Estimé » : d’après le type de cuisine, pas le vrai menu.</small></p>':'')+(f.open&&hours||food&&f.veg?'<p><small>Les lieux sans information sont masqués.</small></p>':'')+a.list.map(card).join('')+(a.poor?'<p><small>Horaires indisponibles pour le moment.</small></p>':'')+`<p><small>Lieux, horaires, options et prix : © OpenStreetMap, à vérifier sur place.${PHOTO_KINDS.includes(kind)?' Photos : Wikimedia Commons. Quand il n’y en a pas, Google Maps en montre souvent.':''}</small></p>`));
  if(PHOTO_KINDS.includes(kind)&&a.list.length)showPhotos(a);
 }
 /* étape ou envie tirée d'un résultat */
 function foundStep(x,kind){
  const food=FOOD.includes(kind);
- return{cat:KINDS[kind][2],time:'',name:x.name,lat:+(+x.lat).toFixed(5),lng:+(+x.lng).toFixed(5),...(food?{eat:foodNote(x,kind),about:aboutOf(x,kind)}:{}),...(x.photo?{photo:{u:x.photo.u,by:x.photo.by,l:x.photo.l}}:{}),...(food&&['required','only','recommended'].includes(x.g.book)?{booking:'Table à réserver'}:{})};
+ return{cat:KINDS[kind][2],time:'',name:x.name,lat:+(+x.lat).toFixed(5),lng:+(+x.lng).toFixed(5),...(QUICK[kind]?{duration:QUICK[kind]}:{}),...(['courses','pharma'].includes(kind)?{lieu:'Intérieur'}:{}),...(food?{eat:foodNote(x,kind),about:aboutOf(x,kind)}:{}),...(x.photo?{photo:{u:x.photo.u,by:x.photo.by,l:x.photo.l}}:{}),...(food&&['required','only','recommended'].includes(x.g.book)?{booking:'Table à réserver'}:{})};
 }
+/* un arrêt rapide ne dure pas aussi longtemps qu'une pause */
+const QUICK={wc:'5 min',argent:'5 min',pharma:'10 min',courses:'15 min'};
 const kept_=x=>wishes().find(w=>w.name===x.name&&placed(w)&&km(w,x)<.02);
 const placeActions={
  around:(b,v)=>{const d=T.days.find(x=>x.date===sel)||T.days[0],s=d.steps[+v];if(!s||!placed(s))return;around={step:s,lat:s.lat,lng:s.lng,date:d.date,after:s};aroundSheet();S.scrollTop=0},
@@ -214,5 +215,5 @@ const placeActions={
  keepfound:(b,v)=>{const x=around.list[+v],w=kept_(x);if(w)T.wishes.splice(T.wishes.indexOf(w),1);else(T.wishes??=[]).push(wishFields(foundStep(x,around.kind)));save();b.textContent=w?'Garder':'Gardé';around.changed=true},
  addfound:(b,v)=>{const a=around,x=a.list[+v],before=structuredClone(T.days),date=a.step?a.date:T.days.some(y=>y.date===a.date)?a.date:sel,d=T.days.find(y=>y.date===date)||T.days[0];
   const o={...foundStep(x,a.kind),...(a.meal?{time:'Midi',meal:true,...(a.kind==='courses'?{duration:'30 min'}:{})}:{})},i=a.step?d.steps.findIndex(y=>y===a.step||y.name===a.step.name&&y.lat===a.step.lat):-1;
-  d.steps.splice(i<0?d.steps.length:i+1,0,o);sel=d.date;S.close();save();render();toast(`« ${o.name} » ajouté au ${fr(d.date)}.`,before)}
+  if(i<0)insert(d.steps,o);else d.steps.splice(i+1,0,o);sel=d.date;S.close();save();render();toast(`« ${o.name} » ajouté au ${fr(d.date)}.`,before)}
 };

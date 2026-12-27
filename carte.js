@@ -19,8 +19,8 @@ function renderMap(d,chips){
  V.innerHTML=`<div class="mapview"><div class="mapbox">${chips}<div id="map"></div><div id="mapnote" role="status" hidden></div><div class="mapbtns"><button class="round" data-a="me" aria-label="Ma position">${ic('me')}</button><button class="round" data-a="fit" aria-label="Tout voir">${ic('map')}</button><button class="round" data-a="mapfull" aria-label="Agrandir la carte">${ic('full')}</button></div></div>
  <div class="mappanel">${nextOnMap(d)}<h2 class="title">${mapAll?'Tout le voyage':fr(d.date)}</h2>${!mapAll&&d.title?`<p class="sub">${esc(d.title)}</p>`:''}${mapAll?'':cityLine(d)}<div class="two"><button data-a="aroundme">${ic('near',20)} Autour de moi</button>${mapAll||d.steps.length<2?'':`<button data-a="organize">${ic('sort',20)} Organiser</button>`}</div>
  ${mapAll?'':`<p class="sub" id="total"></p>`}${legend(groups.flatMap(g=>g.day.steps))}
- ${lost?`<p><small>${lost} étape${lost>1?'s':''} sans position. Touche « Placer », puis l’endroit voulu sur la carte.</small></p>`:''}
- ${groups.map(({day,c,di})=>(mapAll?`<h2><i class="dayline" style="background:${c}"></i>${fr(day.date).replace(/^./,c=>c.toUpperCase())}</h2>`:'')+(mapAll?'':(bedFirst(day)?'':startRow(day))+(day.steps[0]?hop(prior(day,0),day.steps[0]):''))+(day.steps.map((x,i)=>`<div class="item"><button class="place${placed(x)?'':' lost'}" data-a="focus" data-v="${di}-${i}">${pin(i+1,c,x)}<span><b>${title(x)}</b><small ${mapAll?'':`data-sub="${i}"`}>${esc(subText(day,x))}</small></span>${placed(x)?'':'<em>Placer</em>'}</button>${mapAll||day.steps.length<2?'':`<button class="grip" data-h="${i}" aria-label="Glisser pour déplacer ${esc(x.name)}">⠿</button>`}</div>${mapAll?'':hop(x,day.steps[i+1]||{})}`).join('')||`<p>Aucune étape ce jour-là.</p>${mapAll?'':ideaBox()}`)+(mapAll?'':returnRow(day))).join('')}${credits()}</div></div>`;
+ ${lost?`<p><small>${lost} étape${lost>1?'s':''} sans position. Touche « Placer », puis l’endroit voulu sur la carte.</small></p>`:''}
+ ${groups.map(({day,c,di})=>(mapAll?`<h2><i class="dayline" style="background:${c}"></i>${fr(day.date).replace(/^./,c=>c.toUpperCase())}</h2>`:'')+(mapAll?'':(bedFirst(day)?'':startRow(day))+(day.steps[0]?hop(prior(day,0),day.steps[0]):''))+(day.steps.map((x,i)=>`<div class="item"><button class="place${placed(x)?'':' lost'}" data-a="focus" data-v="${di}-${i}">${pin(i+1,c,x)}<span><b>${title(x)}</b><small ${mapAll?'':`data-sub="${i}"`}>${esc(subText(day,x))}</small></span>${placed(x)?'':'<em>Placer</em>'}</button>${mapAll||day.steps.length<2?'':`<button class="grip" data-h="${i}" aria-label="Glisser pour déplacer ${esc(x.name)}">⠿</button>`}</div>${mapAll?'':hop(x,day.steps[i+1]||{})}`).join('')||`<p>Journée libre pour l’instant.</p>${mapAll?'':ideaBox()}`)+(mapAll?'':returnRow(day))).join('')}${credits()}</div></div>`;
  try{drawMap(groups,pin)}
  catch(e){console.error(e);closeMap();notice('La carte n’a pas pu s’afficher. <button data-a="mapretry">Réessayer</button>')}
 }
@@ -28,12 +28,12 @@ function renderMap(d,chips){
 function drawMap(groups,pin,mini=false){
  if(!window.L)throw Error('Leaflet absent');
  const everywhere=T.days.flatMap(x=>x.steps).filter(placed),back=!mapAll&&groups.length===1?homeOf(groups[0].day):null,beds=[...groups.map(g=>origin(g.day)),back&&!back.listed&&!groups[0].day.steps.some(x=>placed(x)&&near5(x)===near5(back.to))?back.to:null].filter(Boolean),shown=[...beds,...groups.flatMap(g=>g.day.steps).filter(placed)];
- /* voyage de ville en ville : « Tout » montre toutes les villes, sans les gares et aéroports de départ */
+ /* voyage de ville en ville : « Tout » montre toutes les villes, sans les gares et aéroports de départ */
  const towns=mapAll?T.days.filter(x=>x.city&&placed(x)):[],target=towns.length?[...towns,...shown.filter(x=>x.cat!=='Transport')]:nearby(shown.length?shown:placed(baseOf(groups[0].day)||{})&&groups[0].day.city?[]:everywhere);
  const m=map=L.map('map',{fadeAnimation:false,zoomControl:false,...(mini?{dragging:false,touchZoom:false,doubleClickZoom:false,scrollWheelZoom:false,boxZoom:false,keyboard:false}:{})});
  m.attributionControl.setPrefix(false);
  if(!mini)L.control.zoom({position:'topleft',zoomInTitle:'Zoomer',zoomOutTitle:'Dézoomer'}).addTo(m);
- /* l'hôtel n'est dans le premier cadrage que s'il ne tasse pas les étapes ; « Tout voir » le montre toujours */
+ /* l'hôtel n'est dans le premier cadrage que s'il ne tasse pas les étapes ; « Tout voir » le montre toujours */
  const wide=l=>l.length>1?Math.max(...l.map(a=>km(a,l[0]))):0,main=nearby(groups.flatMap(g=>g.day.steps).filter(placed)),first=main.length>2&&wide(target)>wide(main)*1.5?main:target;
  fit=(l=target)=>{if(l.length)m.fitBounds(l.map(at),{...(mini?{padding:[32,32]}:{paddingTopLeft:[28,72],paddingBottomRight:[76,40]}),maxZoom:15,animate:false});else m.setView(...(()=>{const b=!mapAll&&baseOf(groups[0].day);return b&&placed(b)?[at(b),12]:placed(T)?[at(T),T.country?5:12]:[[48.85,2.35],4]})())};
  fit(first);
@@ -64,10 +64,10 @@ function drawMap(groups,pin,mini=false){
  for(const{day,c,di}of groups){
   day.steps.forEach((x,i)=>{if(!placed(x))return;const k=di+'-'+i;
    pins[k]=L.marker(at(x),{title:x.name,icon:L.divIcon({className:'pinbox',html:pin(i+1,c,x),iconSize:[36,36],iconAnchor:[18,18],popupAnchor:[0,-16]})})
-    .bindPopup(`<b>${esc(x.name)}</b>${x.time?`<small>${esc(x.time)}</small>`:''}<div class="row"><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=transit&destination=${at(x)}">Y aller</a><button data-a="mapstep" data-v="${k}">Fiche</button><button data-a="place" data-v="${k}">Déplacer</button></div>`,{minWidth:230,maxWidth:280}).addTo(m)});
+    .bindPopup(`<b>${esc(x.name)}</b>${x.time?`<small>${esc(x.time)}</small>`:''}<div class="row"><a class="btn" target="_blank" rel="noopener" href="${goto_(x,GMODE[leg(before_(day,i),x)?.mode]||'transit')}">Y aller</a><button data-a="mapstep" data-v="${k}">Fiche</button><button data-a="place" data-v="${k}">Replacer</button></div>`,{minWidth:230,maxWidth:280}).addTo(m)});
  }
  m.on('click',e=>{if(!placing)return;const{s}=placing,before=structuredClone(T.days);placing=null;
-  const p=e.latlng.wrap();s.lat=+p.lat.toFixed(5);s.lng=+p.lng.toFixed(5);save();render();toast(`« ${s.name} » est sur la carte.`,before)});
+  const p=e.latlng.wrap();s.lat=+p.lat.toFixed(5);s.lng=+p.lng.toFixed(5);save();render();toast(`« ${s.name} » est sur la carte.`,before)});
  m.on('locationfound',e=>{meLayer?.remove();meLayer=L.layerGroup([L.circle(e.latlng,{radius:e.accuracy,weight:1,color:'#1a73e8',fillOpacity:.12,interactive:false}),L.circleMarker(e.latlng,{radius:9,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).bindTooltip('Tu es ici')]).addTo(m);m.setView(e.latlng,15)});
  m.on('locationerror',()=>toast('Position indisponible. Vérifie l’autorisation de localisation.'));
  /* rotation de l'iPad, plein écran, barre de Safari : la carte suit sa taille réelle */
@@ -84,6 +84,6 @@ const mapActions={
  mapfull:b=>{const on=$('.mapbox').classList.toggle('full');b.setAttribute('aria-label',on?'Réduire la carte':'Agrandir la carte');b.innerHTML=on?'✕':ic('full')},
  mapstep:(b,v)=>{const{d,i}=stepAt(v);sel=d.date;sheet(d,i)},
  focus:(b,v)=>{const p=pins[v];if(!p)return mapActions.place(b,v);showMap();map.setView(p.getLatLng(),16,{animate:false});p.openPopup()},
- place:(b,v)=>{if(!map)return;placing=stepAt(v);map.closePopup();showMap();notice(`Touche la carte à l’endroit de « ${esc(placing.s.name)} ». <button data-a="placeoff">Annuler</button>`)},
+ place:(b,v)=>{if(!map)return;placing=stepAt(v);map.closePopup();showMap();notice(`Touche la carte à l’endroit de « ${esc(placing.s.name)} ». <button data-a="placeoff">Annuler</button>`)},
  placeoff:()=>{placing=null;notice('');syncAll()}
 };

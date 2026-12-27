@@ -8,7 +8,7 @@ const isWorld=(a,b)=>!(inLondon(a)&&inLondon(b));
 /* fuseau horaire des lieux, appris avec la première réponse ; avant cela, déduit de la longitude */
 let tzones={};try{tzones=JSON.parse(localStorage.getItem('fuseaux'))||{}}catch{}
 const tzKey=p=>Math.round(p.lat)+','+Math.round(p.lng);
-/* « 2027-06-12T21:05 » à l'heure du lieu */
+/* « 2027-06-12T21:05 » à l'heure du lieu */
 const localTime=(utc,tz)=>new Intl.DateTimeFormat('sv-SE',{timeZone:tz,dateStyle:'short',timeStyle:'short'}).format(new Date(utc)).replace(' ','T');
 function toUtc(date,time,p){
  const wall=Date.parse(`${date}T${time}:00Z`),tz=tzones[tzKey(p)];

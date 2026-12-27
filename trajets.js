@@ -86,9 +86,11 @@ function hotel(d){
  return nightOf(n-1);
 }
 const origin=d=>{const h=hotel(d);return h&&placed(h)?h:null};
-/* première activité (après une étape « Départ de l'hôtel »), et heure fixée : la sienne, ou celle choisie pour débuter la journée */
+/* première activité (après une étape « Départ de l'hôtel »), et heure fixée : la sienne, ou celle choisie pour débuter la journée */
 const firstOf=l=>l[0]&&sleeps(l[0])?1:0;
 const fixedTime=(d,i)=>hour(d.steps[i])||(d.start&&i===firstOf(d.steps)?d.start:'');
+/* à l'aéroport deux heures avant le décollage */
+const ahead=s=>s?.cat==='Transport'&&/^decollage/.test(norm(s.name))?120:0;
 const prior=(d,i)=>i?d.steps[i-1]:origin(d);
 /* complète les trajets de la journée affichée, puis met à jour textes, alertes et carte */
 async function measureDay(d){
@@ -139,7 +141,7 @@ function dayTotal(d){
  const v=d.steps.reduce((n,s)=>n+stay(s),0),t=d.steps.reduce((n,s,i)=>n+(leg(prior(d,i),s)?.min||0),0),r=x=>mins(Math.round(x/15)*15||x);
  return v?`Environ ${r(v)} sur place${t?` et ${r(t)} de trajets`:''}`:'';
 }
-/* « 1h30 », « 2 h », « 90 » ou « 45 min » */
+/* « 1h30 », « 2 h », « 90 » ou « 45 min » */
 function duration(t){const s=norm(t).replace(/\s/g,'');let m;if(m=s.match(/^(\d{1,2})h(\d{1,2})?(?:min|m)?$/))return+m[1]*60+ +(m[2]||0);if(m=s.match(/^(\d{1,3})(?:min|mn|m)?$/))return+m[1];return null}
 const toMin=t=>+t.slice(0,2)*60+ +t.slice(3);
 /* alertes d'une journée : {i:étape concernée, t:texte} ; sans i, elles valent pour toute la journée */
@@ -151,11 +153,11 @@ function alertsOf(d){
   total+=stay(s)+(leg(prior(d,i),s)?.min||0);
   if(!fixedTime(d,i))return;
   if(last>=0){
-   const a=d.steps[last],mine=fixedTime(d,i),his=fixedTime(d,last),gap=toMin(mine)-toMin(his);let travel=0,stay=0;
+   const a=d.steps[last],mine=fixedTime(d,i),his=fixedTime(d,last),gap=toMin(mine)-toMin(his),early=ahead(s);let travel=0,stay=0;
    for(let k=last;k<i;k++){travel+=leg(d.steps[k],d.steps[k+1])?.min||0;stay+=duration(d.steps[k].duration)||0}
-   const names=`« ${s.name} » (${mine})`;
-   if(gap<0)push(i,`${names} est placé après « ${a.name} » (${his}) : l’ordre est à revoir.`);
-   else if(gap===0||gap<travel+stay)push(i,`${names} sera difficile à tenir : ${gap?mins(gap)+' seulement':'aucun écart'} après « ${a.name} » (${his})${travel+stay?`, pour ${[stay&&mins(stay)+' sur place',travel&&mins(travel)+' de trajet'].filter(Boolean).join(' et ')}`:''}.`);
+   const names=`« ${s.name} » (${mine})`;
+   if(gap<0)push(i,`${names} est placé après « ${a.name} » (${his}) : l’ordre est à revoir.`);
+   else if(gap===0||gap<travel+stay+early)push(i,`${names} sera difficile à tenir : ${gap?mins(gap)+' seulement':'aucun écart'} après « ${a.name} » (${his})${travel+stay+early?`, pour ${[stay&&mins(stay)+' sur place',travel&&mins(travel)+' de trajet',early&&mins(early)+' d’avance à l’aéroport'].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' et $1')}`:''}.`);
   }
   last=i});
  if(total>11*60)push(undefined,`Journée très chargée : environ ${Math.round(total/60)} h de visites et de trajets.`);

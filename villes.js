@@ -2,7 +2,7 @@
 const curDay=()=>T.days.find(x=>x.date===sel)||T.days[0];
 /* ville d'un jour, null si elle reste à choisir */
 const baseOf=d=>d?.city?{name:d.city,lat:d.lat,lng:d.lng}:T.city?{name:T.city,lat:T.lat,lng:T.lng}:null;
-/* de quoi préciser une recherche : « Dôme, Florence » */
+/* de quoi préciser une recherche : « Dôme, Florence » */
 const whereOf=d=>baseOf(d)?.name||T.country||'';
 const dayOf=s=>T.days.find(d=>d.steps.includes(s))||curDay();
 /* position de la ville d'un jour, cherchée une seule fois ; à défaut de ville, celle du pays */
@@ -35,11 +35,11 @@ function cityForm(d,chain=false){
   if(!c)try{c=await cityPoint(name+(trip.country?', '+trip.country:''))}catch{}if(T!==trip)return;
   T.days.slice(n,v.span==='fin'?undefined:n+ +v.span).forEach(x=>{x.city=name;if(c){x.lat=c.lat;x.lng=c.lng}else{delete x.lat;delete x.lng}});
   save();render();const next=T.country&&chain&&T.days.find(x=>!x.city);
-  if(next)cityForm(next,true);else if(!c)toast(`« ${name} » n’est pas encore située sur la carte : l’app réessaiera.`);
- },!chain&&T.city&&d.city?`<button type="button" class="ghost" data-a="nocity">Revenir à ${esc(T.city)}</button>`:'');
+  if(next)cityForm(next,true);else if(!c)toast(`« ${name} » n’est pas encore située sur la carte : l’app réessaiera.`);
+ },!chain&&T.city&&d.city?`<button type="button" class="ghost" data-a="nocity">Revenir à ${esc(T.city)}</button>`:'',chain?'Continuer':'Enregistrer');
  if(chain)[...S.querySelectorAll('button')].find(b=>b.textContent.trim()==='Annuler')?.replaceChildren('Plus tard');
 }
-/* « Une ville » ou « Un pays » */
+/* « Une ville » ou « Un pays » */
 const whereFields=(t={})=>[{html:chips('mode',[['ville','Une ville'],['pays','Un pays']],t.country?'pays':'ville')},['city','Où vas-tu ?',t.city||t.country||'','city']];
 function whereMode(){
  const i=S.querySelector('[name=city]'),span=i.closest('.field').querySelector('span'),set=()=>{const p=S.querySelector('[name=mode]:checked').value==='pays';span.textContent=p?'Quel pays ?':'Quelle ville ?';i.placeholder=p?'Tape le nom du pays':'Tape le nom de la ville';if(i.value)i.dispatchEvent(new Event('input'))};
@@ -49,11 +49,11 @@ const inCountry=()=>S.querySelector('[name=mode]:checked')?.value==='pays';
 const cityActions={
  daycity:()=>{if(S.open)S.close();cityForm(curDay())},
  nocity:()=>{const d=curDay();S.close();delete d.city;delete d.lat;delete d.lng;save();render()},
- where:()=>{form('Ville ou pays',whereFields(T),async(v,geo)=>{
-   const trip=T,name=v.city.split(',')[0].trim(),land=v.mode==='pays';if(name===(land?T.country:T.city))return;
+ where:()=>{form('Destination et monnaie',[...whereFields(T),['cur','Monnaie (EUR, GBP, USD…)',curOf()]],async(v,geo)=>{
+   const trip=T,name=v.city.split(',')[0].trim(),land=v.mode==='pays',cur=v.cur.toUpperCase().trim(),old=curOf();if(/^[A-Z]{3}$/.test(cur))T.currency=cur;if(name===(land?T.country:T.city)){save();return render()}
    let c=geo.city;if(!c)try{c=await cityPoint(name,land?'country':'city')}catch{}if(T!==trip)return;
    if(land){if(T.city)for(const d of T.days)if(!d.city)Object.assign(d,{city:T.city,...(placed(T)?{lat:T.lat,lng:T.lng}:{})});delete T.city;T.country=name}
    else{for(const d of T.days){delete d.city;delete d.lat;delete d.lng}delete T.country;T.city=name}
-   if(c){T.lat=c.lat;T.lng=c.lng;if(c.cc)T.cc=c.cc}else{delete T.lat;delete T.lng;delete T.cc}
+   if(c){T.lat=c.lat;T.lng=c.lng;if(c.cc){T.cc=c.cc;if(MONEY[c.cc]&&T.currency===old)T.currency=MONEY[c.cc]}}else{delete T.lat;delete T.lng;delete T.cc}
    save();render()});whereMode()}
 };

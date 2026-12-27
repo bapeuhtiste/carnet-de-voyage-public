@@ -12,15 +12,15 @@ function forget(k){for(const x of['versions-','journal-'])localStorage.removeIte
 /* résume en français ce qui change entre deux états {trip,resas} */
 function describe(a,b){
  const out=[],short=d=>d?fr(d,{weekday:'short',day:'numeric'}):'envies',all=t=>Object.fromEntries([...t.days,{uid:'envies',steps:t.wishes||[]}].flatMap(d=>d.steps.map(s=>[s.uid,{s,d}]))),x=all(a.trip),y=all(b.trip);
- if(a.trip.name!==b.trip.name)out.push(`voyage renommé « ${b.trip.name} »`);
+ if(a.trip.name!==b.trip.name)out.push(`voyage renommé « ${b.trip.name} »`);
  if(a.trip.days[0].date!==b.trip.days[0].date||a.trip.days.length!==b.trip.days.length)out.push(`dates : du ${short(a.trip.days[0].date)} au ${short(a.trip.days.at(-1).date)} → du ${short(b.trip.days[0].date)} au ${short(b.trip.days.at(-1).date)}`);
- for(const k in y)if(!x[k])out.push(`« ${y[k].s.name} » ajouté (${short(y[k].d.date)})`);
- for(const k in x)if(!y[k])out.push(`« ${x[k].s.name} » supprimé (${short(x[k].d.date)})`);
- for(const k in y)if(x[k]){if(x[k].d.uid!==y[k].d.uid)out.push(`« ${y[k].s.name} » déplacé ${y[k].d.date?'au '+short(y[k].d.date):'dans les envies'}`);if(!same(x[k].s,y[k].s))out.push(`« ${y[k].s.name} » modifié`)}
+ for(const k in y)if(!x[k])out.push(`« ${y[k].s.name} » ajouté (${short(y[k].d.date)})`);
+ for(const k in x)if(!y[k])out.push(`« ${x[k].s.name} » supprimé (${short(x[k].d.date)})`);
+ for(const k in y)if(x[k]){if(x[k].d.uid!==y[k].d.uid)out.push(`« ${y[k].s.name} » déplacé ${y[k].d.date?'au '+short(y[k].d.date):'dans les envies'}`);if(!same(x[k].s,y[k].s))out.push(`« ${y[k].s.name} » modifié`)}
  if(!out.length&&a.trip.days.some((d,i)=>b.trip.days[i]&&!same(d.steps.map(s=>s.uid),b.trip.days[i].steps.map(s=>s.uid))))out.push('ordre des étapes changé');
  const nom=r=>r.split('|')[2],moved=new Set(out.length?a.resas.map(nom):[]);
- for(const r of b.resas)if(!a.resas.includes(r)&&!moved.has(nom(r)))out.push(`réservation « ${nom(r)} » cochée`);
- for(const r of a.resas)if(!b.resas.includes(r)&&!b.resas.some(z=>nom(z)===nom(r)))out.push(`réservation « ${nom(r)} » décochée`);
+ for(const r of b.resas)if(!a.resas.includes(r)&&!moved.has(nom(r)))out.push(`réservation « ${nom(r)} » cochée`);
+ for(const r of a.resas)if(!b.resas.includes(r)&&!b.resas.some(z=>nom(z)===nom(r)))out.push(`réservation « ${nom(r)} » décochée`);
  if(a.trip.city!==b.trip.city||a.trip.country!==b.trip.country)out.push(`destination : ${b.trip.city||b.trip.country||'à choisir'}`);
  else{const town=t=>Object.fromEntries(t.days.map(d=>[d.uid,d.city])),p=town(a.trip),l=b.trip.days.filter(d=>d.city&&d.uid in p&&p[d.uid]!==d.city);if(l.length)out.push(`ville : ${[...new Set(l.map(d=>d.city))].join(', ')} (${l.length>1?`${l.length} jours`:short(l[0].date)})`)}
  if(!same(a.trip.hotels,b.trip.hotels))out.push('hôtels modifiés');

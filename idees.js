@@ -1,7 +1,7 @@
 /* Idées de visite pour une ville : lieux connus autour du centre, d'après Wikipédia en français (les plus cités d'abord). */
 const SIGHT=/\b(musees?|museum|galerie|gallery|pinacotheque|basilique|eglise|cathedrale|chapelle|abbaye|temple|mosquee|synagogue|pantheon|palais|chateau|villa|tour|pont|place|forum|fontaine|jardins?|parc|monument|memorial|colonne|collines?|quartier|marche|theatre|opera|amphitheatre|arenes?|hippodrome|site archeologique|zoo|aquarium|belvedere|phare|citadelle|forteresse|catacombes|thermes|mausolee|obelisque|statue|lac|plage|grande roue|square|arc|porte|muraille|bibliotheque|edifice religieux|gratte-ciel|avenue|canal)\b/;
 const NOT_SIGHT=/\b(ambassade|ministere|diocese|archidiocese|ordre|congregation|dicastere|institut|institution|ecole|universite|college|academie|gare|station|aeroport|hotel|attentats?|bataille|tournoi|competition|championnat|edition|election|traite|festival|organisme|organisation|association|entreprise|societe|compagnie|groupe|banque|club|equipe|journal|revue|chaine|radio|parti|syndicat|musicien|groupe de|troupe|orchestre|arrondissement|commune|district|borough|borgo municipal|capitale|ville|etat|civilisation|juridiction|region|province|ligne|incendie|exposition|conference|prison|hopital|tribunal|bourse|peuple|dynastie|gouvernement|police|residence officielle|siege)\b/;
-/* le titre décide d'abord (« Palais de… »), puis le premier mot parlant de la description */
+/* le titre décide d'abord (« Palais de… »), puis le premier mot parlant de la description */
 function isSight(title,desc){
  const t=norm(title),s=norm(desc).slice(0,45),where=(r,x)=>{const i=x.search(r);return i<0?99:i},yes=where(SIGHT,s),no=where(NOT_SIGHT,s);
  if(NOT_SIGHT.test(t.split(' ').slice(0,2).join(' ')))return false;
@@ -28,15 +28,15 @@ const ideaBox=(d=curDay())=>{const b=baseOf(d);return b||T.country||placed(T)?`<
 const ideaActions={
  ideas:async()=>{
   const d=curDay(),town=baseOf(d)?.name,me=ideas={d,trip:T,l:[]},alive=()=>ideas===me&&S.open&&T===me.trip,put=h=>{const b=$('#ideas');if(b)b.innerHTML=h};
-  S.innerHTML=`<h2 tabindex="-1" autofocus>Idées de visite${town?` : ${esc(town)}`:''}</h2><p>«\u00a0Ajouter\u00a0» met le lieu au ${fr(d.date)}. «\u00a0Garder\u00a0» le met dans tes envies.</p><div id="ideas" role="status"><p>Recherche…</p></div><button class="ghost" data-a="close">Terminé</button>`;if(!S.open)S.showModal();S.scrollTop=0;
+  S.innerHTML=`<h2 tabindex="-1" autofocus>Idées de visite${town?` : ${esc(town)}`:''}</h2><p>«\u00a0Ajouter\u00a0» met le lieu au ${fr(d.date)}. «\u00a0Garder\u00a0» le met dans tes envies.</p><div id="ideas" role="status"><p>Recherche…</p></div><button class="ghost" data-a="close">Fermer</button>`;if(!S.open)S.showModal();S.scrollTop=0;
   try{
-   const known=placed(baseOf(d)||T),p=await pointOf(d);if(!alive())return;if(!p)return put('<p>Ville introuvable. Vérifie son nom dans « Gérer ce voyage ».</p>');if(!known)save();
+   const known=placed(baseOf(d)||T),p=await pointOf(d);if(!alive())return;if(!p)return put('<p>Ville introuvable. Vérifie son nom dans « Gérer ce voyage ».</p>');if(!known)save();
    const l=await sights(p);if(!alive())return;me.l=l;
-   put(l.length?l.map((x,i)=>`<div class="found">${x.u?`<div class="shots"><figure><img alt="Photo de ${esc(x.n)}" loading="lazy" src="${esc(x.u)}"></figure></div>`:''}<div><b>${esc(x.n)}</b>${x.d?`<p class="about">${esc(x.d)}</p>`:''}</div><div class="row"><span class="row" data-idea="${i}">${ideaTools(x,i)}</span><a class="btn" target="_blank" rel="noopener" href="${esc(wikiPage(x))}">En savoir plus</a></div></div>`).join('')+'<p><small>Textes et photos : Wikipédia (CC BY-SA). Les lieux les plus cités viennent en premier.</small></p>':'<p>Aucune idée trouvée ici. « Ajouter » permet de chercher un lieu par son nom.</p>');
+   put(l.length?l.map((x,i)=>`<div class="found">${x.u?`<div class="shots"><figure><img alt="Photo de ${esc(x.n)}" loading="lazy" src="${esc(x.u)}"></figure></div>`:''}<div><b>${esc(x.n)}</b>${x.d?`<p class="about">${esc(x.d)}</p>`:''}</div><div class="row"><span class="row" data-idea="${i}">${ideaTools(x,i)}</span><a class="btn" target="_blank" rel="noopener" href="${esc(wikiPage(x))}">En savoir plus</a></div></div>`).join('')+'<p><small>Textes et photos : Wikipédia (CC BY-SA). Les lieux les plus cités viennent en premier.</small></p>':'<p>Aucune idée trouvée ici. « Ajouter » permet de chercher un lieu par son nom.</p>');
    document.querySelectorAll('#ideas img').forEach(i=>i.onerror=()=>i.closest('.shots').remove());
   }catch(e){console.warn('idées',e);if(alive())put('<p>Les idées sont indisponibles pour le moment. Réessaie dans une minute.</p><button data-a="ideas">Réessayer</button>')}
  },
- ideaadd:(b,v)=>{const x=ideas.l[+v];ideas.d.steps.push(ideaStep(x));T.wishes=wishes().filter(w=>!sameSpot(x,w));ideaDone(v)},
+ ideaadd:(b,v)=>{const x=ideas.l[+v];insert(ideas.d.steps,ideaStep(x));T.wishes=wishes().filter(w=>!sameSpot(x,w));ideaDone(v)},
  ideakeep:(b,v)=>{const x=ideas.l[+v],l=wishes();T.wishes=l.some(w=>sameSpot(x,w))?l.filter(w=>!sameSpot(x,w)):[...l,wishFields(ideaStep(x))];ideaDone(v)}
 };
 function ideaDone(v){ideas.changed=true;save();const e=S.querySelector(`[data-idea="${v}"]`);e.innerHTML=ideaTools(ideas.l[+v],+v);e.querySelector('button,p')?.focus?.()}
