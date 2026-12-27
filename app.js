@@ -322,8 +322,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  offline,
  share,amt:()=>{$('#g').value=v;V.ge()},
  export:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(T,null,1)],{type:'application/json'}));a.download=(published[id]?id:'voyage-'+T.days[0].date)+'.json';a.click()},
- remove:()=>{const l=local(),k=id,t=l[k],y=syncs()[k];if(!confirm(`Supprimer « ${t.name} » de cet appareil ?${y?' Les autres membres le gardent.':''}`))return;delete l[k];ls.set('trips',l);setSync(k);forget(k);keepCopies();home();toast('Voyage supprimé.',()=>{const m=local();m[k]=t;ls.set('trips',m);if(y)setSync(k,y);home()})}})[a]?.();
- mapActions[a]?.(b,v);groupActions[a]?.(b,v);historyActions[a]?.(b,v);placeActions[a]?.(b,v);wishActions[a]?.(b,v);ideaActions[a]?.(b,v);cityActions[a]?.(b,v);dayActions[a]?.(b,v);orderActions[a]?.(b,v);viewActions[a]?.(b,v);
+ remove:()=>{const l=local(),k=id,t=l[k],y=syncs()[k];if(!confirm(`Supprimer « ${t.name} » ${account()?'de tous tes appareils':'de cet appareil'} ?${shared(k)?' Les autres membres le gardent.':''}`))return;delete l[k];ls.set('trips',l);setSync(k);forget(k);keepCopies();home();vaultSoon();toast('Voyage supprimé.',()=>{const m=local();m[k]=t;ls.set('trips',m);if(y)setSync(k,y);home();vaultSoon()})}})[a]?.();
+ mapActions[a]?.(b,v);groupActions[a]?.(b,v);accountActions[a]?.(b,v);historyActions[a]?.(b,v);placeActions[a]?.(b,v);wishActions[a]?.(b,v);ideaActions[a]?.(b,v);cityActions[a]?.(b,v);dayActions[a]?.(b,v);orderActions[a]?.(b,v);viewActions[a]?.(b,v);
 });
 document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.k&&T){const k=t.dataset.k,l=checks().filter(x=>x!==k);if(t.checked)l.push(k);ls.set('check-'+id,l);count();touched();if(k.startsWith('resa|')&&tab!=='jour'){const y=scrollY;render();scrollTo(0,y)}}});

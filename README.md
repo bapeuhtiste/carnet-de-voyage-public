@@ -15,6 +15,8 @@ N'ajoute pas de fichier de voyage dans ce dépôt : il serait publié avec le si
 
 ## Voyager à plusieurs
 Crée une base Firebase Realtime Database, colle `firebase-regles.json` dans son onglet « Règles », puis mets son adresse dans `config.js`.
+
+Pour les comptes : active « E-mail/Mot de passe » dans Firebase Authentication, puis mets la clé API web du projet dans `AUTH_KEY` et une adresse de contact dans `CONTACT`. Le mot de passe ne quitte pas l'appareil et les voyages sont chiffrés avant l'envoi.
 Les voyages y sont chiffrés : la clé se trouve seulement dans le lien d’invitation et sur les appareils des membres.
 
 ## Licence

@@ -9,6 +9,34 @@
         "n": { ".validate": "newData.isNumber()" },
         "$autre": { ".validate": false }
       }
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "key": {
+          "p": { ".validate": "newData.isString() && newData.val().length < 2000" },
+          "q": { ".validate": "newData.isString() && newData.val().length < 2000" },
+          "$autre": { ".validate": false }
+        },
+        "vault": {
+          ".validate": "newData.hasChildren(['d', 'n']) && newData.child('n').val() === (data.exists() ? data.child('n').val() + 1 : 1)",
+          "d": { ".validate": "newData.isString() && newData.val().length < 200000" },
+          "n": { ".validate": "newData.isNumber()" },
+          "$autre": { ".validate": false }
+        },
+        "$autre": { ".validate": false }
+      }
+    },
+    "recover": {
+      "$id": {
+        ".read": "$id.matches(/^[a-f0-9]{32}$/)",
+        ".write": "auth != null && $id.matches(/^[a-f0-9]{32}$/) && (!data.exists() || data.child('uid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)",
+        ".validate": "newData.hasChildren(['uid', 'd'])",
+        "uid": { ".validate": "newData.isString()" },
+        "d": { ".validate": "newData.isString() && newData.val().length < 4000" },
+        "$autre": { ".validate": false }
+      }
     }
   }
 }
