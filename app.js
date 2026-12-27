@@ -24,7 +24,7 @@ async function open_(k){
  ls.set('last',k);id=k;T=structuredClone(local()[k]||published[k]);secret=null;edit=false;tab='jour';mapAll=false;
  sim=iso(new Date());sel=(T.days.find(d=>d.date===sim)||T.days[0]).date;
  const p=ls.get('pw-'+id);if(T.secret&&p)try{await unlock(p)}catch{}
- syncState='';render();scrollTo(0,0);syncNow(id);openStream();
+ if(!ls.get('vu-'+k,0))upToDate(k);catching.add(k);syncState='';render();scrollTo(0,0);syncNow(id);openStream();
 }
 async function unlock(pw){
  const e=T.secret,b=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -209,7 +209,7 @@ function pickMap(d,s){
 S.addEventListener('close',()=>{if(!S.open){pickM?.remove();pickM=null}});
 function duplicate(v){
  const t=structuredClone(T),shift=Math.round((day_(v.start||T.days[0].date)-day_(T.days[0].date))/864e5),k='v'+Date.now();
- delete t.costs;delete t.album;t.name=v.name;t.days.forEach(d=>d.date=add(d.date,shift));
+ delete t.costs;delete t.album;delete t.members;delete t.owner;t.name=v.name;t.days.forEach(d=>d.date=add(d.date,shift));
  const l=local();l[k]=t;ensureIds(t);if(!ls.set('trips',l))return;const lock=ACCOUNTS?lockOf(syncs()[id]):{};if(lock.pk&&account())setSync(k,{...solo(),...lock});open_(k);
 }
 function download(data,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));a.download=name;a.click()}
@@ -282,7 +282,7 @@ const resa=(d,s)=>`resa|${d.date}|${s.name}|${s.booking}`;
 const pipe=(data,Stream)=>new Response(new Blob([data]).stream().pipeThrough(new Stream('deflate-raw')));
 /* version sans hôtel, vols ni infos pratiques */
 const lodging=x=>x.auto||['Hôtel','Logement'].includes(x.cat);
-const noMoney=t=>{delete t.people;delete t.costs;delete t.album;return t};/* ni les comptes ni l'album ne partent dans une copie */
+const noMoney=t=>{delete t.people;delete t.costs;delete t.album;delete t.members;delete t.owner;return t};/* ni les comptes ni l'album ne partent dans une copie */
 function publicCopy(){const t=noMoney(structuredClone(T));delete t.travel;delete t.hotels;delete t.secret;t.info=[];t.days.forEach(d=>d.steps=d.steps.filter(x=>!lodging(x)));return t}
 const link=async t=>{const u8=new Uint8Array(await pipe(JSON.stringify(t),CompressionStream).arrayBuffer());let b='';for(const x of u8)b+=String.fromCharCode(x);
  return location.origin+location.pathname+'#v='+btoa(b).replace(/\+/g,'-').replace(/\//g,'_')};

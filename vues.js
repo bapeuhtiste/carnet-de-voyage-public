@@ -92,6 +92,7 @@ function renderToday(){
    +`<div class="rest"><h2>${todo.length?'Il reste à préparer':'Tout est prêt'}</h2>${todo.length?todo.slice(0,6).map(x=>checkBox(x,done)).join(''):'<p class="sub">Rien à préparer pour l’instant.</p>'}${todo.length>6?`<button class="plain" data-a="toprep">Voir les ${todo.length} ${ic('next',18)}</button>`:''}</div>`;
  }else html=hero(cover(T),`<h1>${sim>z?'Voyage terminé':esc(T.name)}</h1><p class="sub">${esc(T.name)}, ${range(T)}</p><button class="big" data-a="tab" data-v="voyage">Revoir le programme</button>`)+`<div class="rest">${sim>z?lastBills()+albumEnd():''}</div>`;
  const y=lastNight();if(y)html=html.replace('<div class="rest">',()=>'<div class="rest">'+returnRow(y));
+ {const n=newsBox();if(n)html=html.replace('<div class="rest">',()=>'<div class="rest">'+n)}
  V.innerHTML=`<div class="today">${html}</div>`;
  if(i>=0&&wideScreen.matches&&$('.mini'))try{const k=T.days.indexOf(d);drawMap([{day:d,c:colors[0],di:k}],pinOf(d),true)}catch(e){console.warn(e);closeMap()}
 }

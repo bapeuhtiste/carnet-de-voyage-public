@@ -29,9 +29,9 @@ function order(b,m,t,has){
 const names=(b,m,t)=>[...m.filter(x=>t.includes(x)||!b.includes(x)),...t.filter(x=>!m.includes(x)&&!b.includes(x))];
 const byId=l=>Object.fromEntries(l.map(x=>[x.uid,x]));
 function flat({trip,resas}){
- const{days,info=[],checklist=[],wishes,people=[],costs=[],...meta}=trip,all=[...days,...(wishes?[{uid:'envies',steps:wishes}]:[])];/* les envies : comme un jour à part, pour suivre un lieu qui passe de l'un à l'autre */
+ const{days,info=[],checklist=[],wishes,people=[],costs=[],members=[],...meta}=trip,all=[...days,...(wishes?[{uid:'envies',steps:wishes}]:[])];/* les envies : comme un jour à part, pour suivre un lieu qui passe de l'un à l'autre */
  return{meta,resas,checklist,days:byId(days.map(({steps,...d})=>d)),steps:Object.fromEntries(all.flatMap(d=>d.steps.map(s=>[s.uid,{...s,_day:d.uid}]))),
-  wished:!!wishes,order:Object.fromEntries(all.map(d=>[d.uid,d.steps.map(s=>s.uid)])),info:byId(info),infoOrder:info.map(x=>x.uid),people:byId(people),peopleOrder:people.map(x=>x.uid),costs:byId(costs)};
+  wished:!!wishes,order:Object.fromEntries(all.map(d=>[d.uid,d.steps.map(s=>s.uid)])),info:byId(info),infoOrder:info.map(x=>x.uid),people:byId(people),peopleOrder:people.map(x=>x.uid),costs:byId(costs),members:byId(members)};
 }
 function merge(base,mine,theirs){
  const b=flat(base),m=flat(mine),t=flat(theirs),days=items(b.days,m.days,t.days),steps=items(b.steps,m.steps,t.steps),info=items(b.info,m.info,t.info);
@@ -45,7 +45,7 @@ function merge(base,mine,theirs){
  /* dépenses : fusionnées une à une ; une personne retirée mais encore dans une dépense revient */
  const people=items(b.people,m.people,t.people),costs=items(b.costs,m.costs,t.costs),any=k=>mine.trip[k]||theirs.trip[k];
  for(const c of Object.values(costs))for(const u of[c.by,...Object.keys(c.split?.parts||{})])if(!people[u]){const p=m.people[u]||t.people[u]||b.people[u];if(p)people[u]=p}
- return{trip:{...fields(b.meta,m.meta,t.meta),...(any('people')?{people:order(b.peopleOrder,m.peopleOrder,t.peopleOrder,new Set(Object.keys(people))).map(k=>people[k])}:{}),...(any('costs')?{costs:Object.values(costs).sort((x,y)=>(x.at||0)-(y.at||0)||(x.uid<y.uid?-1:1))}:{}),days:list,...(m.wished||t.wished?{wishes:inDay('envies')}:{}),checklist:names(b.checklist,m.checklist,t.checklist),info:order(b.infoOrder,m.infoOrder,t.infoOrder,new Set(Object.keys(info))).map(k=>info[k])},resas:names(b.resas,m.resas,t.resas)};
+ return{trip:{...fields(b.meta,m.meta,t.meta),...(any('people')?{people:order(b.peopleOrder,m.peopleOrder,t.peopleOrder,new Set(Object.keys(people))).map(k=>people[k])}:{}),...(any('costs')?{costs:Object.values(costs).sort((x,y)=>(x.at||0)-(y.at||0)||(x.uid<y.uid?-1:1))}:{}),...(any('members')?{members:inOrder(Object.values(items(b.members,m.members,t.members)))}:{}),days:list,...(m.wished||t.wished?{wishes:inDay('envies')}:{}),checklist:names(b.checklist,m.checklist,t.checklist),info:order(b.infoOrder,m.infoOrder,t.infoOrder,new Set(Object.keys(info))).map(k=>info[k])},resas:names(b.resas,m.resas,t.resas)};
 }
 
 /* chiffrement et échanges */
@@ -87,21 +87,26 @@ async function syncNow(k){
   if(k===id&&occupied()){wait=true;break}
   if(k===id)show('Synchronisation…');
   const r=await call(s.id);if(!r.ok)throw Error(r.status);const remote=await r.json();
-  if(!remote){if(s.n>0){if(s.solo&&account()){setSync(k,{...s,gone:true});vaultSync(true)}else ended(k);break}}
+  if(!remote){if(s.n>0||s.moved){if(s.solo&&account()){setSync(k,{...s,gone:true});vaultSync(true)}else ended(k);break}}
+  else if(movedText(remote.d)){const to=await follow(s,remote.d);if(!syncs()[k])break;if(!to){if(k===id&&occupied()){wait=true;break}cut(k);break}setSync(k,{...syncs()[k],...to,n:0,moved:true});if(k===id)closeStream();vaultSoon();continue}
   else if(remote.n!==s.n){
    const got=await readTrip(s,remote),{by,...theirs}=got.data;if(k===id&&occupied()){wait=true;break}
-   s=syncs()[k];if(!s)break;{const{ask,salt,pk,next,...rest}=s;if(got.lock.pk)delete rest.was;s={...rest,...got.lock,...(next&&!got.done?{next}:{})};if(sealedTrip(syncs()[k])!==sealedTrip(s))vaultSoon();setSync(k,s)}const mine=snap(k),next=s.base&&!same(mine,s.base)?merge(s.base,mine,theirs):theirs;
+   s=syncs()[k];if(!s)break;{const{ask,salt,pk,next,moved,...rest}=s;if(got.lock.pk)delete rest.was;s={...rest,...got.lock,...(next&&!got.done?{next}:{})};if(sealedTrip(syncs()[k])!==sealedTrip(s))vaultSoon();setSync(k,s)}const mine=snap(k),next=s.base&&!same(mine,s.base)?merge(s.base,mine,theirs):theirs;
    setSync(k,{...s,n:remote.n,base:theirs,dirty:!same(next,theirs)});
-   if(!same(next,mine)){keepVersion(k,true);if(!apply(k,next))break;const text=s.solo?'Voyage mis à jour depuis un autre appareil.':record(k,mine,next,typeof by==='string'?by.slice(0,30):'');if(k===id)toast(text||'Voyage mis à jour.')}
+   if(!same(next,mine)){
+    const soft=same(bare(next),bare(mine)),who=typeof by==='string'?by.slice(0,30):'',text=s.solo||who&&who===myName()?soft?'':'Voyage mis à jour depuis un autre appareil.':record(k,mine,next,who),late=k===id&&catching.has(k)&&!!news(k).length;
+    if(k===id&&T&&!document.hidden&&!catching.has(k))upToDate(k);
+    if(!soft)keepVersion(k,true);if(soft&&!text)setMembers(k,next.trip.members);else if(!apply(k,next))break;
+    if(k===id&&(text||!soft)&&!late)toast(text||'Voyage mis à jour.')}
   }
-  s=syncs()[k];if(!s)break;const mine=snap(k);
+  await markMe(k);s=syncs()[k];if(!s)break;const mine=snap(k);
   if(!s.next&&(!s.dirty||same(mine,s.base))){if(s.dirty)setSync(k,{...s,dirty:false});break}
   const w=await call(s.id,{d:await writeTrip(s,{...mine,by:myName()}),n:s.n+1});
   if(w.ok){const now=syncs()[k];if(!now)break;const{next,...rest}=now,done=s.next&&same(next,s.next);if(done){if(rest.pk)rest.was=rest.pk;delete rest.salt;delete rest.pk;if(next.pk){delete rest.was;Object.assign(rest,next)}}else if(next)rest.next=next;setSync(k,{...rest,n:s.n+1,base:mine,dirty:true});const more=!same(snap(k),mine);if(!more)setSync(k,{...syncs()[k],dirty:false});if(!more&&!rest.next)break}
   else if(w.status===401||w.status===412)await new Promise(r=>setTimeout(r,200+Math.random()*600)); /* quelqu'un a écrit entre-temps : on relit */
   else throw Error(w.status);
  }
- if(k===id&&syncs()[k])show(wait||syncs()[k].dirty?'Envoi en attente':'À jour')}
+ if(!wait)catching.delete(k);if(k===id&&syncs()[k])show(wait||syncs()[k].dirty?'Envoi en attente':'À jour')}
  catch(e){if(e.ask&&syncs()[k]){const{next,...rest}=syncs()[k],first=rest.ask!==e.ask;if(first||next){setSync(k,{...rest,ask:e.ask});vaultSoon()}if(k===id){show('Mot de passe demandé');if(T&&!occupied()&&!asked.has(k)){asked.add(k);render();askLock(k)}}}
  else{console.warn('synchronisation',e);if(k===id)show(navigator.onLine?'Synchronisation impossible pour le moment':'Hors ligne : envoi au retour du réseau')}}
  const again=running[k]===2;running[k]=0;if(again&&!wait)syncNow(k);
@@ -115,7 +120,7 @@ function openStream(){
  const on=e=>{try{const x=JSON.parse(e.data),n=x?.path==='/'?x.data?.n??null:-1;if(n!==syncs()[k]?.n)syncNow(k)}catch{}};stream.addEventListener('put',on);stream.addEventListener('patch',on);
 }
 function syncAll(){if(!SYNC)return;if(account()&&!account().out)vaultSync();else for(const k in syncs())syncNow(k);openStream()}
-addEventListener('online',syncAll);document.addEventListener('visibilitychange',()=>document.hidden?closeStream():syncAll());
+addEventListener('online',syncAll);document.addEventListener('visibilitychange',()=>{if(document.hidden)return closeStream();if(T)catching.add(id);syncAll()});
 S.addEventListener('close',()=>setTimeout(syncAll,50));
 
 /* écrans */
@@ -124,33 +129,32 @@ const nameField=()=>`<label class="field"><span>Ton prénom, visible par les mem
 document.addEventListener('change',e=>{if(e.target.id==='prenom')setName(e.target.value)});
 function groupSheet(){
  const s=syncs()[id];
- S.innerHTML=shared(id)?`<h2 tabindex="-1" autofocus>Voyage à plusieurs</h2><p>Envoie ce lien aux membres du voyage. ${sealedTrip(s)?'Donne-leur aussi le mot de passe du voyage, mais pas dans le même message.':'Il donne accès à tout, hôtel et vols compris, et permet de modifier.'}${ACCOUNTS?' Chacun se connecte à son compte pour le rejoindre.':''}</p><textarea rows="3" readonly>${esc(invite(s))}</textarea>${navigator.share?'<button class="big" data-a="sendinvite">Envoyer l’invitation</button><button class="ghost" data-a="copyinvite">Copier le lien</button>':'<button class="big" data-a="copyinvite">Copier le lien</button>'}<small>Partagé : programme, dépenses, réservations cochées, infos et liste. Chacun coche ses propres affaires.</small>${nameField()}${journalBox(id)}<button class="ghost" data-a="leavegroup">Quitter le groupe (je garde ma copie)</button><button class="ghost danger" data-a="endgroup">Arrêter le partage pour tous</button><button class="ghost" data-a="close">Fermer</button>`
+ S.innerHTML=shared(id)?`<h2 tabindex="-1" autofocus>Voyage à plusieurs</h2>${crewBox()}<h3>Inviter</h3><p>${sealedTrip(s)?'Envoie ce lien, puis le mot de passe du voyage dans un autre message.':'Toute personne qui a ce lien peut lire et modifier le voyage.'}</p><textarea rows="2" readonly aria-label="Lien d’invitation">${esc(invite(s))}</textarea>${navigator.share?'<button class="big" data-a="sendinvite">Envoyer l’invitation</button><button class="ghost" data-a="copyinvite">Copier le lien</button>':'<button class="big" data-a="copyinvite">Copier le lien</button>'}<button class="ghost" data-a="qr">Afficher un QR code</button>${nameField()}${journalBox(id)}<details class="more"><summary>Gérer le partage</summary>${account()?.mid&&canManage()?'<button class="ghost" data-a="newlink">Changer le lien</button>':''}<button class="ghost" data-a="leavegroup">Quitter le groupe</button>${canManage()?'<button class="ghost danger" data-a="endgroup">Arrêter le partage pour tous</button>':''}</details><button class="ghost" data-a="close">Fermer</button>`
  :`<h2 tabindex="-1" autofocus>Voyage à plusieurs</h2><p>Chaque membre voit et modifie le même voyage. Les changements arrivent en direct, ou au retour du réseau.</p><p>Le voyage est chiffré avant l’envoi. ${sealedTrip(s)?'Les membres auront besoin du lien et du mot de passe du voyage.':'<b>Toute personne qui a le lien peut le lire et le modifier</b>. Envoie-le seulement aux membres.'}</p>${nameField()}<button class="big" data-a="startgroup">Créer le lien d’invitation</button><button class="ghost" data-a="close">Annuler</button>`;
- if(!S.open)S.showModal();
+ S.staying=null;if(!S.open)S.showModal();S.scrollTop=0;
 }
 async function startGroup(b){
  b.disabled=true;b.textContent='Création…';
- if(syncs()[id]?.solo){const k=id;if(!syncs()[k].n){S.close();await new Promise(r=>setTimeout(r,60));await vaultSync(true);await syncNow(k)}if(id!==k)return;if(!syncs()[k]?.n){return toast('Impossible de créer le partage. Vérifie ta connexion.')}setSync(k,{...syncs()[k],solo:false,dirty:true});vaultSoon();syncState='À jour';render();return groupSheet()}
+ if(account()){enrol();const k=id,ready=()=>syncs()[k]?.n&&pairReady();if(!ready()){S.close();for(let i=0;i<40&&!ready();i++){if(!vaultRun)await vaultSync(true);if(!running[k])await syncNow(k);if(!ready())await pause(200);if(!navigator.onLine)break}}if(id!==k||!T)return;if(!ready()){return toast('Impossible de créer le partage. Vérifie ta connexion.')}T.members=[];T.owner=account()?.mid;setSync(k,{...syncs()[k],solo:false,dirty:true});save();vaultSoon();await markMe(k);if(id!==k||!T)return;syncState='À jour';render();return groupSheet()}
  try{ensureIds(T);const l=local();l[id]=T;ls.set('trips',l);const s={id:hex(16),key:b64(crypto.getRandomValues(new Uint8Array(32))),n:1},base=snap(id);
   const r=await call(s.id,{d:await seal(s,base),n:1});if(!r.ok)throw Error(r.status);
   setSync(id,{...s,base,dirty:false});syncState='À jour';render();groupSheet()}
  catch(e){console.warn(e);b.disabled=false;b.textContent='Réessayer';toast('Impossible de créer le partage. Vérifie ta connexion.')}
 }
 async function join(text){
- const m=String(text).match(/#g=([a-f0-9]{32})\.([\w-]{43})/);if(!m)return toast('Ce lien d’invitation est incomplet.');
- const s={id:m[1],key:m[2].replace(/-/g,'+').replace(/_/g,'/')+'='},had=Object.entries(syncs()).find(([k,x])=>x.id===s.id&&local()[k]);if(had)return had[0];
+ const s=linkOf(text);if(!s)return toast('Ce lien d’invitation est incomplet.');
+ const had=Object.entries(syncs()).find(([k,x])=>x.id===s.id&&local()[k]);if(had)return had[0];
  try{const r=await call(s.id);if(!r.ok)throw Error(r.status);const x=await r.json();if(!x)return toast('Ce partage n’existe plus.');
-  const k='g'+s.id.slice(0,12),hello=()=>{vaultSoon();if(!myName())setName(prompt('Ton prénom, pour que les autres sachent qui modifie (facultatif) :'))};
-  if(lockedText(x.d)){setTimeout(()=>askLock(k,s,()=>{hello();open_(k)}),120);return}
-  const{free,...d}=await unseal(s,x.d);if(!confirm(`Rejoindre le voyage « ${d.trip.name} » ?`))return;
-  if(!storeTrip(k,s,d,x.n))return;hello();return k}
+  const k='g'+s.id.slice(0,12);
+  if(movedText(x.d)){const to=await follow(s,x.d).catch(()=>null),mine=to&&Object.entries(syncs()).find(([k,y])=>y.id===to.id&&local()[k]);if(mine)return mine[0];return toast(DEAD_LINK)}
+  if(lockedText(x.d))return askLock(k,s,()=>open_(k));
+  const{free,...d}=await unseal(s,x.d);joinSheet(k,s,d,x.n)}
  catch(e){console.warn(e);toast('Impossible de rejoindre ce voyage. Vérifie ta connexion et le lien.')}
 }
 const groupActions={
  group:groupSheet,startgroup:startGroup,
  copyinvite:b=>navigator.clipboard.writeText(S.querySelector('textarea').value).then(()=>b.textContent='Copié ✓').catch(()=>S.querySelector('textarea').select()),
  sendinvite:()=>navigator.share({title:T.name,text:`Rejoins le voyage « ${T.name} »`,url:S.querySelector('textarea').value}).catch(()=>{}),
- leavegroup:()=>{if(!confirm('Quitter le groupe ? Tes prochaines modifications ne seront plus partagées.'))return;release(id);closeStream();S.close();render();vaultSoon()},
  endgroup:async()=>{if(!confirm('Arrêter le partage pour tous les membres ? Chacun gardera sa copie.'))return;
   try{const r=await call(syncs()[id].id,null,'DELETE');if(!r.ok)throw Error(r.status);release(id);closeStream();S.close();render();toast('Partage arrêté pour tous.')}catch{toast('Impossible pour le moment. Vérifie ta connexion.')}},
  join:()=>form('Rejoindre un voyage',[['link','Colle ici le lien d’invitation']],async x=>{const k=await join(x.link);if(k)open_(k)},'','Rejoindre')

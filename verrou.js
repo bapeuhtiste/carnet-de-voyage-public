@@ -27,13 +27,13 @@ async function writeTrip(s,data){
  const was=s.pk||s.was;return seal(s,was?{...data,free:await seal(await tripBox(s,was),{free:s.n+1})}:data); /* preuve répétée : un membre absent peut avoir manqué l'envoi du retrait */
 }
 /* quitter ou arrêter un partage : la copie gardée reste protégée dans le compte */
-function release(k){const l=lockOf(syncs()[k]);setSync(k,l.pk&&account()?{...solo(),...l}:undefined)}
+function release(k){const l=lockOf(syncs()[k]),all=local();if(all[k]){delete all[k].members;delete all[k].owner;ls.set('trips',all)}if(k===id&&T){delete T.members;delete T.owner}setSync(k,l.pk&&account()?{...solo(),...l}:undefined)}
 const putChecks=(k,s,resas)=>ls.set('check-'+k,s.solo&&s.pk?resas:[...ls.get('check-'+k,[]).filter(x=>!isResa(x)),...resas.filter(isResa)]);
 function storeTrip(k,s,{by,...d},n,lock){const l=local(),v={...s,...lock};l[k]=d.trip;if(!ls.set('trips',l))return false;putChecks(k,v,d.resas);return setSync(k,{...v,n,base:d,dirty:false})}
 
 /* ouvre avec un mot de passe : voyage déjà ici, voyage du compte, ou invitation */
 async function openLock(k,s,pw){
- const r=await call(s.id);if(!r.ok)throw Error(r.status);const x=await r.json();if(!x)throw refuse('Ce voyage n’existe plus.');
+ const r=await call(s.id);if(!r.ok)throw Error(r.status);const x=await r.json();if(!x)throw refuse('Ce voyage n’existe plus.');if(movedText(x.d))throw refuse(DEAD_LINK);
  let lock={},data;
  if(lockedText(x.d)){const salt=saltOf(x.d),pk=await stretch(pw,salt);lock={salt,pk};try{data=await unseal(await tripBox(s,pk),inner(x.d))}catch{throw refuse('Mot de passe incorrect.')}}
  else data=(({free,...d})=>d)(await unseal(s,x.d));
@@ -46,7 +46,7 @@ const asked=new Set();
 function askLock(k,s=syncs()[k]||account()?.base?.trips[k],after){
  if(!s)return;const here=local()[k];
  if(s.ask==='free'){S.innerHTML=`<h2 tabindex="-1" autofocus>Ce voyage n’est plus protégé</h2><p>Le mot de passe a été retiré depuis un autre appareil, sans que l’app puisse vérifier par qui. Demande aux membres avant de continuer.</p><p>Tes modifications restent sur cet appareil en attendant.</p><button class="big" data-a="close">Plus tard</button><button class="ghost danger" data-a="lockfree" data-v="${esc(k)}">Continuer sans mot de passe</button>`;S.staying=null;if(!S.open)S.showModal();return}
- secureForm('Voyage protégé',`<p>${here?`« ${esc(here.name)} » a maintenant un nouveau mot de passe. Saisis-le pour recevoir la suite et envoyer tes modifications.`:'Saisis le mot de passe de ce voyage.'} ${s.solo?'C’est celui que tu as choisi pour ce voyage, pas celui de ton compte.':'Demande-le à un membre du voyage.'}</p>`+lockField('pw','Mot de passe du voyage'),'Ouvrir le voyage',async v=>{
+ secureForm('Voyage protégé',`<p>${here?`« ${esc(here.name)} » a maintenant un nouveau mot de passe. Saisis-le pour recevoir la suite et envoyer tes modifications.`:'Saisis le mot de passe de ce voyage.'} ${s.solo?'C’est celui que tu as choisi pour ce voyage, pas celui de ton compte.':'Demande-le à un membre du voyage.'}</p>`+lockField('pw','Mot de passe du voyage')+(after?firstName():''),'Ouvrir le voyage',async v=>{giveName(v);
   await openLock(k,s,v.pw);asked.delete(k);return()=>{after?.();if(T)syncNow(k);else open_(k)}},here||after?'':`<button type="button" class="ghost" data-a="lockforgot" data-v="${esc(k)}">Je ne l’ai plus</button>`);
 }
 /* le contenu ne se récupère pas : autant dire comment s'en sortir */

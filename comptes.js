@@ -96,13 +96,13 @@ const ownChecks=k=>ls.get('check-'+k,[]).filter(x=>!isResa(x)).sort();
 /* un voyage de l'appareil sans clé en reçoit une : il rejoint le compte */
 function enrol(){const l=local();let on=false;for(const k in l)if(!syncs()[k]){ensureIds(l[k]);if(k===id&&T)ensureIds(T);on=setSync(k,solo())}if(on){if(l[id]&&T)l[id]=T;ls.set('trips',l)}}
 function myVault(c){
- const l=local(),s=syncs(),b=c.base||EMPTY(),v={...EMPTY(),name:myName()};
+ const l=local(),s=syncs(),b=c.base||EMPTY(),v={...EMPTY(),name:myName(),...(c.pair&&{pair:c.pair})};
  for(const k in s)if(l[k]){v.trips[k]={id:s[k].id,key:s[k].key,solo:!!s[k].solo};if(!sealedTrip(s[k]))v.checks[k]=ownChecks(k)}
  for(const k in c.wait||{})if(!l[k]&&b.trips[k]){v.trips[k]=b.trips[k];if(b.checks[k])v.checks[k]=b.checks[k]} /* pas encore téléchargé : à ne pas prendre pour une suppression */
  return v;
 }
 function mergeVault(b,m,t){
- const o={...EMPTY(),name:three(b.name,m.name,t.name)||''};
+ const pair=t.pair||m.pair,o={...EMPTY(),name:three(b.name,m.name,t.name)||'',...(pair&&{pair})}; /* pair : de quoi suivre un voyage dont le lien change */
  for(const k of new Set([...Object.keys(m.trips),...Object.keys(t.trips)])){
   const x=b.trips[k],mine=m.trips[k],his=t.trips[k];let v=same(his,x)?mine:his;
   if(!his&&x&&mine&&syncs()[k]?.dirty)v=mine.solo?(s=>{setSync(k,s);return{id:s.id,key:s.key,solo:true}})({...solo(),...lockOf(syncs()[k])}):mine; /* supprimé ailleurs, mais modifié ici : gardé */
@@ -112,6 +112,7 @@ function mergeVault(b,m,t){
 }
 async function fetchTrip(k,x){
  const r=await call(x.id);if(!r.ok)throw Error(r.status);const y=await r.json();if(!y)return false;
+ if(movedText(y.d)){const to=await follow(x,y.d);if(!to)return'off';vaultSoon();return fetchTrip(k,{...x,...to})}
  if(lockedText(y.d))return'pw';
  const{free,...d}=await unseal(x,y.d);if(!storeTrip(k,x,d,y.n))throw Error('place');return true;
 }
@@ -119,7 +120,8 @@ async function applyVault(v){
  let changed=false;const wait={};
  for(const k in syncs())if(!v.trips[k]&&local()[k]){const l=local();delete l[k];ls.set('trips',l);setSync(k);forget(k);changed=true;if(k===id&&T){home();toast('Ce voyage a été supprimé depuis un autre appareil.')}}
  for(const k in v.trips){const x=v.trips[k],s=syncs()[k];
-  if(!local()[k]){const old=account()?.wait?.[k];let ok=old;try{ok=await fetchTrip(k,x)}catch(e){console.warn('voyage',e)}if(ok!==true){wait[k]=ok==='pw'?ok:1;if(wait[k]!==old)changed=true;continue}changed=true}
+  if(!local()[k]){const old=account()?.wait?.[k];let ok=old;try{ok=await fetchTrip(k,x)}catch(e){console.warn('voyage',e)}if(ok!==true){wait[k]=ok==='pw'||ok==='off'?ok:1;if(wait[k]!==old)changed=true;continue}changed=true}
+  else if(s&&s.id!==x.id&&!s.solo&&!x.solo){keepVersion(k,true);setSync(k,{...s,...x,n:0,moved:true})} /* lien changé depuis un autre appareil du compte */
   else if(!s||s.id!==x.id){keepVersion(k,true);setSync(k,{...x,...lockOf(s),n:0,dirty:true})}
   else if(s.solo!==x.solo||s.gone){const{gone,...rest}=s;setSync(k,{...rest,solo:x.solo,...(gone?{n:0,base:undefined,dirty:true}:{})})}
   if(!sealedTrip(syncs()[k])&&!same(ownChecks(k),v.checks[k]||[]))ls.set('check-'+k,[...(v.checks[k]||[]),...ls.get('check-'+k,[]).filter(isResa)]);
@@ -138,8 +140,9 @@ async function vaultSync(force){
   const theirs=r?r.n===c.n&&c.base?c.base:await openBox(box_(c),r.d):EMPTY(),base=c.base||EMPTY();
   if(theirs.code)await modernise(c,theirs.code);
   if(occupied()||account()?.uid!==uid)break;
+  if(!c.mid||!theirs.pair&&!c.pair){const more={mid:await memberId(uid),pair:theirs.pair||c.pair||await newPair()};if(occupied()||account()?.uid!==uid)break;setAccount({...account(),...more});c=account()}
   const mine=myVault(c),next=mergeVault(base,mine,theirs),a=await applyVault(next);changed||=a.changed;
-  if(account()?.uid!==uid)break;setAccount({...account(),n:r?.n||0,base:theirs,wait:a.wait});
+  if(account()?.uid!==uid)break;setAccount({...account(),n:r?.n||0,base:theirs,wait:a.wait,pair:next.pair});
   if(!same(next,theirs)){
    const w=await data_(`users/${uid}/vault`,{d:await seal(box_(c),next),n:(r?.n||0)+1});
    if(w.status===401||w.status===412){c=account();await new Promise(z=>setTimeout(z,200+Math.random()*500));continue}if(!w.ok)throw Error(w.status);
@@ -154,7 +157,7 @@ async function vaultSync(force){
  return ok;
 }
 function vaultSoon(){if(!account())return;clearTimeout(vaultTimer);vaultTimer=setTimeout(()=>vaultSync(),1200)}
-function clearDevice(){clearTimeout(vaultTimer);closeStream();for(const k of Object.keys(localStorage))if(/^(check|versions|journal|pw|moi)-/.test(k)||['trips','sync','compte','last','prenom','backup'].includes(k))localStorage.removeItem(k);idToken=null;vaultState='';keepCopies()}
+function clearDevice(){clearTimeout(vaultTimer);closeStream();for(const k of Object.keys(localStorage))if(/^(check|versions|journal|pw|moi|vu)-/.test(k)||['trips','sync','compte','last','prenom','backup'].includes(k))localStorage.removeItem(k);idToken=null;vaultState='';keepCopies()}
 
 /* ---- écrans ---- */
 const LEGAL='<a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a> · <a href="mentions-legales.html" target="_blank" rel="noopener">Mentions légales</a>';
@@ -178,7 +181,8 @@ function landing(){
 }
 function loginPage(){
  if(newcomer())return landing();
- V.innerHTML=`<div class="homepage login"><section class="welcome">${LOGO}<h1>Mapstep</h1><p>${ls.get('invitation')?'Un voyage t’attend. Connecte-toi ou crée un compte pour le rejoindre.':'Connecte-toi pour retrouver tes voyages, sur tous tes appareils.'}</p><button class="big" data-a="signin">Se connecter</button><button class="wide" data-a="signup">Créer un compte</button>${joinNote()}<small>${LEGAL}</small></section>${phone('carte',MAP_ALT)}</div>`;
+ V.innerHTML=`<div class="homepage login"><section class="welcome">${LOGO}<h1>Mapstep</h1><div id="invited"><p>${ls.get('invitation')?'Un voyage t’attend. Connecte-toi ou crée un compte pour le rejoindre.':'Connecte-toi pour retrouver tes voyages, sur tous tes appareils.'}</p></div><button class="big" data-a="signin">Se connecter</button><button class="wide" data-a="signup">Créer un compte</button>${joinNote()}<small>${LEGAL}</small></section>${phone('carte',MAP_ALT)}</div>`;
+ peek();
 }
 /* une fois connecté : l'invitation reçue avant la connexion est suivie */
 const entered=text=>()=>{const h=ls.get('invitation');localStorage.removeItem('invitation');if(h)join(h).then(k=>k&&open_(k));else if(text)toast(text)};
