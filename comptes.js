@@ -139,7 +139,18 @@ const LEGAL='<a href="confidentialite.html" target="_blank" rel="noopener">Confi
 /* le compte est l'entrée de l'app : sans lui, seul l'écran de connexion s'affiche. Session finie : les voyages restent visibles */
 const locked=()=>ACCOUNTS&&!account(),askAccount=()=>!!account()?.out;
 const joinNote=()=>{const n=Object.keys(local()).length;return locked()&&n?`<p><small>${n>1?`Les ${n} voyages de cet appareil rejoindront`:'Le voyage de cet appareil rejoindra'} ton compte.</small></p>`:''};
+/* premier passage dans un navigateur : l'app se présente. Ailleurs (icône installée, invitation, voyage déjà là) : la connexion, tout de suite */
+const newcomer=()=>!ls.get('invitation')&&!Object.keys(local()).length&&!navigator.standalone&&!matchMedia('(display-mode:standalone)').matches;
+const phone=(n,alt,lazy=true)=>`<img class="phone" src="apercus/${n}.webp" width="620" height="1342" alt="${alt}" ${lazy?'loading="lazy"':''}>`;
+const TOUR=[['Place tes envies','Musées, balades, restos : chaque lieu a son repère sur la carte et sa place dans la journée.'],['Pars à la bonne heure','Mapstep compte les visites et les trajets, puis te dit quand te mettre en route.'],['Trouve autour de toi','Un café, un resto, une pharmacie : cherche à deux pas, puis ajoute le lieu à ta journée.'],['Voyage à plusieurs','Invite tes proches avec un lien. Tout le monde voit et modifie le même programme.']];
+function landing(){
+ V.innerHTML=`<div class="homepage landing"><header><b>Mapstep</b><button class="plain" data-a="signin">Se connecter</button></header>
+<section class="hero"><div class="welcome"><h1>Ton voyage, <span>étape par étape</span></h1><p>Range tes lieux par jour, vois-les sur la carte et suis ton programme, une étape après l’autre.</p><button class="big" data-a="signup">Créer un compte</button><small>Gratuit et sans publicité.</small></div>${phone('carte','La carte d’une journée à Lisbonne : cinq étapes numérotées, reliées par le trajet à pied.',false)}</section>
+<section class="tour"><ol>${TOUR.map(([t,p])=>`<li><h2>${t}</h2><p>${p}</p></li>`).join('')}</ol><div class="phones">${phone('journee','Le programme du jour : heure de départ, étapes et temps de marche entre elles.')}${phone('autour','La recherche autour de moi : café, restaurant, parc, pharmacie.')}</div></section>
+<section class="last"><h2>Où pars-tu ?</h2><p>Crée ton premier voyage. Tu le retrouveras sur ton téléphone, ta tablette et ton ordinateur.</p><button class="big" data-a="signup">Créer un compte</button><small>${LEGAL}</small></section></div>`;
+}
 function loginPage(){
+ if(newcomer())return landing();
  V.innerHTML=`<div class="homepage login"><section class="welcome"><h1>Mapstep</h1><p>${ls.get('invitation')?'Un voyage t’attend. Connecte-toi ou crée un compte pour le rejoindre.':'Connecte-toi pour retrouver tes voyages, sur tous tes appareils.'}</p><button class="big" data-a="signin">Se connecter</button><button class="wide" data-a="signup">Créer un compte</button>${joinNote()}<small>${LEGAL}</small></section></div>`;
 }
 /* une fois connecté : l'invitation reçue avant la connexion est suivie */
