@@ -25,7 +25,7 @@ const cityLine=d=>T.country||d.city?`<button class="plain cityline" data-a="dayc
 function moveRow(d){
  const n=T.days.indexOf(d),a=n>0&&baseOf(T.days[n-1]),b=baseOf(d);if(!a||!b||norm(a.name)===norm(b.name))return'';
  const far=placed(a)&&placed(b)?km(a,b)*1.25:0,q=x=>encodeURIComponent(x.name+(T.country?', '+T.country:''));if(far&&far<5)return'';
- return`<div class="hint citymove"><span><b>${esc(a.name)} → ${esc(b.name)}</b>${far?`<small>Environ ${far<100?Math.round(far/5)*5:Math.round(far/10)*10} km</small>`:''}</span><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${q(a)}&destination=${q(b)}&travelmode=${moves().some(k=>MOVES0.includes(k))?'transit':'driving'}">Trajets</a></div>`;
+ return`<div class="hint citymove"><span><b>${esc(a.name)} → ${esc(b.name)}</b>${far?`<small>Environ ${far<100?Math.round(far/5)*5:Math.round(far/10)*10} km</small>`:''}<span id="townmove" data-k="${esc(townMove(d)?.k||'')}">${townText(d)}</span></span><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&origin=${q(a)}&destination=${q(b)}&travelmode=${moves().some(k=>MOVES0.includes(k))?'transit':'driving'}">Trajets</a></div>`;
 }
 /* choix de la ville, pour un ou plusieurs jours ; dans un pays, continue avec le premier jour sans ville */
 function cityForm(d,chain=false){

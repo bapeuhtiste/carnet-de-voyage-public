@@ -1,5 +1,5 @@
 /* Temps de trajet et alertes. Utilise T, V, km, placed, hour, moment, checks… des autres fichiers.
-   Marche : OSRM (FOSSGIS). Transports en commun : TfL, à Londres seulement ; ailleurs, estimation. Une requête à la fois, résultats gardés. */
+   Marche : OSRM (FOSSGIS). Transports en commun : TfL à Londres, Transitous ailleurs (transports.js), sinon estimation. Une requête à la fois, résultats gardés. */
 const FRESH=30*864e5;
 let trips_={},run=0;try{trips_=JSON.parse(localStorage.getItem('trajets2'))||{};localStorage.removeItem('trajets')}catch{}
 const near5=x=>(+x.lat).toFixed(4)+','+(+x.lng).toFixed(4),legKey=(a,b)=>near5(a)+'>'+near5(b)+moveKey();
@@ -32,14 +32,15 @@ function leg(a,b){
 }
 /* couleurs officielles des lignes TfL ; les claires prennent un texte foncé */
 const LINES={bakerloo:'#b26300',central:'#dc241f',circle:'#ffc80a',district:'#007d32','hammersmith-city':'#f589a6',jubilee:'#838d93',metropolitan:'#9b0058',northern:'#000000',piccadilly:'#0019a8',victoria:'#039be5','waterloo-city':'#76d0bd',elizabeth:'#60399e',dlr:'#00afad',tram:'#5fb526',lioness:'#faa61a',mildmay:'#0077ad',windrush:'#ed1b00',weaver:'#823a62',suffragette:'#5bb972',liberty:'#5d6061'};
-const MODES={bus:['Bus','#dc241f'],tube:['Métro','#0019a8'],dlr:['DLR','#00afad'],overground:['Overground','#ee7623'],'elizabeth-line':['Elizabeth line','#60399e'],'national-rail':['Train','#1c3f94'],tram:['Tram','#5fb526'],'river-bus':['Bateau','#039be5'],'cable-car':['Téléphérique','#734fa0'],coach:['Car','#5d6061'],'replacement-bus':['Bus de remplacement','#dc241f']};
+const MODES={bus:['Bus','#dc241f'],tube:['Métro','#0019a8'],dlr:['DLR','#00afad'],overground:['Overground','#ee7623'],'elizabeth-line':['Elizabeth line','#60399e'],'national-rail':['Train','#1c3f94'],tram:['Tram','#5fb526'],'river-bus':['Bateau','#039be5'],'cable-car':['Téléphérique','#734fa0'],coach:['Car','#5d6061'],funicular:['Funiculaire','#734fa0'],'replacement-bus':['Bus de remplacement','#dc241f']};
 const LIGHT=['#ffc80a','#f589a6','#76d0bd','#faa61a','#5bb972'];
-const lineColor=l=>LINES[l.id]||MODES[l.mode]?.[1]||'#5d6061';
+const lineColor=l=>l.color||LINES[l.id]||MODES[l.mode]?.[1]||'#5d6061';
 const stopName=t=>String(t||'').replace(/\s+(Underground|DLR|Rail|Tram|Bus)?\s*(Station|Stop)$/i,'').replace(/\s*\(London\)$/,'').trim();
+const lineName=l=>{const kind=MODES[l.mode]?.[0]||'Ligne';return l.name&&norm(l.name)!==norm(kind)?(l.mode==='bus'?'Bus ':l.name.length<5&&['tube','tram','national-rail','funicular'].includes(l.mode)?kind+' ':'')+l.name:kind};
 function legRow(l){
  if(l.mode==='walking')return`<span class="ride"><span class="on-foot">${ic('walk',16)} ${mins(l.min)}</span></span>`;
- const c=lineColor(l),kind=MODES[l.mode]?.[0]||'Ligne',name=l.name&&norm(l.name)!==norm(kind)?(l.mode==='bus'?'Bus ':'')+l.name:kind;
- return`<span class="ride"><span class="ln" style="background:${c};color:${LIGHT.includes(c)?'#111':'#fff'}">${esc(name)}</span><span>${l.dir?`<b>Direction ${esc(l.dir)}</b>`:''}<small>${esc(l.from)} → ${esc(l.to)}</small><small>${l.stops?`${l.stops} arrêt${l.stops>1?'s':''} · `:''}${mins(l.min)}</small></span></span>`;
+ const c=lineColor(l),name=lineName(l);
+ return`<span class="ride"><span class="ln" style="background:${c};color:${ink(c)}">${esc(name)}</span><span>${l.dir?`<b>Direction ${esc(l.dir)}</b>`:''}<small>${esc(l.from)} → ${esc(l.to)}</small><small>${l.stops?`${l.stops} arrêt${l.stops>1?'s':''} · `:''}${mins(l.min)}</small></span></span>`;
 }
 function legText(a,b){const l=leg(a,b);if(!l)return'';
  return`${ic(HOWIC[l.mode],18)} ${l.sure?'':'environ '}${mins(l.min)}${['bike','car'].includes(l.mode)?' '+HOW[l.mode]:''}${l.mode!=='walk'&&l.walk!=null&&l.walk<=60?` (à pied : ${mins(l.walk)})`:''}${l.legs?`<span class="rides">${l.legs.map(legRow).join('')}</span>`:''}`}
@@ -72,7 +73,10 @@ async function measure(a,b,date){
   if(!best)out.none=true;
   else{out.transit=best.duration;out.legs=best.legs.map(l=>{const o=l.routeOptions?.[0]||{};let way;try{way=thin(JSON.parse(l.path.lineString))}catch{}
    return l.mode.id==='walking'?{mode:'walking',min:l.duration,way}:{mode:l.mode.id,min:l.duration,name:o.name||'',id:o.lineIdentifier?.id||'',dir:(o.directions||[]).filter(Boolean).slice(0,2).map(stopName).join(' ou '),from:stopName(l.departurePoint.commonName),to:stopName(l.arrivalPoint.commonName),stops:l.path.stopPoints?.length||0,way}})}
- }
+ }else if(modes.length)try{
+  out.day=serviceDay(date);out.world=true;
+  const x=quickest(await tripPlan(a,b,{date:out.day,time:moment(b)||'11:00'}));if(x){out.transit=x.min;out.legs=x.legs}
+ }catch{out.at=Date.now()-FRESH+36e5}/* nouvel essai dans une heure */
  return out;
 }
 /* chaque journée part de l'hôtel, sauf la première (on arrive) : dernier hôtel placé des jours d'avant, sinon l'adresse du voyage */
@@ -90,18 +94,20 @@ const prior=(d,i)=>i?d.steps[i-1]:origin(d);
 async function measureDay(d){
  const me=++run,pairs=d.steps.map((b,i)=>[prior(d,i),b]).filter(([a,b])=>linked(a,b)&&km(a,b)>.03),home=wayHome(d);if(home)pairs.push([home.from,home.to]);
  const soon=serviceDay(d.date)===d.date,fresh=r=>r&&r.at>Date.now()-FRESH&&!(soon&&r.day&&r.day!==d.date);
- for(const[a,b]of pairs.filter(([a,b])=>!fresh(trips_[legKey(a,b)]))){
+ /* trajets estimés avant que les horaires hors de Londres soient connus : à refaire */
+ const guess=(a,b,r)=>r&&!r.world&&!r.none&&r.transit==null&&isWorld(a,b)&&transitModes().length&&!(r.walk!=null&&r.walk<=walkMax());
+ for(const[a,b]of pairs.filter(([a,b])=>{const r=trips_[legKey(a,b)];return!fresh(r)||guess(a,b,r)})){
   if(me!==run)return;
   try{const k=legKey(a,b);keepLeg(k,await measure(a,b,d.date));
    V.querySelectorAll('[data-leg]').forEach(x=>{if(x.dataset.leg===k)x.innerHTML=legText(a,b)});if(me!==run)return;
    refreshAlerts(d);drawLegs()}catch{if(!navigator.onLine)return}
   await new Promise(r=>setTimeout(r,1000));
  }
- if(me===run){lineStatus(d);lastRide(d);const y=lastNight();if(y&&tab==='jour')lastRide(y)}
+ if(me===run){await measureTown(d);if(me!==run)return;lineStatus(d);lastRide(d);const y=lastNight();if(y&&tab==='jour')lastRide(y)}
 }
 
 /* mentions des sources ; celles de TfL seulement pour un voyage à Londres */
-const credits=()=>'<p><small>Trajets à pied : © OpenStreetMap.'+(T.days.some(d=>d.steps.some(x=>placed(x)&&inLondon(x)))?' Transports à Londres : Powered by TfL Open Data. Contains OS data © Crown copyright and database rights 2016 and Geomni UK Map data © and database rights 2019.':'')+' Durées indicatives. Horaires d’ouverture : © OpenStreetMap.</small></p>';
+const credits=()=>'<p><small>Trajets à pied : © OpenStreetMap.'+(T.days.some(d=>d.steps.some(x=>placed(x)&&inLondon(x)))?' Transports à Londres : Powered by TfL Open Data. Contains OS data © Crown copyright and database rights 2016 and Geomni UK Map data © and database rights 2019.':'')+worldCredits()+' Durées indicatives. Horaires d’ouverture : © OpenStreetMap. <a href="'+SOURCE+'" target="_blank" rel="noopener">Code source et contact</a>.</small></p>';
 
 /* état actuel des lignes utilisées aujourd'hui (TfL) */
 const STATUS={'Minor Delays':'légers retards','Severe Delays':'gros retards','Part Closure':'en partie fermée','Planned Closure':'fermée','Closed':'fermée','Service Closed':'fermée pour le moment','Part Suspended':'en partie interrompue','Suspended':'interrompue','Reduced Service':'service réduit','Special Service':'service modifié','Bus Service':'remplacée par des bus'};
