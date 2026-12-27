@@ -1,4 +1,5 @@
 /* Onglet Carte. Utilise T, V, colors, esc, toast, save, render… définis dans app.js. */
+const darkMap=matchMedia('(prefers-color-scheme:dark)'),wayColor=()=>darkMap.matches?'#b9c3ff':'#2b3a8c',haloColor=()=>darkMap.matches?'#14162b':'#fff',homeColor=()=>darkMap.matches?'#a9adc9':'#1b1f3b';
 let map=null,drawLegs=()=>{},mapAll=false,placing=null,pins={},fit=()=>{},meLayer=null;
 const placed=x=>x.lat!=null&&x.lng!=null&&Number.isFinite(+x.lat)&&Number.isFinite(+x.lng);
 const at=x=>[+x.lat,+x.lng];
@@ -12,15 +13,15 @@ function closeMap(){map?.remove();map=null;pins={};meLayer=null;fit=()=>{};drawL
 const pinOf=d=>(n,c,s)=>`<span class="pin" style="--c:${!mapAll&&n<=pastCount(d)&&d.date===sim?'#6d7290':TYPES[typeOf(s)][1]}">${n}</span>`;
 function notice(html){const n=$('#mapnote');if(n){n.innerHTML=html;n.hidden=!html}}
 
-const nextOnMap=d=>{const i=mapAll?-1:nextIndex(d);return i<0?'':`<h1>${esc(d.steps[i].name)}</h1><p class="leave">${leaveText(d,i)}</p>${goLink(d,i)}`};
+const nextOnMap=d=>{const i=mapAll?-1:nextIndex(d);return i<0?'':`<h1 class="${sized(d.steps[i].name)}">${esc(d.steps[i].name)}</h1><p class="leave">${leaveText(d,i)}</p>${goLink(d,i)}`};
 function renderMap(d,chips){
- const groups=(mapAll?T.days:[d]).map(day=>({day,c:mapAll?colors[T.days.indexOf(day)%5]:colors[0],di:T.days.indexOf(day)})),pin=pinOf(d);
+ const groups=(mapAll?T.days:[d]).map(day=>({day,c:mapAll?colors[T.days.indexOf(day)%5]:wayColor(),di:T.days.indexOf(day)})),pin=pinOf(d);
  const lost=groups.flatMap(g=>g.day.steps).filter(x=>!placed(x)).length;
  V.innerHTML=`<div class="mapview"><div class="mapbox">${chips}<div id="map"></div><div id="mapnote" role="status" hidden></div><div class="mapbtns"><button class="round" data-a="me" aria-label="Ma position">${ic('me')}</button><button class="round" data-a="fit" aria-label="Tout voir">${ic('map')}</button><button class="round" data-a="mapfull" aria-label="Agrandir la carte">${ic('full')}</button></div></div>
  <div class="mappanel">${nextOnMap(d)}<h2 class="title">${mapAll?'Tout le voyage':fr(d.date)}</h2>${!mapAll&&d.title?`<p class="sub">${esc(d.title)}</p>`:''}${mapAll?'':cityLine(d)}<div class="two"><button data-a="aroundme">${ic('near',20)} Autour de moi</button>${mapAll||d.steps.length<2?'':`<button data-a="organize">${ic('sort',20)} Organiser</button>`}</div>
  ${mapAll?'':`<p class="sub" id="total"></p>`}${legend(groups.flatMap(g=>g.day.steps))}
  ${lost?`<p><small>${lost} étape${lost>1?'s':''} sans position. Touche « Placer », puis l’endroit voulu sur la carte.</small></p>`:''}
- ${groups.map(({day,c,di})=>(mapAll?`<h2><i class="dayline" style="background:${c}"></i>${fr(day.date).replace(/^./,c=>c.toUpperCase())}</h2>`:'')+(mapAll?'':(bedFirst(day)?'':startRow(day))+(day.steps[0]?hop(prior(day,0),day.steps[0]):''))+(day.steps.map((x,i)=>`<div class="item"><button class="place${placed(x)?'':' lost'}" data-a="focus" data-v="${di}-${i}">${timeCol(day,i,!mapAll)}${pin(i+1,c,x)}<span><b>${title(x)}</b><small ${mapAll?'':`data-sub="${i}"`}>${esc(subText(day,x))}</small></span>${placed(x)?'':'<em>Placer</em>'}</button>${mapAll||day.steps.length<2?'':`<button class="grip" data-h="${i}" aria-label="Glisser pour déplacer ${esc(x.name)}">⠿</button>`}</div>${mapAll?'':hop(x,day.steps[i+1]||{})}`).join('')||`<p>Journée libre pour l’instant.</p>${mapAll?'':ideaBox()}`)+(mapAll?'':returnRow(day))).join('')}${credits()}</div></div>`;
+ ${groups.map(({day,c,di})=>(mapAll?`<h2><i class="dayline" style="background:${c}"></i>${fr(day.date).replace(/^./,c=>c.toUpperCase())}</h2>`:'')+(mapAll?'':(bedFirst(day)?'':startRow(day))+(day.steps[0]?hop(prior(day,0),day.steps[0]):''))+(day.steps.map((x,i)=>`<div class="item"><button class="place${placed(x)?'':' lost'}" data-a="focus" data-v="${di}-${i}">${timeCol(day,i,!mapAll)}${pin(i+1,c,x)}<span><b>${esc(x.name)}</b><small ${mapAll?'':`data-sub="${i}"`}>${esc(subText(day,x))}</small></span>${placed(x)?'':'<em>Placer</em>'}</button>${mapAll||day.steps.length<2?'':`<button class="grip" data-h="${i}" aria-label="Glisser pour déplacer ${esc(x.name)}">⠿</button>`}</div>${mapAll?'':hop(x,day.steps[i+1]||{})}`).join('')||`<p>Journée libre pour l’instant.</p>${mapAll?'':ideaBox()}`)+(mapAll?'':returnRow(day))).join('')}${credits()}</div></div>`;
  try{drawMap(groups,pin)}
  catch(e){console.error(e);closeMap();notice('La carte n’a pas pu s’afficher. <button data-a="mapretry">Réessayer</button>')}
 }
@@ -41,7 +42,7 @@ function drawMap(groups,pin,mini=false){
 
  /* crossOrigin : le cache hors ligne ne garde ainsi que les tuiles réellement valides */
  let ok=false,bad=0,failed=false;
- L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',maxZoom:19,crossOrigin:'anonymous'})
+ softTiles({attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',maxZoom:19})
   .on('tileload',()=>{ok=true;if(failed&&map===m&&!placing){failed=false;notice('')}})
   .on('tileerror',()=>{if(ok||failed||++bad<3||map!==m||placing)return;failed=true;notice('Fond de carte injoignable. Tes étapes restent affichées. <button data-a="mapretry">Réessayer</button>')}).addTo(m);
 
@@ -52,14 +53,14 @@ function drawMap(groups,pin,mini=false){
  /* rues réelles à pied quand elles sont connues, lignes de transport à leur couleur, sinon pointillés */
  const legs=L.layerGroup().addTo(m);
  drawLegs=()=>{if(map!==m)return;legs.clearLayers();for(const{day,c}of groups){const l=nearby([origin(day),...day.steps].filter(x=>x&&placed(x)));l.slice(1).forEach((b,i)=>{const a=l[i],x=leg(a,b),g=x?.geo;
-  if(x?.legs?.every(y=>y.way?.length>1)){for(const y of x.legs){const foot=y.mode==='walking';if(!foot)L.polyline(y.way,{color:'#fff',weight:9,opacity:.85,interactive:false}).addTo(legs);L.polyline(y.way,foot?{color:c,weight:4,dashArray:'1 8',interactive:false}:{color:lineColor(y),weight:5}).addTo(legs)}return}
+  if(x?.legs?.every(y=>y.way?.length>1)){for(const y of x.legs){const foot=y.mode==='walking';if(!foot)L.polyline(y.way,{color:haloColor(),weight:9,opacity:.85,interactive:false}).addTo(legs);L.polyline(y.way,foot?{color:c,weight:4,dashArray:'1 8',interactive:false}:{color:lineColor(y),weight:5}).addTo(legs)}return}
   const way=g?[at(a),...g,at(b)]:[at(a),at(b)];
-  L.polyline(way,{color:'#fff',weight:8,opacity:.75,interactive:false}).addTo(legs);L.polyline(way,{color:c,weight:4,dashArray:g?null:'2 9',interactive:false}).addTo(legs)});
+  L.polyline(way,{color:haloColor(),weight:8,opacity:.75,interactive:false}).addTo(legs);L.polyline(way,{color:c,weight:4,dashArray:g?null:'2 9',interactive:false}).addTo(legs)});
   /* retour à l'hôtel : même tracé, en tirets et plus léger */
   const w=!mapAll&&homeOf(day);if(!w||w.listed)continue;const x=w.leg,line=(p,color)=>L.polyline(p,{color,weight:4,opacity:.8,dashArray:'9 8',interactive:false,className:'homeway'}).addTo(legs);
-  if(x.legs?.every(y=>y.way?.length>1))for(const y of x.legs)line(y.way,y.mode==='walking'?'#1b1f3b':lineColor(y));else line([at(w.from),...(x.geo||[]),at(w.to)],'#1b1f3b')}};
+  if(x.legs?.every(y=>y.way?.length>1))for(const y of x.legs)line(y.way,y.mode==='walking'?homeColor():lineColor(y));else line([at(w.from),...(x.geo||[]),at(w.to)],homeColor())}};
  drawLegs();
- if(towns.length){const l=towns.filter((x,i)=>!i||x.city!==towns[i-1].city);if(l.length>1)L.polyline(l.map(at),{color:'#1b1f3b',weight:3,opacity:.55,dashArray:'2 8',interactive:false}).addTo(m);l.forEach(x=>L.marker(at(x),{interactive:false,icon:L.divIcon({className:'town',html:`<b>${esc(x.city)}</b>`,iconSize:[0,0]})}).addTo(m))}
+ if(towns.length){const l=towns.filter((x,i)=>!i||x.city!==towns[i-1].city);if(l.length>1)L.polyline(l.map(at),{color:homeColor(),weight:3,opacity:.55,dashArray:'2 8',interactive:false}).addTo(m);l.forEach(x=>L.marker(at(x),{interactive:false,icon:L.divIcon({className:'town',html:`<b>${esc(x.city)}</b>`,iconSize:[0,0]})}).addTo(m))}
  for(const h of new Map(beds.map(x=>[near5(x),x])).values())L.marker(at(h),{title:h.name,icon:L.divIcon({className:'bedbox',html:`<span class="pin bed">${ic('bed',20)}</span>`,iconSize:[36,36],iconAnchor:[18,18]})}).bindPopup(()=>{const w=!mapAll&&homeOf(groups[0].day);return`<b>${esc(h.name)}</b>${w&&near5(w.to)===near5(h)?returnRow(groups[0].day):'<small>Départ de la journée</small>'}`},{minWidth:230,maxWidth:280}).addTo(m);
  for(const{day,c,di}of groups){
   day.steps.forEach((x,i)=>{if(!placed(x))return;const k=di+'-'+i;
@@ -87,3 +88,26 @@ const mapActions={
  place:(b,v)=>{if(!map)return;placing=stepAt(v);map.closePopup();showMap();notice(`Touche la carte à l’endroit de « ${esc(placing.s.name)} ». <button data-a="placeoff">Annuler</button>`)},
  placeoff:()=>{placing=null;notice('');syncAll()}
 };
+
+/* fond de carte adouci : chaque tuile OpenStreetMap est recolorée dans l'app, sans filtre CSS (Safari iPad peut alors ne plus rien dessiner) */
+const SOFT={};
+function toneOf(dark){
+ if(SOFT[dark])return SOFT[dark];const l=new Uint8ClampedArray(256*3);
+ for(let v=0;v<256;v++){const k=dark?(255-v)/255:0;l[v*3]=dark?27+k*185:255-(255-v)*.72;l[v*3+1]=dark?30+k*186:255-(255-v)*.72;l[v*3+2]=dark?54+k*176:255-(255-v)*.66}
+ return SOFT[dark]=l;
+}
+function soften(d,dark){
+ const tone=toneOf(dark),W=dark?[20,42,68]:[205,222,236];
+ for(let k=0;k<d.length;k+=4){const r=d[k],g=d[k+1],b=d[k+2];
+  /* l'eau d'OpenStreetMap (170,211,223) garde une teinte bleue ; le reste devient presque gris */
+  if(Math.abs(r-170)<14&&Math.abs(g-211)<12&&Math.abs(b-223)<12){d[k]=W[0];d[k+1]=W[1];d[k+2]=W[2];continue}
+  const y=(r*77+g*150+b*29)>>8;for(let j=0;j<3;j++){const q=dark?0:(d[k+j]-y)*.22;d[k+j]=tone[y*3+j]+q}}
+}
+function softTiles(o){
+ const dark=darkMap.matches,G=L.GridLayer.extend({createTile(c,done){const e=document.createElement('canvas'),i=new Image();e.width=e.height=256;i.crossOrigin='anonymous';
+  i.onload=()=>{const x=e.getContext('2d');x.drawImage(i,0,0,256,256);try{const p=x.getImageData(0,0,256,256);soften(p.data,dark);x.putImageData(p,0,0)}catch{}done(null,e)};
+  i.onerror=()=>done(Error('tuile'),e);i.src=`https://tile.openstreetmap.org/${c.z}/${c.x}/${c.y}.png`;return e}});
+ /* Safari garde longtemps la mémoire des dessins retirés : on la rend tout de suite */
+ return new G(o).on('tileunload',e=>{e.tile.width=e.tile.height=0});
+}
+darkMap.addEventListener?.('change',()=>{if(map&&T&&!S.open&&(tab==='carte'||tab==='jour'))render()});
