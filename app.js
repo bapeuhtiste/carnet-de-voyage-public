@@ -81,7 +81,7 @@ const MONEY={GB:'GBP',US:'USD',CH:'CHF',JP:'JPY',CA:'CAD',DK:'DKK',SE:'SEK',NO:'
 /* monnaie du voyage ; les anciens voyages à Londres n'en ont pas */
 const curOf=()=>T.currency||(norm(T.city)==='londres'||T.days.some(d=>d.steps.some(s=>placed(s)&&inLondon(s)))?'GBP':'EUR');
 const KIND_OF={};for(const[c,l]of Object.entries({Restaurant:'restaurant cafe pub bar fast_food food_court ice_cream bakery biergarten',Musée:'museum gallery',Hôtel:'hotel hostel guest_house',Pause:'park garden',Transport:'station aerodrome'}))l.split(' ').forEach(x=>KIND_OF[x]=c);
-const photon=async(q,more='')=>(await json(`https://photon.komoot.io/api/?limit=5&lang=fr${more}&q=${encodeURIComponent(q)}`,8000)).features.map(f=>{const p=f.properties;return{name:p.name,cat:KIND_OF[p.osm_value],cc:p.countrycode,lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0],label:[...new Set([p.name,[p.housenumber,p.street].filter(Boolean).join(' '),[p.postcode,p.city].filter(Boolean).join(' '),p.country].filter(Boolean))].join(', ')}});
+const photon=async(q,more='')=>(await json(`https://photon.komoot.io/api/?limit=5&lang=fr${more}&q=${encodeURIComponent(q)}`,8000)).features.map(f=>{const p=f.properties;return{name:p.name,cat:KIND_OF[p.osm_value],key:p.osm_key,type:p.type,cc:p.countrycode,lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0],label:[...new Set([p.name,[p.housenumber,p.street].filter(Boolean).join(' '),[p.postcode,p.city].filter(Boolean).join(' '),p.country].filter(Boolean))].join(', ')}});
 /* secours, seulement à la demande : ce service n'accepte pas la recherche à chaque lettre */
 const nominatim=async(q,n=5)=>(await json(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&accept-language=fr&limit=${n}&q=${encodeURIComponent(q)}`,10000)).map(r=>({name:r.name||r.display_name.split(',')[0],cat:KIND_OF[r.type],cc:(r.address?.country_code||'').toUpperCase(),lat:+r.lat,lng:+r.lon,label:r.display_name.split(', ').slice(0,4).join(', ')}));
 /* position d'une ville : service habituel, puis secours */
@@ -190,12 +190,6 @@ function stepForm(d,s,wish=false){
  const F=S.querySelector('form'),dur=F.elements.duration,est=()=>{const m=guessStay({name:F.elements.name.value,cat:F.elements.cat.value});dur.dataset.est=m;dur.placeholder='environ '+mins(m);dur.closest('.field').hidden=!m&&!dur.value};F.addEventListener('input',est);F.addEventListener('click',est);est();
  if(!s){const b=S.querySelector('.foot .big'),name=()=>{const v=S.querySelector('[name=day]:checked')?.value||'';b.textContent=v==='envie'?'Garder dans mes envies':'Ajouter au '+v.replace(/ [^ ]+$/,'')};S.querySelectorAll('[name=day]').forEach(x=>x.onchange=name);name()}
 }
-async function quick(d,text){
- const trip=T,key=id,added=text.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(\d{1,2})[:h](\d{2})?\s+(.+)/i);return{cat:/restaurant|brasserie|bistrot|petit.d[ée]jeuner|d[ée]jeuner|d[îi]ner|\bcaf[ée]\b|\bpub\b/i.test(l)?'Restaurant':'Visite',time:m?m[1].padStart(2,'0')+':'+(m[2]||'00'):'',name:m?m[3]:l}});
- added.forEach(x=>insert(d.steps,x));save();render();busy++;
- try{for(const x of added){await locate(x,d);const l=local();if(!l[key])break;l[key]=trip;ls.set('trips',l);touched(key);await new Promise(r=>setTimeout(r,1100))}}finally{busy--;touched(key)}
- if(T===trip&&tab==='carte')render();
-}
 /* petite carte du formulaire, pour vérifier le lieu choisi */
 let pickM=null;
 function pickMap(d,s){
@@ -209,7 +203,7 @@ function pickMap(d,s){
 S.addEventListener('close',()=>{if(!S.open){pickM?.remove();pickM=null}});
 function duplicate(v){
  const t=structuredClone(T),shift=Math.round((day_(v.start||T.days[0].date)-day_(T.days[0].date))/864e5),k='v'+Date.now();
- delete t.costs;delete t.album;delete t.members;delete t.owner;t.name=v.name;t.days.forEach(d=>d.date=add(d.date,shift));
+ delete t.costs;delete t.album;delete t.members;delete t.owner;delete t.sample;t.name=v.name;t.days.forEach(d=>d.date=add(d.date,shift));
  const l=local();l[k]=t;ensureIds(t);if(!ls.set('trips',l))return;const lock=ACCOUNTS?lockOf(syncs()[id]):{};if(lock.pk&&account())setSync(k,{...solo(),...lock});open_(k);
 }
 function download(data,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));a.download=name;a.click()}
@@ -282,7 +276,7 @@ const resa=(d,s)=>`resa|${d.date}|${s.name}|${s.booking}`;
 const pipe=(data,Stream)=>new Response(new Blob([data]).stream().pipeThrough(new Stream('deflate-raw')));
 /* version sans hôtel, vols ni infos pratiques */
 const lodging=x=>x.auto||['Hôtel','Logement'].includes(x.cat);
-const noMoney=t=>{delete t.people;delete t.costs;delete t.album;delete t.members;delete t.owner;return t};/* ni les comptes ni l'album ne partent dans une copie */
+const noMoney=t=>{delete t.people;delete t.costs;delete t.album;delete t.members;delete t.owner;delete t.sample;return t};/* ni les comptes ni l'album ne partent dans une copie */
 function publicCopy(){const t=noMoney(structuredClone(T));delete t.travel;delete t.hotels;delete t.secret;t.info=[];t.days.forEach(d=>d.steps=d.steps.filter(x=>!lodging(x)));return t}
 const link=async t=>{const u8=new Uint8Array(await pipe(JSON.stringify(t),CompressionStream).arrayBuffer());let b='';for(const x of u8)b+=String.fromCharCode(x);
  return location.origin+location.pathname+'#v='+btoa(b).replace(/\+/g,'-').replace(/\//g,'_')};
@@ -311,7 +305,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  info:()=>{const o=T.info[+v];form('Info pratique',[['name','Titre',o?.title],['text','Détails (pas de code secret ici)',o?.text,'area']],x=>{const n={...o,title:x.name,text:x.text};o?T.info[+v]=n:T.info.push(n);save();render()},'',o?'Enregistrer':'Ajouter')},
  unlock:()=>form('Mot de passe',[['pw','Mot de passe','','password']],async x=>{try{await unlock(x.pw);ls.set('pw-'+id,x.pw);render()}catch{toast('Mot de passe incorrect.')}}),
  travel:()=>form('Vol et hôtel',travelFields(T.travel),(x,geo)=>{applyTravel(T,x,geo);save();render()}),
- quick:()=>form('Ajouter plusieurs lieux',[['list','Un lieu par ligne, avec l’heure si tu veux (10:00 Musée d’art)','','area']],x=>quick(d,x.list),'','Ajouter'),
  dup:()=>form('Dupliquer',[['name','Nom de la copie',T.name+' (copie)'],['start','Nouvelle date de départ',T.days[0].date,'date']],duplicate,'','Créer la copie'),
  backup:()=>{download(local(),'mes-voyages-'+iso(new Date())+'.json');ls.set('backup',iso(new Date()));home()},restore,
  rate:()=>form('Taux de change',[['r','Combien d’euros pour 1 '+esc(convCur())+' ?']],x=>{const r=parseFloat(x.r.replace(',','.'));if(r>0){ls.set('rate-'+convCur(),r);render()}}),

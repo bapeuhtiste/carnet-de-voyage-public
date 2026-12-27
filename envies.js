@@ -12,7 +12,7 @@ const nearDay=w=>T.days.filter(d=>d.date>=sim).map(d=>nearStep(d,w)).filter(Bool
 const nearText=n=>`à ${n.km<.05?'deux pas':mins(Math.max(1,Math.round(n.km*1.3*13)))+' à pied'} de « ${n.s.name} »`;
 const shortDay=x=>fr(x,{weekday:'long',day:'numeric'});
 function wishBox(){
- return`<div class="wishes"><h2>Envies</h2>${wishes().length?wishes().map((w,i)=>{const n=nearDay(w);return`<button class="dayrow" data-a="wish" data-v="${i}">${thumb(w,'wide')}<span class="txt"><b>${esc(w.name)}</b><small>${n?esc(cap(shortDay(n.d.date))+', '+nearText(n)):placed(w)?'Loin de tes étapes pour l’instant':'Sans adresse'}</small></span></button>`}).join(''):'<p><small>Garde ici les lieux qui te tentent, sans choisir de jour.</small></p>'}<button class="plain" data-a="newwish">${ic('more',18)} Ajouter une envie</button></div>`;
+ return`<div class="wishes"><h2>Envies</h2>${wishes().length?wishes().map((w,i)=>{const n=nearDay(w);return`<button class="dayrow" data-a="wish" data-v="${i}">${thumb(w,'wide')}<span class="txt"><b>${esc(w.name)}</b><small>${n?esc(cap(shortDay(n.d.date))+', '+nearText(n)):placed(w)?'Loin de tes étapes pour l’instant':'Sans adresse'}</small></span></button>`}).join(''):'<p><small>Garde ici les lieux qui te tentent, sans choisir de jour.</small></p>'}<button class="plain" data-a="newwish">${ic('more',18)} Ajouter une envie</button><button class="plain" data-a="pastelist">${ic('paste',18)} Coller une liste de lieux</button></div>`;
 }
 /* envies proches des étapes d'une journée */
 function dayWishes(d){

@@ -193,7 +193,7 @@ ${installSection()}
 function tourStep(i){const l=$('#tour-'+i);if(!l)return;l.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});l.querySelector('h3').focus({preventScroll:true})}
 function loginPage(){
  if(newcomer())return landing();
- V.innerHTML=`<div class="homepage login"><section class="welcome">${LOGO}<h1>Mapstep</h1><div id="invited"><p>${ls.get('invitation')?'Un voyage t’attend. Connecte-toi ou crée un compte pour le rejoindre.':'Connecte-toi pour retrouver tes voyages, sur tous tes appareils.'}</p></div><button class="big" data-a="signin">Se connecter</button><button class="wide" data-a="signup">Créer un compte</button>${joinNote()}<small>${LEGAL}</small></section>${phone('carte',MAP_ALT)}</div>`;
+ V.innerHTML=`<div class="homepage login"><section class="welcome">${LOGO}<h1>Mapstep</h1><div id="invited"><p>${ls.get('invitation')?'Un voyage t’attend. Connecte-toi ou crée un compte pour le rejoindre.':'Connecte-toi pour retrouver tes voyages, sur tous tes appareils.'}</p></div><button class="big" data-a="signin">Se connecter</button><button class="wide" data-a="signup">Créer un compte</button>${joinNote()}${CONTACT?'<button class="plain" data-a="report">Un problème pour te connecter ?</button>':''}<small>${LEGAL}</small></section>${phone('carte',MAP_ALT)}</div>`;
  peek();
 }
 /* une fois connecté : l'invitation reçue avant la connexion est suivie */
@@ -236,7 +236,7 @@ async function followReset(){
 }
 function accountSheet(){
  const c=account();if(!c||c.out)return signInForm();
- S.innerHTML=`<h2 tabindex="-1" autofocus>Mon compte</h2><p>${esc(c.email)}<br><small>${esc(vaultState||'Tes voyages se synchronisent entre tes appareils.')}</small></p>${nameField()}<button class="ghost" data-a="changepw">Changer le mot de passe</button><button class="ghost" data-a="signout">Se déconnecter</button><button class="ghost danger" data-a="delaccount">Supprimer mon compte</button><p><small>${LEGAL}</small></p><button class="ghost" data-a="close">Fermer</button>`;
+ S.innerHTML=`<h2 tabindex="-1" autofocus>Mon compte</h2><p>${esc(c.email)}<br><small>${esc(vaultState||'Tes voyages se synchronisent entre tes appareils.')}</small></p>${nameField()}${CONTACT?'<button class="ghost" data-a="report">Signaler un problème</button>':''}<button class="ghost" data-a="changepw">Changer le mot de passe</button><button class="ghost" data-a="signout">Se déconnecter</button><button class="ghost danger" data-a="delaccount">Supprimer mon compte</button><p><small>${LEGAL}</small></p><button class="ghost" data-a="close">Fermer</button>`;
  if(!S.open)S.showModal();S.scrollTop=0;
 }
 async function signOut(b){
