@@ -20,6 +20,7 @@ function keepCopies(){const l=local(),missing=Object.keys(published).filter(k=>!
 const changed=()=>JSON.stringify(local()[id])!==JSON.stringify(published[id]);
 
 async function open_(k){
+ if(locked())return home();
  ls.set('last',k);id=k;T=structuredClone(local()[k]||published[k]);secret=null;edit=false;tab='jour';mapAll=false;
  sim=iso(new Date());sel=(T.days.find(d=>d.date===sim)||T.days[0]).date;
  const p=ls.get('pw-'+id);if(T.secret&&p)try{await unlock(p)}catch{}
@@ -333,8 +334,8 @@ document.addEventListener('change',e=>{const t=e.target;
   for(const x of list)try{published[x.id]={city:x.id.startsWith('londres')?'Londres':'',...await (await fetch(x.id+'.json',{cache:'no-cache'})).json(),name:x.name}}catch{}}catch{}
  keepCopies();
  const shared=location.hash.startsWith('#v='),last=ls.get('last','');await receive();
- let joined;if(SYNC&&location.hash.startsWith('#g=')){const h=location.hash;history.replaceState(null,'',location.pathname);joined=await join(h)}
- joined?open_(joined):!shared&&!askAccount()&&(local()[last]||published[last])?open_(last):home();syncAll();
+ let joined;if(SYNC&&location.hash.startsWith('#g=')){const h=location.hash;history.replaceState(null,'',location.pathname);if(locked())ls.set('invitation',h);else joined=await join(h)}
+ joined?open_(joined):!shared&&!locked()&&!askAccount()&&(local()[last]||published[last])?open_(last):home();syncAll();
 })();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 navigator.storage?.persist?.().catch(()=>{});

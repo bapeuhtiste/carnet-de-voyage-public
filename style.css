@@ -151,3 +151,4 @@ dl{margin:14px 0}dl div{display:flex;gap:14px;border-top:1px solid var(--line);p
 @media(prefers-reduced-motion:no-preference){.stop:active,.dayrow:active,.trip:active{opacity:.7}}
 h1 .kind>.ic{width:.72em;height:.72em;vertical-align:-.04em;margin-right:.1em}.warn button{display:block;margin:8px 0 2px;color:var(--ink);font-size:.9rem;padding:6px 12px;min-height:44px}
 .welcome{display:grid;gap:10px;max-width:30rem;margin:4px 0 28px;padding:20px;border:1px solid var(--line);border-radius:12px}.welcome h2,.welcome p{margin:0}.welcome .plain{justify-self:center}
+.login{min-height:85vh;min-height:85dvh;display:grid;place-content:center;grid-template-columns:minmax(0,26rem)}.login .welcome{border:0;padding:0;margin:0;text-align:center}.login h1{margin-bottom:4px}
