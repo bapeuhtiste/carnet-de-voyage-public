@@ -167,6 +167,19 @@ function forgotForm(){secureForm('Mot de passe oublié','<p>Tu vas recevoir un e
  return()=>sentSheet(v.email)},'<button type="button" class="ghost" data-a="signin">Retour à la connexion</button>')}
 /* même réponse que le compte existe ou non */
 function sentSheet(email){S.innerHTML=`<h2 tabindex="-1" autofocus>Regarde tes e-mails</h2><p>Si un compte existe avec ${esc(email)}, un e-mail vient de partir. Pense aux indésirables.</p><p>Choisis ton nouveau mot de passe avec le lien reçu, puis reviens te connecter ici.</p><button class="big" data-a="signin">Me connecter</button><button class="ghost" data-a="close">Fermer</button>`;if(!S.open)S.showModal();S.scrollTop=0}
+/* lien reçu par e-mail : l'adresse porte un code à usage unique, retiré dès qu'il a servi */
+const resetCode=()=>{const q=new URLSearchParams(location.search);return ACCOUNTS&&q.get('mode')==='resetPassword'&&q.get('oobCode')||''};
+const dropCode=()=>history.replaceState(null,'',location.pathname);
+function sheetWith(title,html){S.innerHTML=`<h2 tabindex="-1" autofocus>${title}</h2>${html}<button class="ghost" data-a="close">Fermer</button>`;S.staying=null;if(!S.open)S.showModal();S.scrollTop=0}
+async function followReset(){
+ const code=resetCode();if(!code)return;
+ const over=()=>{dropCode();sheetWith('Ce lien ne marche plus','<p>Il a expiré ou il a déjà servi. Demande un nouvel e-mail pour choisir ton mot de passe.</p><button class="big" data-a="forgot">Recevoir un nouvel e-mail</button>')};
+ const spent=e=>/OOB_CODE/.test(e.message);let email;
+ try{email=(await authCall('resetPassword',{oobCode:code})).email}catch(e){return spent(e)?over():sheetWith('Pas de réponse',`<p>${esc(whyNot(e))}</p><button class="big" data-a="retryreset">Réessayer</button>`)}
+ secureForm('Nouveau mot de passe',`<label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="username" value="${esc(email)}" readonly></label>`+twoPw,'Enregistrer',async v=>{
+  twice(v);try{await authCall('resetPassword',{oobCode:code,newPassword:v.pw})}catch(e){if(!spent(e))throw e;return over}
+  dropCode();return()=>sheetWith('Mot de passe changé','<p>Reviens dans l’app et connecte-toi avec ton nouveau mot de passe. Tes voyages t’attendent.</p><button class="big" data-a="signin">Me connecter ici</button>')});
+}
 function accountSheet(){
  const c=account();if(!c||c.out)return signInForm();
  S.innerHTML=`<h2 tabindex="-1" autofocus>Mon compte</h2><p>${esc(c.email)}<br><small>${esc(vaultState||'Tes voyages se synchronisent entre tes appareils.')}</small></p>${nameField()}<button class="ghost" data-a="changepw">Changer le mot de passe</button><button class="ghost" data-a="signout">Se déconnecter</button><button class="ghost danger" data-a="delaccount">Supprimer mon compte</button><p><small>${LEGAL}</small></p><button class="ghost" data-a="close">Fermer</button>`;
@@ -187,6 +200,6 @@ function deleteAccountForm(){secureForm('Supprimer mon compte','<p>Ton compte et
  if(all.code)await modernise(c,all.code);await must(data_(`users/${c.uid}`,null,'DELETE'));await authCall('delete',{idToken:await token()});
  clearDevice();home();return()=>toast('Compte supprimé.')})}
 const accountActions={
- account:accountSheet,signin:signInForm,signup:signUpForm,forgot:forgotForm,signout:signOut,delaccount:deleteAccountForm,
+ account:accountSheet,signin:signInForm,signup:signUpForm,forgot:forgotForm,retryreset:followReset,signout:signOut,delaccount:deleteAccountForm,
  changepw:()=>secureForm('Changer le mot de passe',pwField('old','Mot de passe actuel','current-password')+twoPw,'Changer le mot de passe',async v=>{twice(v);await changePassword(v.old,v.pw);return()=>toast('Mot de passe changé. Tes autres appareils devront se reconnecter.')})
 };

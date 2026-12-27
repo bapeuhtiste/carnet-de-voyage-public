@@ -1,4 +1,4 @@
-const C='carnet-v30',PHOTOS='carnet-photos-v1',TILES='carnet-tuiles-v1',MAX=800,SHELL=['./','index.html','style.css','app.js','carte.js','vues.js','trajets.js','transports.js','config.js','sync.js','historique.js','lieux.js','ordre.js','envies.js','retour.js','idees.js','villes.js','jours.js','comptes.js','confidentialite.html','mentions-legales.html','vendor/opening_hours/opening_hours.js','manifest.json','icon.svg','icon-180.png','voyages.json','vendor/leaflet/leaflet.css','vendor/leaflet/leaflet.js'];
+const C='carnet-v31',PHOTOS='carnet-photos-v1',TILES='carnet-tuiles-v1',MAX=800,SHELL=['./','index.html','style.css','app.js','carte.js','vues.js','trajets.js','transports.js','config.js','sync.js','historique.js','lieux.js','ordre.js','envies.js','retour.js','idees.js','villes.js','jours.js','comptes.js','confidentialite.html','mentions-legales.html','vendor/opening_hours/opening_hours.js','manifest.json','icon.svg','icon-180.png','voyages.json','vendor/leaflet/leaflet.css','vendor/leaflet/leaflet.js'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>Promise.allSettled(SHELL.map(u=>c.add(u)))))});
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('carnet-')&&![C,TILES,PHOTOS].includes(k))await caches.delete(k);await clients.claim()})()));
 /* tuiles et photos déjà vues : gardées pour le hors ligne, même après une mise à jour du site */
@@ -12,7 +12,7 @@ let slow=0;/* réseau jugé lent jusqu'à cette heure : la copie locale est serv
 self.addEventListener('fetch',e=>{const q=e.request;if(q.method!=='GET')return;
  const u=new URL(q.url);if(/routing\.openstreetmap\.de$|^api\.tfl\.gov\.uk$|^api\.transitous\.org$/.test(u.host)||/^\/(trips|users|recover)\//.test(u.pathname))return;if(u.host==='tile.openstreetmap.org')return e.respondWith(keep(q,e,TILES));
  const fixed=/fonts\.g|wikimedia|wikipedia/.test(u.host);
- const net=()=>fetch(q).then(r=>{if(r.ok||r.type==='opaque'){const c=r.clone();caches.open(C).then(x=>x.put(q,c))}return r});
+ const net=()=>fetch(q).then(r=>{if((r.ok||r.type==='opaque')&&!u.searchParams.has('oobCode')){const c=r.clone();caches.open(C).then(x=>x.put(q,c))}return r});
  if(fixed)return e.respondWith(keep(q,e,PHOTOS));
  if(u.origin!==location.origin)return e.respondWith(net().catch(()=>caches.match(q).then(r=>r||Response.error())));
  /* fichiers du site : le réseau d'abord, mais 3 s au plus si une copie existe */
