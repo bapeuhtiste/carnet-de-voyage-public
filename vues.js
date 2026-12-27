@@ -24,8 +24,14 @@ function schedule(d){
 const timed=d=>!!d.start||d.steps.some(moment);
 /* prochaine étape d'aujourd'hui, -1 s'il n'y en a pas ou si rien n'a d'heure */
 function nextIndex(d){if(d.date!==today_()||!timed(d))return-1;const now=nowMin();return schedule(d).findIndex(x=>x>now)}
+/* étape en cours : commencée, et pas encore finie d'après le temps prévu sur place */
+function nowIndex(d){
+ if(d.date!==today_()||!timed(d))return-1;const now=nowMin(),t=schedule(d);let k=-1;t.forEach((x,i)=>{if(x<=now)k=i});
+ return k>=0&&now<t[k]+stay(d.steps[k])?k:-1;
+}
+const untilText=(d,k)=>`jusqu’à ${clock(Math.round((schedule(d)[k]+stay(d.steps[k]))/5)*5%1440)}${fixedTime(d,k)&&d.steps[k].duration?'':' environ'}`;
 /* nombre d'étapes déjà passées */
-function pastCount(d){const t=today_();if(d.date!==t)return d.date<t?d.steps.length:0;if(!timed(d))return 0;const i=nextIndex(d);return i<0?d.steps.length:i}
+function pastCount(d){const t=today_();if(d.date!==t)return d.date<t?d.steps.length:0;if(!timed(d))return 0;const c=nowIndex(d),i=nextIndex(d);return c>=0?c:i<0?d.steps.length:i}
 const before_=(d,i)=>d.steps.slice(0,i).filter(placed).at(-1)||origin(d);
 /* départ de l'hôtel, calculé d'après l'heure d'arrivée voulue à la première activité */
 const leaving=d=>hotel(d)||(T.days.indexOf(d)>0&&d.steps[1]&&sleeps(d.steps[0])?d.steps[0]:null);
@@ -61,7 +67,7 @@ function render(){
  if(tab==='jour')renderToday();else if(tab==='carte')renderMap(d,strip(d));else renderTrip(d);
  const on=$('.days .on');if(on)on.parentNode.scrollLeft=on.offsetLeft-on.parentNode.clientWidth/2+on.offsetWidth/2;
  photos();refreshAlerts(d);const live=!edit&&(tab!=='jour'||d.date===sim);
- if(tab!=='jour'&&tab!=='carte')weather(d);
+ weather(d);
  if(live&&!(tab==='carte'&&mapAll))measureDay(d);else run++;if(live&&tab!=='carte')hoursDay(d);
 }
 const strip=d=>`<div class="days">${tab==='carte'?`<button data-a="mapall" class="${mapAll?'on':''}">Tout</button>`:''}${T.days.map(x=>`<button data-a="day" data-v="${esc(x.date)}" class="${x===d&&!(mapAll&&tab==='carte')?'on':''}">${x.date===sim?'Auj.':x.date===add(sim,1)?'Demain':fr(x.date,{weekday:'short'})} <b>${day_(x.date).getDate()}</b></button>`).join('')}</div>`;
@@ -69,17 +75,17 @@ const strip=d=>`<div class="days">${tab==='carte'?`<button data-a="mapall" class
 /* ---- Aujourd'hui ---- */
 function renderToday(){
  const a=T.days[0].date,z=T.days.at(-1).date,d=T.days.find(x=>x.date===sim),n=Math.round((day_(a)-day_(sim))/864e5),done=checks();
- const i=d?nextIndex(d):-1,hero=(s,html)=>`<div class="lead"><div class="cover" ${s?.photo?`data-p="${esc(s.photo.u)}"`:s?`data-w="${esc(s.name)}" data-big`:''}>${ic(iconOf(s),64)}</div><div class="leadtxt">${html}</div></div>`;
+ const i=d?nextIndex(d):-1,c=d?nowIndex(d):-1,sky='<p class="sub" id="meteo"></p>',hero=(s,html)=>`<div class="lead"><div class="cover" ${s?.photo?`data-p="${esc(s.photo.u)}"`:s?`data-w="${esc(s.name)}" data-big`:''}>${ic(iconOf(s),64)}</div><div class="leadtxt">${html}</div></div>`;
  let html;
  if(i>=0){
   const s=d.steps[i],rest=d.steps.map((x,k)=>k).slice(i+1);
-  html=hero(s,`<h1>${esc(s.name)}</h1><p class="leave" id="leave" data-i="${i}">${leaveText(d,i)}</p><p class="sub" id="leadsub">${leadSub(d,i)}</p>${alertLine(i)}${bookLine(d,s,done)}<div id="go">${goLink(d,i)}</div><button class="plain" data-a="step" data-v="${i}">Voir la fiche ${ic('next',18)}</button>`)
+  html=hero(s,`${c>=0?`<button class="plain nowline" data-a="step" data-v="${c}"><span>En ce moment : <b>${esc(d.steps[c].name)}</b>, ${untilText(d,c)}</span></button>`:''}<h1>${esc(s.name)}</h1><p class="leave" id="leave" data-i="${i}" data-c="${c}">${leaveText(d,i)}</p><p class="sub" id="leadsub">${leadSub(d,i)}</p>${sky}${alertLine(i)}${bookLine(d,s,done)}<div id="go">${goLink(d,i)}</div><button class="plain" data-a="step" data-v="${i}">Voir la fiche ${ic('next',18)}</button>`)
    +`<div class="rest"><div id="alerts"></div>${d.steps.some(placed)?`<button class="mini" data-a="tab" data-v="carte" aria-label="Ouvrir la carte"><span id="map"></span></button>`:''}${lunchBox(d)}<h2>${rest.length?'La suite de la journée':'C’est la dernière étape du jour'}</h2>${rest.slice(0,4).map(k=>row(d,k,done)).join('')}${returnRow(d)}<button class="plain" data-a="openday" data-v="${d.date}">Toute la journée ${ic('next',18)}</button></div>`;
  }else if(d&&(!d.steps.length||!timed(d)))
-  html=hero(d.steps.find(pic)||cover(T),`<h1>${cap(fr(d.date))}</h1><p class="sub">${d.title?esc(d.title):d.steps.length?'':'Journée libre pour l’instant.'}</p><button class="big" data-a="openday" data-v="${d.date}">Voir la journée</button>`)+`<div class="rest"><div id="alerts"></div>${d.steps.length?`<h2>Au programme</h2>${d.steps.map((s,k)=>row(d,k,done)).join('')}`:''}</div>`;
+  html=hero(d.steps.find(pic)||cover(T),`<h1>${cap(fr(d.date))}</h1><p class="sub">${d.title?esc(d.title):d.steps.length?'':'Journée libre pour l’instant.'}</p>${sky}<button class="big" data-a="openday" data-v="${d.date}">Voir la journée</button>`)+`<div class="rest"><div id="alerts"></div>${d.steps.length?`<h2>Au programme</h2>${d.steps.map((s,k)=>row(d,k,done)).join('')}`:''}</div>`;
  else if(d){
-  const t=T.days.find(x=>x.date>sim);
-  html=hero(d.steps.filter(pic).at(-1),`<h1>Journée terminée</h1><p class="sub">${t?`La suite : ${fr(t.date)}${t.title?`, ${esc(t.title)}`:''}.`:'C’était le dernier jour du voyage.'}</p>${t?`<button class="big" data-a="openday" data-v="${t.date}">Voir demain</button>`:''}`.replace('Voir demain',t?.date===add(sim,1)?'Voir demain':'Voir la suite'))+`<div class="rest"><div id="alerts"></div>${returnRow(d)}${t?`<h2>${fr(t.date)}</h2>${t.steps.slice(0,5).map(s=>`<button class="stop" data-a="openday" data-v="${t.date}">${thumb(s)}<span class="txt"><b>${esc(s.name)}</b><small>${esc(s.time)}</small></span></button>`).join('')}`:''}</div>`;
+  const t=T.days.find(x=>x.date>sim),s=d.steps[c];
+  html=hero(s||d.steps.filter(pic).at(-1),`${s?`<p class="nowline">En ce moment</p><h1>${esc(s.name)}</h1><p class="leave" id="leave" data-i="-1" data-c="${c}">${cap(untilText(d,c))}</p><button class="plain" data-a="step" data-v="${c}">Voir la fiche ${ic('next',18)}</button>`:'<h1>Journée terminée</h1>'}<p class="sub">${t?`La suite : ${fr(t.date)}${t.title?`, ${esc(t.title)}`:''}.`:'C’était le dernier jour du voyage.'}</p>${t?`<button class="big" data-a="openday" data-v="${t.date}">Voir demain</button>`:''}`.replace('Voir demain',t?.date===add(sim,1)?'Voir demain':'Voir la suite'))+`<div class="rest"><div id="alerts"></div>${returnRow(d)}${t?`<h2>${fr(t.date)}</h2>${t.steps.slice(0,5).map(s=>`<button class="stop" data-a="openday" data-v="${t.date}">${thumb(s)}<span class="txt"><b>${esc(s.name)}</b><small>${esc(s.time)}</small></span></button>`).join('')}`:''}</div>`;
  }else if(n>0){
   const todo=todos().filter(x=>!done.includes(x.k));
   html=hero(cover(T)||{name:T.city||T.country||T.name,cat:'Visite'},`<h1>${esc(T.name)}</h1><p class="leave">${n===1?'Départ demain':`Départ dans ${n} jours`}</p><p class="sub">${range(T)}</p><button class="big" data-a="tab" data-v="voyage">Voir le programme</button>${T.days.some(x=>x.steps.length)?'':ideaBox()}`)
@@ -93,8 +99,8 @@ const leadSub=(d,i)=>{const s=d.steps[i],p=before_(d,i);return[fixedTime(d,i)?`P
 /* l'heure avance : met à jour « Pars dans… », ou tout l'écran si l'étape a changé */
 function tick(){
  const el=$('#leave');if(!T||tab!=='jour'||document.hidden)return;if(sim!==today_()&&!S.open)return render();if(!el)return;
- const d=T.days.find(x=>x.date===sim),i=nextIndex(d);if(i!==+el.dataset.i){if(!S.open&&!busy)render();return}
- el.textContent=leaveText(d,i);$('#leadsub').innerHTML=leadSub(d,i);$('#go').innerHTML=goLink(d,i);
+ const d=T.days.find(x=>x.date===sim),i=nextIndex(d);if(i!==+el.dataset.i||nowIndex(d)!==+el.dataset.c){if(!S.open&&!busy)render();return}
+ if(i<0)return;el.textContent=leaveText(d,i);$('#leadsub').innerHTML=leadSub(d,i);$('#go').innerHTML=goLink(d,i);
 }
 setInterval(tick,20000);
 const row=(d,i,done)=>{const s=d.steps[i];return`<div class="item"><button class="stop" data-a="step" data-v="${i}">${thumb(s)}<span class="txt"><b>${title(s)}</b><small data-sub="${i}">${esc(subText(d,s))}</small>${bookLine(d,s,done)}</span></button>${alertLine(i)}</div>`};
@@ -118,7 +124,7 @@ function renderTrip(d){
   <div class="head"><h2 class="title">${fr(d.date)}</h2>${edit?'<button class="plain" data-a="mode">Terminé</button>':''}</div>${d.title?`<p class="sub">${esc(d.title)}</p>`:''}${cityLine(d)}<p class="sub" id="total"></p><p class="sub" id="meteo"></p><div id="alerts"></div>
   ${edit?`<div class="organize">${movable(d).length>1?`<button class="wide" data-a="opt">${ic('sort',20)} Me proposer d’autres ordres</button>`:''}${d.steps.length?'<p><small>Fais glisser ⠿ pour déplacer une étape, même vers un autre jour. Touche-la pour la modifier.</small></p>':''}</div>`:`<div class="two"><button data-a="add">${ic('more',20)} Ajouter</button><button data-a="mode">${ic('sort',20)} Organiser</button></div>`}
   <div class="line${edit?' compact':''}">${edit?'':moveRow(d)+startRow(d)}${d.steps.map((s,i)=>(!edit&&!i&&bedFirst(d)?(s.tip||s.booking?`<div class="startnote">${s.tip?`<small class="tip">${esc(s.tip)}</small>`:''}${bookLine(d,s,done)}</div>`:''):step(s,i))+(!edit&&gap?.i===i?lunchBox(d):'')).join('')||`<p>Journée libre pour l’instant.</p>${ideaBox()}`}</div>${edit?'':returnRow(d)+dayWishes(d)}
-  ${(townMove(d)||d.steps.some((x,i)=>linked(prior(d,i),x)))&&!edit?credits():''}${edit?'<div class="actions_"><button class="ghost" data-a="quick">Ajouter plusieurs lieux</button><button class="ghost" data-a="title">Titre de la journée</button><button class="ghost" data-a="daycity">Ville de la journée</button></div>':''}${edit&&T.days.length>1?'<button class="ghost danger" data-a="delday">Supprimer cette journée</button>':''}</section>
+  ${(townMove(d)||d.steps.some((x,i)=>linked(prior(d,i),x)))&&!edit?credits():''}${edit?'<div class="actions_"><button class="ghost" data-a="quick">Ajouter plusieurs lieux</button><button class="ghost" data-a="title">Titre de la journée</button><button class="ghost" data-a="daycity">Ville de la journée</button></div>':''}${edit?dayButton(d):''}</section>
  <section class="c-prep"><div id="prep"><h2>À préparer <small id="done"></small></h2>${l.filter(x=>!x.past).map(x=>checkBox(x,done,true)).join('')}<button class="plain" data-a="item">${ic('more',18)} Ajouter à la liste</button>${l.some(x=>x.past)?`<details class="more gonelist"><summary>Jours passés</summary>${l.filter(x=>x.past).map(x=>checkBox(x,done,true)).join('')}</details>`:''}</div>${infosBox()}</section></div>`;
  count();const cur=curOf(),box=$('.conv');if(box)box.addEventListener('toggle',()=>{if(box.open&&$('.conv')===box)converter(cur)});
  for(const q of open){const e=$(q);if(e)e.open=true}for(const[q,y]of kept)if(y)$(q).scrollTop=y;

@@ -309,15 +309,9 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  step:()=>edit?stepForm(d,d.steps[+v]):sheet(d,+v),add:()=>stepForm(d),edit:()=>{S.close();stepForm(d,d.steps[+v])},
  del:()=>{{const before=structuredClone(T.days);d.steps.splice(d.steps.indexOf(S.current.s),1);S.close();save();render();toast('Étape supprimée.',before)}},
  up:()=>move(d.steps,+v,+v-1),down:()=>move(d.steps,+v,+v+1),
- addday:()=>{const y=T.days.at(-1),x={date:add(y.date,1),title:'',steps:[],...(y.city?{city:y.city,lat:y.lat,lng:y.lng}:{})};T.days.push(x);sel=x.date;save();render()},
- delday:()=>{{const before=structuredClone(T.days);T.days.splice(T.days.indexOf(d),1);sel=T.days[0].date;save();render();toast('Journée supprimée.',before)}},
  title:()=>form('Titre de la journée',[['title','Titre',d.title]],x=>{d.title=x.title;save();render()}),
  item:()=>form('À préparer',[['name','Quoi ?']],x=>{T.checklist.push(x.name);save();render()},'','Ajouter'),
  delitem:()=>{const[x]=T.checklist.splice(+v,1);save();render();toast(`« ${x} » retiré.`,()=>{T.checklist.splice(+v,0,x);save();render()})},
- rename:()=>form('Nom et dates',[['name','Nom',T.name],['start','Date de départ',T.days[0].date,'date'],{html:'<p><small>Tout le programme se décale avec elle.</small></p>'}],x=>{
-  const n=x.start?Math.round((day_(x.start)-day_(T.days[0].date))/864e5):0;T.name=x.name;
-  if(n){T.days.forEach(y=>y.date=add(y.date,n));recheck(k=>k.startsWith('resa|')?k.replace(/^resa\|([\d-]{10})/,(_,y)=>'resa|'+add(y,n)):k);sel=T.days[0].date}
-  save();render();if(n)toast('Dates décalées. Pense à vérifier tes réservations.')}),
  info:()=>{const o=T.info[+v];form('Info pratique',[['name','Titre',o?.title],['text','Détails (pas de code secret ici)',o?.text,'area']],x=>{const n={...o,title:x.name,text:x.text};o?T.info[+v]=n:T.info.push(n);save();render()},'',o?'Enregistrer':'Ajouter')},
  unlock:()=>form('Mot de passe',[['pw','Mot de passe','','password']],async x=>{try{await unlock(x.pw);ls.set('pw-'+id,x.pw);render()}catch{toast('Mot de passe incorrect.')}}),
  travel:()=>form('Vol et hôtel',travelFields(T.travel),(x,geo)=>{applyTravel(T,x,geo);save();render()}),
@@ -329,7 +323,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  share,amt:()=>{$('#g').value=v;V.ge()},
  export:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(T,null,1)],{type:'application/json'}));a.download=(published[id]?id:'voyage-'+T.days[0].date)+'.json';a.click()},
  remove:()=>{const l=local(),k=id,t=l[k],y=syncs()[k];if(!confirm(`Supprimer « ${t.name} » de cet appareil ?${y?' Les autres membres le gardent.':''}`))return;delete l[k];ls.set('trips',l);setSync(k);forget(k);keepCopies();home();toast('Voyage supprimé.',()=>{const m=local();m[k]=t;ls.set('trips',m);if(y)setSync(k,y);home()})}})[a]?.();
- mapActions[a]?.(b,v);groupActions[a]?.(b,v);historyActions[a]?.(b,v);placeActions[a]?.(b,v);wishActions[a]?.(b,v);ideaActions[a]?.(b,v);cityActions[a]?.(b,v);orderActions[a]?.(b,v);viewActions[a]?.(b,v);
+ mapActions[a]?.(b,v);groupActions[a]?.(b,v);historyActions[a]?.(b,v);placeActions[a]?.(b,v);wishActions[a]?.(b,v);ideaActions[a]?.(b,v);cityActions[a]?.(b,v);dayActions[a]?.(b,v);orderActions[a]?.(b,v);viewActions[a]?.(b,v);
 });
 document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.k&&T){const k=t.dataset.k,l=checks().filter(x=>x!==k);if(t.checked)l.push(k);ls.set('check-'+id,l);count();touched();if(k.startsWith('resa|')&&tab!=='jour'){const y=scrollY;render();scrollTo(0,y)}}});
