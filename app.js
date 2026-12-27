@@ -210,7 +210,7 @@ S.addEventListener('close',()=>{if(!S.open){pickM?.remove();pickM=null}});
 function duplicate(v){
  const t=structuredClone(T),shift=Math.round((day_(v.start||T.days[0].date)-day_(T.days[0].date))/864e5),k='v'+Date.now();
  delete t.costs;t.name=v.name;t.days.forEach(d=>d.date=add(d.date,shift));
- const l=local();l[k]=t;if(ls.set('trips',l))open_(k);
+ const l=local();l[k]=t;ensureIds(t);if(!ls.set('trips',l))return;const lock=ACCOUNTS?lockOf(syncs()[id]):{};if(lock.pk&&account())setSync(k,{...solo(),...lock});open_(k);
 }
 function download(data,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));a.download=name;a.click()}
 function restore(){

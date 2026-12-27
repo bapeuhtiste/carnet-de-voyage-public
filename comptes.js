@@ -97,39 +97,39 @@ const ownChecks=k=>ls.get('check-'+k,[]).filter(x=>!isResa(x)).sort();
 function enrol(){const l=local();let on=false;for(const k in l)if(!syncs()[k]){ensureIds(l[k]);if(k===id&&T)ensureIds(T);on=setSync(k,solo())}if(on){if(l[id]&&T)l[id]=T;ls.set('trips',l)}}
 function myVault(c){
  const l=local(),s=syncs(),b=c.base||EMPTY(),v={...EMPTY(),name:myName()};
- for(const k in s)if(l[k]){v.trips[k]={id:s[k].id,key:s[k].key,solo:!!s[k].solo};v.checks[k]=ownChecks(k)}
- for(const k in c.wait||{})if(!l[k]&&b.trips[k]){v.trips[k]=b.trips[k];v.checks[k]=b.checks[k]||[]} /* pas encore téléchargé : à ne pas prendre pour une suppression */
+ for(const k in s)if(l[k]){v.trips[k]={id:s[k].id,key:s[k].key,solo:!!s[k].solo};if(!sealedTrip(s[k]))v.checks[k]=ownChecks(k)}
+ for(const k in c.wait||{})if(!l[k]&&b.trips[k]){v.trips[k]=b.trips[k];if(b.checks[k])v.checks[k]=b.checks[k]} /* pas encore téléchargé : à ne pas prendre pour une suppression */
  return v;
 }
 function mergeVault(b,m,t){
  const o={...EMPTY(),name:three(b.name,m.name,t.name)||''};
  for(const k of new Set([...Object.keys(m.trips),...Object.keys(t.trips)])){
   const x=b.trips[k],mine=m.trips[k],his=t.trips[k];let v=same(his,x)?mine:his;
-  if(!his&&x&&mine&&syncs()[k]?.dirty)v=mine.solo?(s=>{setSync(k,s);return{id:s.id,key:s.key,solo:true}})(solo()):mine; /* supprimé ailleurs, mais modifié ici : gardé */
-  if(v){o.trips[k]=v;o.checks[k]=names(b.checks[k]||[],m.checks[k]||t.checks[k]||[],t.checks[k]||m.checks[k]||[]).sort()}
+  if(!his&&x&&mine&&syncs()[k]?.dirty)v=mine.solo?(s=>{setSync(k,s);return{id:s.id,key:s.key,solo:true}})({...solo(),...lockOf(syncs()[k])}):mine; /* supprimé ailleurs, mais modifié ici : gardé */
+  if(v){o.trips[k]=v;if(!sealedTrip(syncs()[k])&&(m.checks[k]||t.checks[k]))o.checks[k]=names(b.checks[k]||[],m.checks[k]||t.checks[k]||[],t.checks[k]||m.checks[k]||[]).sort()}
  }
  return o;
 }
 async function fetchTrip(k,x){
  const r=await call(x.id);if(!r.ok)throw Error(r.status);const y=await r.json();if(!y)return false;
- const{by,...d}=await unseal(x,y.d),l=local();l[k]=d.trip;if(!ls.set('trips',l))throw Error('place');
- ls.set('check-'+k,d.resas);setSync(k,{...x,n:y.n,base:d,dirty:false});return true;
+ if(lockedText(y.d))return'pw';
+ const{free,...d}=await unseal(x,y.d);if(!storeTrip(k,x,d,y.n))throw Error('place');return true;
 }
 async function applyVault(v){
  let changed=false;const wait={};
  for(const k in syncs())if(!v.trips[k]&&local()[k]){const l=local();delete l[k];ls.set('trips',l);setSync(k);forget(k);changed=true;if(k===id&&T){home();toast('Ce voyage a été supprimé depuis un autre appareil.')}}
  for(const k in v.trips){const x=v.trips[k],s=syncs()[k];
-  if(!local()[k]){let ok=false;try{ok=await fetchTrip(k,x)}catch(e){console.warn('voyage',e)}if(!ok){wait[k]=1;continue}changed=true}
-  else if(!s||s.id!==x.id){keepVersion(k,true);setSync(k,{...x,n:0,dirty:true})}
+  if(!local()[k]){const old=account()?.wait?.[k];let ok=old;try{ok=await fetchTrip(k,x)}catch(e){console.warn('voyage',e)}if(ok!==true){wait[k]=ok==='pw'?ok:1;if(wait[k]!==old)changed=true;continue}changed=true}
+  else if(!s||s.id!==x.id){keepVersion(k,true);setSync(k,{...x,...lockOf(s),n:0,dirty:true})}
   else if(s.solo!==x.solo||s.gone){const{gone,...rest}=s;setSync(k,{...rest,solo:x.solo,...(gone?{n:0,base:undefined,dirty:true}:{})})}
-  if(!same(ownChecks(k),v.checks[k]||[]))ls.set('check-'+k,[...(v.checks[k]||[]),...ls.get('check-'+k,[]).filter(isResa)]);
+  if(!sealedTrip(syncs()[k])&&!same(ownChecks(k),v.checks[k]||[]))ls.set('check-'+k,[...(v.checks[k]||[]),...ls.get('check-'+k,[]).filter(isResa)]);
  }
  if(v.name)setName(v.name);return{changed,wait};
 }
 function showVault(t){vaultState=t;const e=$('#comptestate');if(e)e.textContent=t}
 async function vaultSync(force){
  let c=account();if(!c||c.out)return false;if(vaultRun){vaultRun=2;return false}
- enrol();if(!force&&Date.now()-vaultAt<30000&&c.base&&same(myVault(c),c.base)&&!Object.keys(c.wait||{}).length)return true;
+ enrol();if(!force&&Date.now()-vaultAt<30000&&c.base&&same(myVault(c),c.base)&&!Object.values(c.wait||{}).includes(1))return true;
  vaultRun=1;let ok=false,changed=false;const first=!c.base;showVault('Synchronisation…');
  try{for(let i=0;i<6&&!ok;i++){
   const uid=c.uid,r=await must(data_(`users/${uid}/vault`));
@@ -150,7 +150,7 @@ async function vaultSync(force){
  }
  if(ok){vaultAt=Date.now();showVault('À jour');guard()}}
  catch(e){console.warn('compte',e);showVault(account()?.out?'Reconnecte-toi':navigator.onLine?'Synchronisation impossible pour le moment':'Hors ligne : envoi au retour du réseau')}
- const again=vaultRun===2;vaultRun=0;if((changed||first)&&!T)home();if(ok)for(const k in syncs())syncNow(k);openStream();if(again)vaultSoon();else if(ok&&Object.keys(account()?.wait||{}).length){clearTimeout(vaultTimer);vaultTimer=setTimeout(()=>vaultSync(true),15000)} /* voyage pas encore envoyé par l'autre appareil */
+ const again=vaultRun===2;vaultRun=0;if((changed||first)&&!T)home();if(ok)for(const k in syncs())syncNow(k);openStream();if(again)vaultSoon();else if(ok&&Object.values(account()?.wait||{}).includes(1)){clearTimeout(vaultTimer);vaultTimer=setTimeout(()=>vaultSync(true),15000)} /* voyage pas encore envoyé par l'autre appareil */
  return ok;
 }
 function vaultSoon(){if(!account())return;clearTimeout(vaultTimer);vaultTimer=setTimeout(()=>vaultSync(),1200)}
