@@ -54,7 +54,7 @@ function lostLock(k){
  S.innerHTML=`<h2 tabindex="-1" autofocus>Mot de passe perdu</h2><p>Il ne peut pas être renvoyé par e-mail : personne ne le connaît à part les membres.</p><p>Si le voyage s’ouvre encore sur un autre appareil, choisis-y un nouveau mot de passe : « Voyage », puis « Voyage protégé ».</p><p>Sinon, il n’est plus lisible et tu peux le retirer de ton compte.</p><button class="big" data-a="opentrip" data-v="${esc(k)}">Réessayer</button><button class="ghost danger" data-a="lockdrop" data-v="${esc(k)}">Retirer ce voyage de mon compte</button><button class="ghost" data-a="close">Fermer</button>`;
 }
 const waiting=()=>Object.entries(account()?.wait||{}).filter(([k,x])=>x==='pw'&&!local()[k]).map(([k])=>k);
-const waitingCards=()=>waiting().map(k=>`<button class="trip" data-a="opentrip" data-v="${esc(k)}"><span class="cover">${ic('lock',56)}</span><b>Voyage protégé</b><small>Touche pour saisir son mot de passe</small></button>`).join('');
+const waitingCards=()=>waiting().map(k=>`<button class="trip row" data-a="opentrip" data-v="${esc(k)}"><span class="cover">${ic('lock',26)}</span><span class="txt"><b>Voyage protégé</b><small>Touche pour saisir son mot de passe</small></span></button>`).join('');
 
 /* ---- réglage ---- */
 const lockLine=()=>{const s=syncs()[id];return!s||!sealedTrip(s)&&!s.next?'':s.ask?lineBtn('locktrip','lock',s.ask==='free'?'Protection retirée':'Mot de passe demandé','Synchronisation arrêtée en attendant'):lineBtn('locktrip','lock',s.next?'Protection en attente':'Voyage protégé',s.next?'Elle change au retour d’Internet':'Par un mot de passe')};
