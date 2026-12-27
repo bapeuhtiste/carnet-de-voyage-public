@@ -1,11 +1,15 @@
-const C='carnet-v49',PHOTOS='carnet-photos-v1',TILES='carnet-tuiles-v1',MAX=800,SHELL=['./','index.html','style.css','app.js','carte.js','vues.js','trajets.js','transports.js','config.js','sync.js','historique.js','lieux.js','ordre.js','envies.js','retour.js','idees.js','villes.js','jours.js','comptes.js','verrou.js','membres.js','coller.js','exemple.js','aide.js','ecran.js','vendor/qrcode/qrcode.js','outils.js','listes.js','album.js','confidentialite.html','mentions-legales.html','vendor/opening_hours/opening_hours.js','manifest.json','icon-512.png','apercus/carte.webp','icon-180.png','voyages.json','vendor/leaflet/leaflet.css','vendor/leaflet/leaflet.js'];
+const C='carnet-v50',PHOTOS='carnet-photos-v2',OLD='carnet-photos-v1',TILES='carnet-tuiles-v1',MAX=800,SHELL=['./','index.html','style.css','app.js','carte.js','vues.js','trajets.js','transports.js','config.js','sync.js','historique.js','lieux.js','ordre.js','envies.js','retour.js','idees.js','villes.js','jours.js','comptes.js','verrou.js','membres.js','coller.js','exemple.js','aide.js','ecran.js','vendor/qrcode/qrcode.js','outils.js','listes.js','album.js','confidentialite.html','mentions-legales.html','vendor/opening_hours/opening_hours.js','manifest.json','icon-512.png','apercus/carte.webp','icon-180.png','voyages.json','vendor/leaflet/leaflet.css','vendor/leaflet/leaflet.js'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>Promise.allSettled(SHELL.map(u=>c.add(u)))))});
-self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('carnet-')&&![C,TILES,PHOTOS].includes(k))await caches.delete(k);await clients.claim()})()));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('carnet-')&&![C,TILES,PHOTOS,OLD].includes(k))await caches.delete(k);await clients.claim()})()));
 /* tuiles et photos déjà vues : gardées pour le hors ligne, même après une mise à jour du site */
 async function keep(q,e,name){
  const c=await caches.open(name),old=await c.match(q);if(old)return old;
- const r=await fetch(q);
- if(r.ok||(name===PHOTOS&&r.type==='opaque')){const copy=r.clone();e.waitUntil(c.put(q,copy).then(async()=>{const k=await c.keys();if(k.length>MAX)await Promise.all(k.slice(0,k.length-MAX).map(x=>c.delete(x)))}).catch(()=>{}))}
+ /* photo : demandée de façon à voir si elle est refusée, pour ne jamais garder un refus. Sans réseau ou après un refus, celles gardées avant la version 50 servent encore */
+ const pic=name===PHOTOS&&/wikimedia\.org$/.test(new URL(q.url).host)&&q.mode==='no-cors';
+ const past=async()=>name===PHOTOS?(await caches.open(OLD)).match(q):undefined;
+ const r=await(pic?fetch(q.url,{mode:'cors',credentials:'omit'}).catch(()=>fetch(q)):fetch(q)).catch(async e=>{const x=await past();if(x)return x;throw e});
+ if(name===PHOTOS&&!r.ok&&r.type!=='opaque')return(await past())||r;
+ if(r.ok||(name===PHOTOS&&!pic&&r.type==='opaque')){const copy=r.clone();e.waitUntil(c.put(q,copy).then(async()=>{const k=await c.keys();if(k.length>MAX)await Promise.all(k.slice(0,k.length-MAX).map(x=>c.delete(x)))}).catch(()=>{}))}
  return r;
 }
 let slow=0;/* réseau jugé lent jusqu'à cette heure : la copie locale est servie sans attendre */

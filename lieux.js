@@ -124,7 +124,7 @@ async function findPhoto(x){
  let file=x.g.file;const m=(x.g.img||'').match(/^https:\/\/(?:commons\.wikimedia\.org\/wiki\/File:|upload\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?\w\/\w\w\/)([^/?#]+)/);if(!file&&m)try{file=decodeURIComponent(m[1])}catch{}
  if(file){const[p]=await commons('titles='+encodeURIComponent('File:'+file));if(p)return[p]}
  const w=(x.g.wp||'').match(/^([a-z-]{2,12}):(.+)$/);
- if(w){const r=await json(`https://${w[1]}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(w[2])}`).catch(()=>null);if(r?.thumbnail?.source)return[{u:r.thumbnail.source,by:'Wikipédia',l:r.content_urls?.desktop?.page}]}
+ if(w){const r=await json(`https://${w[1]}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(w[2])}`).catch(()=>null);if(r?.thumbnail?.source)return[{u:sharper(r.thumbnail.source,{width:1},r.originalimage)[0]||r.thumbnail.source,by:'Wikipédia',l:r.content_urls?.desktop?.page}]}
  if(name.length<4||/^(cafe|coffee|restaurant|the (cafe|kitchen|restaurant)|pub|bar|bakery|kitchen|pizza|sushi|burger|kebab)$/.test(name))return[];
  const l=await commons(`generator=search&gsrnamespace=6&gsrlimit=5&gsrsearch=${encodeURIComponent(`intitle:"${x.g.name.replace(/"/g,'')}" nearcoord:150m,${(+x.lat).toFixed(5)},${(+x.lng).toFixed(5)}`)}`);
  return l.filter(p=>words(p.t).includes(words(x.g.name))).slice(0,3);

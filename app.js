@@ -9,11 +9,23 @@ let published={},T=null,id='',secret=null,tab='jour',sel='',edit=false,sim=iso(n
 const local=()=>ls.get('trips',{});
 const save=()=>{if(syncs()[id])ensureIds(T);keepVersion(id);const l=local();l[id]=T;ls.set('trips',l);touched()};
 const WIKI={'Buckingham Palace : relève de la garde':'Palais de Buckingham','Millennium Bridge':'Millennium Bridge (Londres)','Cathédrale Saint-Paul':'Cathédrale Saint-Paul de Londres','Sky Garden ou Horizon 22':'20 Fenchurch Street','Soho':'Soho (Londres)'};
-const seen={},wiki=n=>seen[n]??=fetch('https://fr.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(WIKI[n]||n)).then(r=>r.ok?r.json():null).catch(()=>null);
+const seen={},wiki=n=>seen[n]??=fetch('https://fr.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(WIKI[n]||n)).then(r=>{if(r.ok)return r.json();if(r.status!==404)delete seen[n];return null}).catch(()=>{delete seen[n];return null});
 const pic=s=>s&&['Visite','Musée','Activité','Pause','Restaurant'].includes(s.cat);
-function photos(){document.querySelectorAll('[data-p]').forEach(el=>{const u=el.dataset.p;if(!/^https:/.test(u))return;const i=new Image();i.onload=()=>{el.style.backgroundImage=cssUrl(u);el.classList.add('has')};i.src=u});document.querySelectorAll('[data-w]').forEach(async el=>{const t=(await wiki(el.dataset.w))?.thumbnail?.source;if(!t)return;const put=u=>{el.style.backgroundImage=`url("${u}")`;el.classList.add('has')},first=new Image();first.onload=()=>{if(!el.classList.contains('has'))put(t)};first.src=t;
- /* grande image : version 960 px si elle existe, sinon la vignette reste */
- if('big' in el.dataset&&/\/\d+px-/.test(t)){const i=new Image(),u=t.replace(/\/\d+px-/,'/960px-');i.onload=()=>put(u);i.src=u}})}
+const loadPic=u=>new Promise(r=>{const i=new Image();i.onload=()=>r(true);i.onerror=()=>r(false);i.src=u});
+/* grandes versions d'une photo Wikimedia, de la plus nette à la plus petite. Wikimedia n'accepte que ces largeurs ; « full » : l'image d'origine */
+function sharper(u,box,full){
+ const m=String(u).split('?')[0].match(/^https:\/\/(?:upload|thumb)\.wikimedia\.org\/(.+\/)(\d+)px-([^/]+)$/);if(!m)return[];
+ if(full?.width<=960&&/\.(jpe?g|png|webp)$/i.test(full.source))return full.width>+m[2]?[full.source]:[];
+ const need=Math.max(box.width||innerWidth,(box.height||0)*1.4)*Math.min(devicePixelRatio||1,3)*.9,all=[960,1280,1920],k=all.findIndex(x=>x>=need),l=navigator.connection?.saveData?[960]:all.slice(0,k<0?3:k+1);
+ return l.filter(x=>x>+m[2]&&!(full?.width<=x)).reverse().map(x=>`https://upload.wikimedia.org/${m[1]}${x}px-${m[3]}`);
+}
+/* la petite photo d'abord, puis la version nette si la place est grande */
+async function paint(el,u,full){
+ if(!/^https:/.test(u||''))return;let sharp=false;const put=x=>{el.style.backgroundImage=cssUrl(x);el.classList.add('has')},box=el.getBoundingClientRect();
+ loadPic(u).then(ok=>{if(ok&&!sharp)put(u)});if(!('big' in el.dataset)&&box.height<150)return;
+ for(const x of sharper(u,box,full)){if(!el.isConnected)return;if(await loadPic(x)){sharp=true;return put(x)}}
+}
+function photos(){document.querySelectorAll('[data-p]').forEach(el=>paint(el,el.dataset.p));document.querySelectorAll('[data-w]').forEach(async el=>{const w=await wiki(el.dataset.w);paint(el,w?.thumbnail?.source,w?.originalimage)})}
 
 /* copie sur l'appareil les voyages publiés, pour qu'ils restent là s'ils sont retirés du site */
 function keepCopies(){const l=local(),missing=Object.keys(published).filter(k=>!l[k]);if(!missing.length)return;for(const k of missing)l[k]=published[k];ls.set('trips',l)}
@@ -219,8 +231,8 @@ function restore(){
 let drag=null;
 const km=(a,b)=>111*Math.hypot(a.lat-b.lat,(a.lng-b.lng)*Math.cos(a.lat*Math.PI/180));
 async function offline(){
- const names=T.days.flatMap(d=>d.steps).filter(pic).map(x=>x.name);toast('Préparation en cours…');
- let missed=0;for(const n of names){const w=await wiki(n),u=w?.thumbnail?.source;if(!w){missed++;continue}if(u)await new Promise(r=>{const i=new Image();i.onload=i.onerror=r;i.src=u})}
+ const l=T.days.flatMap(d=>d.steps).filter(pic),box={width:innerWidth,height:innerHeight*.4};toast('Préparation en cours…');
+ let missed=0;for(const s of l){const w=s.photo?null:await wiki(s.name),u=s.photo?.u||w?.thumbnail?.source;if(!u){missed++;continue}await loadPic(u);for(const x of sharper(u,box,w?.originalimage))if(await loadPic(x))break}
  toast(missed?`Prêt, sauf ${missed} lieu${missed>1?'x':''} sans photo trouvée.`:'Photos gardées sur cet appareil.');
 }
 /* glisser une étape : elle suit le doigt, et la place visée est celle de la ligne la plus proche en hauteur */
