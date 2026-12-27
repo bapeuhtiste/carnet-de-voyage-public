@@ -1,0 +1,14 @@
+{
+  "rules": {
+    "trips": {
+      "$id": {
+        ".read": "$id.matches(/^[a-f0-9]{32}$/)",
+        ".write": "$id.matches(/^[a-f0-9]{32}$/)",
+        ".validate": "newData.hasChildren(['d', 'n']) && newData.child('n').val() === (data.exists() ? data.child('n').val() + 1 : 1)",
+        "d": { ".validate": "newData.isString() && newData.val().length < 400000" },
+        "n": { ".validate": "newData.isNumber()" },
+        "$autre": { ".validate": false }
+      }
+    }
+  }
+}

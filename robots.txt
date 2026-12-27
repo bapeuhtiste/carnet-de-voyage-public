@@ -1,0 +1,3 @@
+# les pages portent « noindex » : elles doivent rester lisibles pour que la consigne soit vue
+User-agent: *
+Disallow: /*.json$

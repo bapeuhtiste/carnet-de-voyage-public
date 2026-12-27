@@ -1,0 +1,146 @@
+/* Voyage à plusieurs. Les données sont chiffrées sur l'appareil ; la clé n'existe que dans le lien d'invitation
+   et sur les appareils des membres. La base ne voit qu'un identifiant aléatoire, un numéro de version et du texte illisible. */
+const SYNC=typeof SYNC_URL==='string'&&SYNC_URL;
+const syncs=()=>ls.get('sync',{}),setSync=(k,v)=>{const l=syncs();if(v)l[k]=v;else delete l[k];return ls.set('sync',l)};
+let busy=0,stream=null,streamKey='',pushTimer={},running={},syncState='';
+const hex=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(x=>x.toString(16).padStart(2,'0')).join('');
+const b64=u=>{let s='';for(const x of u)s+=String.fromCharCode(x);return btoa(s)},un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const stable=x=>x&&typeof x==='object'?Array.isArray(x)?x.map(stable):Object.fromEntries(Object.keys(x).filter(k=>x[k]!==undefined).sort().map(k=>[k,stable(x[k])])):x;
+const J=x=>JSON.stringify(stable(x)),same=(a,b)=>J(a)===J(b);
+
+/* identifiants stables, nécessaires pour fusionner les modifications */
+function ensureIds(t){const seen=new Set(),give=x=>{if(!x.uid||seen.has(x.uid))x.uid=hex(6);seen.add(x.uid)};t.days.forEach(d=>{give(d);d.steps.forEach(give)});(t.wishes||[]).forEach(give);(t.info||[]).forEach(give)}
+
+/* fusion à trois : dernière version commune, la mienne, celle des autres */
+const three=(b,m,t)=>same(m,b)?t:m;
+function fields(b,m,t){const o={};for(const k of new Set([...Object.keys(m),...Object.keys(t)])){const v=three(b?.[k],m[k],t[k]);if(v!==undefined)o[k]=v}return o}
+function items(b,m,t){
+ const o={};for(const k of new Set([...Object.keys(m),...Object.keys(t)])){
+  if(m[k]&&t[k])o[k]=fields(b[k],m[k],t[k]);
+  else{const x=m[k]||t[k];if(!b[k]||!same(x,b[k]))o[k]=x} /* supprimé d'un côté : gardé seulement si modifié de l'autre */
+ }return o;
+}
+function order(b,m,t,has){
+ const mine=!same(m,b),a=mine?m:t,z=mine?t:m,out=a.filter(x=>has.has(x));
+ z.forEach((x,i)=>{if(!has.has(x)||out.includes(x))return;let p=i-1;while(p>=0&&!out.includes(z[p]))p--;out.splice(p<0?0:out.indexOf(z[p])+1,0,x)});
+ for(const x of has)if(!out.includes(x))out.push(x);
+ return out;
+}
+const names=(b,m,t)=>[...m.filter(x=>t.includes(x)||!b.includes(x)),...t.filter(x=>!m.includes(x)&&!b.includes(x))];
+const byId=l=>Object.fromEntries(l.map(x=>[x.uid,x]));
+function flat({trip,resas}){
+ const{days,info=[],checklist=[],wishes,...meta}=trip,all=[...days,...(wishes?[{uid:'envies',steps:wishes}]:[])];/* les envies : comme un jour à part, pour suivre un lieu qui passe de l'un à l'autre */
+ return{meta,resas,checklist,days:byId(days.map(({steps,...d})=>d)),steps:Object.fromEntries(all.flatMap(d=>d.steps.map(s=>[s.uid,{...s,_day:d.uid}]))),
+  wished:!!wishes,order:Object.fromEntries(all.map(d=>[d.uid,d.steps.map(s=>s.uid)])),info:byId(info),infoOrder:info.map(x=>x.uid)};
+}
+function merge(base,mine,theirs){
+ const b=flat(base),m=flat(mine),t=flat(theirs),days=items(b.days,m.days,t.days),steps=items(b.steps,m.steps,t.steps),info=items(b.info,m.info,t.info);
+ for(const s of Object.values(steps))if(s._day!=='envies'&&!days[s._day])days[s._day]=m.days[s._day]||t.days[s._day]||b.days[s._day]; /* jour supprimé mais encore utilisé */
+ if(!Object.keys(days).length)Object.assign(days,m.days);
+ const list=[],inDay=u=>{const has=new Set(Object.keys(steps).filter(k=>steps[k]._day===u));return order(b.order[u]||[],m.order[u]||[],t.order[u]||[],has).map(k=>{const{_day,...s}=steps[k];return s})};
+ for(const d of Object.values(days).sort((x,y)=>x.date.localeCompare(y.date)||x.uid.localeCompare(y.uid))){
+  const l=inDay(d.uid);
+  const twin=list.at(-1);if(twin?.date===d.date){twin.steps.push(...l);twin.title||=d.title}else list.push({...d,steps:l});
+ }
+ return{trip:{...fields(b.meta,m.meta,t.meta),days:list,...(m.wished||t.wished?{wishes:inDay('envies')}:{}),checklist:names(b.checklist,m.checklist,t.checklist),info:order(b.infoOrder,m.infoOrder,t.infoOrder,new Set(Object.keys(info))).map(k=>info[k])},resas:names(b.resas,m.resas,t.resas)};
+}
+
+/* chiffrement et échanges */
+const aes=key=>crypto.subtle.importKey('raw',un64(key),'AES-GCM',false,['encrypt','decrypt']);
+async function seal(s,data){const iv=crypto.getRandomValues(new Uint8Array(12)),raw=new Uint8Array(await pipe(JSON.stringify(data),CompressionStream).arrayBuffer());
+ const c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode(s.id)},await aes(s.key),raw));const o=new Uint8Array(12+c.length);o.set(iv);o.set(c,12);return b64(o)}
+async function unseal(s,text){const u=un64(text),raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12),additionalData:new TextEncoder().encode(s.id)},await aes(s.key),u.slice(12));
+ const d=JSON.parse(await pipe(new Uint8Array(raw),DecompressionStream).text());if(!d.trip?.days?.[0]?.steps)throw Error('format');d.resas??=[];d.trip.info??=[];d.trip.checklist??=[];return d}
+const place_=i=>{const u=new URL(SYNC);u.pathname='/trips/'+i+'.json';return u};
+async function call(i,body,method=body?'PUT':'GET'){
+ const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);
+ try{return await fetch(place_(i),{method,body:body&&JSON.stringify(body),signal:c.signal,cache:'no-store'})}finally{clearTimeout(t)}
+}
+/* cochées : les réservations sont communes, les affaires de chacun restent personnelles */
+/* prénom affiché aux autres membres */
+const myName=()=>ls.get('prenom',''),setName=v=>ls.set('prenom',String(v||'').trim().slice(0,30));
+const isResa=x=>x.startsWith('resa|');
+const snap=k=>JSON.parse(JSON.stringify({trip:local()[k],resas:ls.get('check-'+k,[]).filter(isResa).sort()}));
+const occupied=()=>busy||S.open||!!drag||!!placing;
+function apply(k,data){
+ const l=local();l[k]=data.trip;if(!ls.set('trips',l))return false;
+ ls.set('check-'+k,[...ls.get('check-'+k,[]).filter(x=>!isResa(x)),...data.resas]);
+ if(k===id&&T){document.querySelector('#toast')?.remove();T=structuredClone(data.trip);if(!T.days.some(d=>d.date===sel))sel=T.days[0].date;const y=scrollY;render();scrollTo(0,y)}else if(!T)home();
+ return true;
+}
+/* à appeler après toute modification locale */
+function touched(k=id){if(!SYNC||!syncs()[k])return;const s=syncs()[k];if(!s.dirty)setSync(k,{...s,dirty:true});clearTimeout(pushTimer[k]);pushTimer[k]=setTimeout(()=>syncNow(k),800)}
+function show(state){syncState=state;const b=$('#syncstate');if(b)b.textContent=state}
+async function syncNow(k){
+ if(!SYNC||!syncs()[k])return;
+ if(running[k]){running[k]=2;return}
+ running[k]=1;let wait=false;
+ try{for(let n=0;n<8;n++){
+  let s=syncs()[k];if(!s||!local()[k])break;
+  if(k===id&&occupied()){wait=true;break}
+  if(k===id)show('Synchronisation…');
+  const r=await call(s.id);if(!r.ok)throw Error(r.status);const remote=await r.json();
+  if(!remote){if(s.n>0){ended(k);break}}
+  else if(remote.n!==s.n){
+   const{by,...theirs}=await unseal(s,remote.d);if(k===id&&occupied()){wait=true;break}
+   s=syncs()[k];if(!s)break;const mine=snap(k),next=s.base&&!same(mine,s.base)?merge(s.base,mine,theirs):theirs;
+   setSync(k,{...s,n:remote.n,base:theirs,dirty:!same(next,theirs)});
+   if(!same(next,mine)){keepVersion(k,true);if(!apply(k,next))break;const text=record(k,mine,next,typeof by==='string'?by.slice(0,30):'');if(k===id)toast(text||'Voyage mis à jour.')}
+  }
+  s=syncs()[k];if(!s)break;const mine=snap(k);
+  if(!s.dirty||same(mine,s.base)){if(s.dirty)setSync(k,{...s,dirty:false});break}
+  const w=await call(s.id,{d:await seal(s,{...mine,by:myName()}),n:s.n+1});
+  if(w.ok){const now=syncs()[k];if(!now)break;const more=!same(snap(k),mine);setSync(k,{...now,n:s.n+1,base:mine,dirty:more});if(!more)break}
+  else if(w.status===401||w.status===412)await new Promise(r=>setTimeout(r,200+Math.random()*600)); /* quelqu'un a écrit entre-temps : on relit */
+  else throw Error(w.status);
+ }
+ if(k===id&&syncs()[k])show(wait||syncs()[k].dirty?'Envoi en attente':'À jour')}
+ catch(e){console.warn('synchronisation',e);if(k===id)show(navigator.onLine?'Synchronisation impossible pour le moment':'Hors ligne : envoi au retour du réseau')}
+ const again=running[k]===2;running[k]=0;if(again&&!wait)syncNow(k);
+}
+function ended(k){setSync(k);closeStream();if(k===id&&T)render();toast('Le partage de ce voyage a été arrêté. Ta copie reste sur cet appareil.')}
+/* mises à jour en direct pour le voyage ouvert */
+function closeStream(){stream?.close();stream=null;streamKey=''}
+function openStream(){
+ const s=T&&syncs()[id];if(!SYNC||!s||document.hidden)return closeStream();if(streamKey===id&&stream?.readyState!==2)return;
+ closeStream();streamKey=id;const k=id;stream=new EventSource(place_(s.id));
+ const on=e=>{try{const x=JSON.parse(e.data),n=x?.path==='/'?x.data?.n??null:-1;if(n!==syncs()[k]?.n)syncNow(k)}catch{}};stream.addEventListener('put',on);stream.addEventListener('patch',on);
+}
+function syncAll(){if(!SYNC)return;for(const k in syncs())syncNow(k);openStream()}
+addEventListener('online',syncAll);document.addEventListener('visibilitychange',()=>document.hidden?closeStream():syncAll());
+S.addEventListener('close',()=>setTimeout(syncAll,50));
+
+/* écrans */
+const invite=s=>location.origin+location.pathname+'#g='+s.id+'.'+s.key.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const nameField=()=>`<label class="field"><span>Ton prénom, visible par les membres</span><input id="prenom" value="${esc(myName())}" maxlength="30" autocomplete="given-name"></label>`;
+document.addEventListener('change',e=>{if(e.target.id==='prenom')setName(e.target.value)});
+function groupSheet(){
+ const s=syncs()[id];
+ S.innerHTML=s?`<h2 tabindex="-1" autofocus>Voyage à plusieurs</h2><p>Envoie ce lien aux membres du voyage. Il donne accès à tout, hôtel et vols compris, et permet de modifier.</p><textarea rows="3" readonly>${esc(invite(s))}</textarea>${navigator.share?'<button class="big" data-a="sendinvite">Envoyer l’invitation</button><button class="ghost" data-a="copyinvite">Copier le lien</button>':'<button class="big" data-a="copyinvite">Copier le lien</button>'}<small>Partagé : programme, réservations cochées, infos et liste. Chacun coche ses propres affaires.</small>${nameField()}${journalBox(id)}<button class="ghost" data-a="leavegroup">Quitter le groupe (je garde ma copie)</button><button class="ghost danger" data-a="endgroup">Arrêter le partage pour tous</button><button class="ghost" data-a="close">Fermer</button>`
+ :`<h2 tabindex="-1" autofocus>Voyage à plusieurs</h2><p>Chaque membre voit et modifie le même voyage. Les changements arrivent en direct, ou au retour du réseau.</p><p>Tout est chiffré sur ton appareil : le serveur ne peut pas lire le voyage. En revanche, <b>toute personne qui a le lien peut le lire et le modifier</b>. Envoie-le seulement aux membres.</p>${nameField()}<button class="big" data-a="startgroup">Créer le lien d’invitation</button><button class="ghost" data-a="close">Annuler</button>`;
+ if(!S.open)S.showModal();
+}
+async function startGroup(b){
+ b.disabled=true;b.textContent='Création…';
+ try{ensureIds(T);const l=local();l[id]=T;ls.set('trips',l);const s={id:hex(16),key:b64(crypto.getRandomValues(new Uint8Array(32))),n:1},base=snap(id);
+  const r=await call(s.id,{d:await seal(s,base),n:1});if(!r.ok)throw Error(r.status);
+  setSync(id,{...s,base,dirty:false});syncState='À jour';render();groupSheet()}
+ catch(e){console.warn(e);b.disabled=false;b.textContent='Réessayer';toast('Impossible de créer le partage. Vérifie ta connexion.')}
+}
+async function join(text){
+ const m=String(text).match(/#g=([a-f0-9]{32})\.([\w-]{43})/);if(!m)return alert('Ce lien d’invitation est incomplet.');
+ const s={id:m[1],key:m[2].replace(/-/g,'+').replace(/_/g,'/')+'='},had=Object.entries(syncs()).find(([k,x])=>x.id===s.id&&local()[k]);if(had)return had[0];
+ try{const r=await call(s.id);if(!r.ok)throw Error(r.status);const x=await r.json();if(!x)return alert('Ce partage n’existe plus.');
+  const{by,...d}=await unseal(s,x.d);if(!confirm(`Rejoindre le voyage « ${d.trip.name} » ?`))return;
+  const k='g'+s.id.slice(0,12),l=local();l[k]=d.trip;if(!ls.set('trips',l))return;ls.set('check-'+k,d.resas);setSync(k,{...s,n:x.n,base:d,dirty:false});if(!myName())setName(prompt('Ton prénom, pour que les autres sachent qui modifie (facultatif) :'));return k}
+ catch(e){console.warn(e);alert('Impossible de rejoindre ce voyage. Vérifie ta connexion et le lien.')}
+}
+const groupActions={
+ group:groupSheet,startgroup:startGroup,
+ copyinvite:b=>navigator.clipboard.writeText(S.querySelector('textarea').value).then(()=>b.textContent='Copié ✓').catch(()=>S.querySelector('textarea').select()),
+ sendinvite:()=>navigator.share({title:T.name,text:`Rejoins le voyage « ${T.name} »`,url:S.querySelector('textarea').value}).catch(()=>{}),
+ leavegroup:()=>{if(!confirm('Quitter le groupe ? Tes prochaines modifications ne seront plus partagées.'))return;setSync(id);closeStream();S.close();render()},
+ endgroup:async()=>{if(!confirm('Arrêter le partage pour tous les membres ? Chacun gardera sa copie.'))return;
+  try{const r=await call(syncs()[id].id,null,'DELETE');if(!r.ok)throw Error(r.status);setSync(id);closeStream();S.close();render();toast('Partage arrêté pour tous.')}catch{alert('Impossible pour le moment. Vérifie ta connexion.')}},
+ join:()=>form('Rejoindre un voyage',[['link','Colle ici le lien d’invitation']],async x=>{const k=await join(x.link);if(k)open_(k)})
+};

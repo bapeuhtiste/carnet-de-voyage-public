@@ -1,0 +1,14 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="viewport" content="width=device-width"><title>Chiffrer mes infos</title>
+<style>body{font:16px system-ui;max-width:600px;margin:auto;padding:16px}textarea,input,button{width:100%;box-sizing:border-box;font:inherit;margin:6px 0;padding:8px}</style>
+<h1>Chiffrer mes infos</h1><textarea id="d" rows="6">{"eurostar":"Référence ABC123","porte":"Code 0000"}</textarea>
+<input id="p" type="password" placeholder="Mot de passe (phrase longue)"><button id="b">Chiffrer</button><textarea id="o" rows="8" readonly></textarea>
+<script>
+const b64=u=>{let s='';new Uint8Array(u).forEach(c=>s+=String.fromCharCode(c));return btoa(s)};
+document.getElementById('b').onclick=async()=>{const [d,p,o]=['d','p','o'].map(i=>document.getElementById(i));
+try{JSON.parse(d.value)}catch{o.value='Le texte doit être un JSON valide.';return}
+if(p.value.length<12){o.value='Utilise au moins 12 caractères.';return}
+const enc=new TextEncoder(),salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+const k=await crypto.subtle.importKey('raw',enc.encode(p.value),'PBKDF2',false,['deriveKey']);
+const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt']);
+o.value='"secret":'+JSON.stringify({salt:b64(salt),iv:b64(iv),data:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(d.value)))})+',';};
+</script></html>
