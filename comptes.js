@@ -165,7 +165,7 @@ const LEGAL='<a href="confidentialite.html" target="_blank" rel="noopener">Confi
 const locked=()=>ACCOUNTS&&!account(),askAccount=()=>!!account()?.out;
 const joinNote=()=>{const n=Object.keys(local()).length;return locked()&&n?`<p><small>${n>1?`Les ${n} voyages de cet appareil rejoindront`:'Le voyage de cet appareil rejoindra'} ton compte.</small></p>`:''};
 /* premier passage dans un navigateur : l'app se présente. Ailleurs (icône installée, invitation, voyage déjà là) : la connexion, tout de suite */
-const newcomer=()=>!ls.get('invitation')&&!Object.keys(local()).length&&!navigator.standalone&&!matchMedia('(display-mode:standalone)').matches;
+const newcomer=()=>!ls.get('invitation')&&!Object.keys(local()).length&&!installed();
 const phone=(n,alt,lazy=true)=>`<img class="phone" src="apercus/${n}.webp" width="620" height="1342" alt="${alt}" ${lazy?'loading="lazy"':''}>`;
 const LOGO='<img class="logo" src="icon-512.png?4" width="512" height="512" alt="">',MAP_ALT='La carte d’une journée à Lisbonne : cinq étapes numérotées, reliées par le trajet à pied.';
 /* page de présentation : une journée d'exemple à Lisbonne. Les cinq étapes de la carte sont les cinq parties de la page. */
@@ -186,6 +186,7 @@ function landing(){
 <section class="tour"><h2 class="intro">Une journée à Lisbonne, avec Mapstep</h2><ol>${TOUR.map(([c,h,where,t,p,demo],i)=>`<li class="${c}" id="tour-${i}"><i class="num" aria-hidden="true">${i+1}</i><div><small>${h}, ${where}</small><h3 tabindex="-1">${t}</h3><p>${p}</p></div><figure aria-hidden="true">${demo}</figure></li>`).join('')}
 <li class="soir"><i class="num" aria-hidden="true">${ic('bed',22)}</i><div><small>Le soir, à l’hôtel</small><h3>Fais les comptes en un regard</h3><p>Chacun note ce qu’il a payé, dans la monnaie du pays. Mapstep dit qui doit combien à qui.</p></div><figure aria-hidden="true"><span class="ok">On te doit</span><b class="sum">104,60 €</b><ul>${bill('Inès te doit','75,70 €')}${bill('Tom te doit','28,90 €')}</ul></figure></li></ol></section>
 <section class="extras"><h2>Et dans ta poche</h2><ul>${EXTRAS.map(([i,t,p])=>`<li>${ic(i,26)}<h3>${t}</h3><p>${p}</p></li>`).join('')}</ul></section>
+${installSection()}
 <section class="last"><h2>Où pars-tu ?</h2><p>Crée ton premier voyage. Tu le retrouveras sur ton téléphone, ta tablette et ton ordinateur.</p><button class="big" data-a="signup">Créer un compte</button><small>${LEGAL}</small></section></div>`;
  V.querySelectorAll('.pin').forEach(g=>g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tourStep(g.dataset.v)}});
 }
