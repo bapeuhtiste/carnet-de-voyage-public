@@ -11,10 +11,23 @@ function samplePlan(){
    {date:d(2),title:'Sintra',steps:[st('Visite','Palácio da Pena','10:00',38.7876,-9.3906,'2 h'),st('Restaurant','Déjeuner à Sintra','13:00',38.7973,-9.3905,'1 h'),st('Visite','Quinta da Regaleira','14:30',38.7963,-9.3960,'1 h 30')]}]};
 }
 const sampleButton=()=>`<button class="wide" data-a="sample">${ic('trip',20)} Voir un voyage d’exemple</button>`;
-const sampleBar=()=>T?.sample?`<div class="samplebar"><span><b>Voyage d’exemple</b>, à explorer</span><button data-a="sampleend">Supprimer</button></div>`:'';
+/* essai sans compte : seul le voyage d'exemple s'ouvre, il reste sur l'appareil. T.sample vaut 'essai' dès qu'on y a changé quelque chose */
+const guest=()=>!!T?.sample&&locked();
+const sampleKeys=()=>{const l=local();return Object.keys(l).filter(k=>l[k].sample)};
+const tryButton=()=>`<button class="wide" data-a="sample">${sampleKeys().some(k=>local()[k].sample==='essai')?'Reprendre mon essai':'Essayer sans compte'}</button>`;
+const sampleBar=()=>!T?.sample?'':guest()?`<div class="samplebar"><span><b>Exemple</b>, sans compte</span><span class="row"><button class="on" data-a="signup">Créer un compte</button><button class="x_" data-a="tryleave" aria-label="Quitter l’essai">✕</button></span></div>`:`<div class="samplebar"><span><b>Voyage d’exemple</b>, à explorer</span><button data-a="sampleend">Supprimer</button></div>`;
+/* ce qui a besoin d'un compte pendant l'essai */
+const NEED_ACCOUNT={group:'inviter tes proches',startgroup:'inviter tes proches',locktrip:'protéger un voyage par un mot de passe',dup:'garder plusieurs voyages'};
+function accountFirst(a){if(!NEED_ACCOUNT[a]||!guest())return false;sheetWith('Il te faut un compte',`<p>Crée un compte gratuit pour ${NEED_ACCOUNT[a]}.</p><button class="big" data-a="signup">Créer un compte</button>`);return true}
+/* retire de l'appareil les exemples jamais modifiés */
+function dropSamples(){const l=local(),gone=sampleKeys().filter(k=>l[k].sample!=='essai');for(const k of gone){delete l[k];localStorage.removeItem('check-'+k)}if(gone.length)ls.set('trips',l);for(const k of gone){forget(k);if(k===id){run++;closeStream();closeMap();T=null;id=''}}}
+/* à la connexion : un exemple modifié pendant l'essai rejoint le compte, les autres partent */
+function endTrial(){const had=sampleKeys().length;dropSamples();const l=local(),kept=sampleKeys();for(const k of kept)l[k].sample=true;if(kept.length)ls.set('trips',l);if(T?.sample)T.sample=true;return had&&kept.length}
+/* le soir, l'exemple commence demain : on montre le programme, plus parlant que « Départ demain » */
+const openTry=async k=>{await open_(k);if(T&&!T.days.some(d=>d.date===today_())){tab='prog';render();scrollTo(0,0)}};
 function openSample(){
- const l=local(),old=Object.keys(l).find(k=>l[k].sample);if(old)return open_(old);
- const k='ex'+Date.now();l[k]=samplePlan();ensureIds(l[k]);if(!ls.set('trips',l))return;ls.set('moi-'+k,'p-toi');vaultSoon();open_(k);
+ if(locked())dropSamples();const old=sampleKeys()[0];if(old)return openTry(old);
+ const l=local(),k='ex'+Date.now();l[k]=samplePlan();ensureIds(l[k]);if(!ls.set('trips',l))return;ls.set('moi-'+k,'p-toi');vaultSoon();openTry(k);
 }
 function endSample(){if(!T?.sample)return;const l=local(),k=id;if(shared(k))return document.querySelector('[data-a=remove]')?.click();delete l[k];ls.set('trips',l);setSync(k);forget(k);home();vaultSoon();toast('Exemple supprimé. À toi de créer ton voyage.')}
-Object.assign(wishActions,{sample:openSample,sampleend:endSample});
+Object.assign(wishActions,{sample:openSample,sampleend:endSample,tryleave:()=>{home();scrollTo(0,0)}});

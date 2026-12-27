@@ -68,8 +68,9 @@ async function createKeys(uid){
  await must(data_(`users/${uid}`,{key:{p},vault:{d:await seal({id:'coffre-'+uid,key:ak},v),n:1}}));
  return{ak,n:1,base:v};
 }
+let trialKept=0;
 /* ouvre la session ; même compte qu'avant : on garde le dernier état commun, pour ne rien faire réapparaître */
-function openAccount(j,email,k){const old=account();setAccount({uid:j.localId,email,rt:j.refreshToken,ak:k.ak,...(k.base?{n:k.n,base:k.base}:old?.uid===j.localId?{n:old.n,base:old.base,wait:old.wait}:{n:0,base:null})})}
+function openAccount(j,email,k){const old=account();if(!old)trialKept=endTrial();setAccount({uid:j.localId,email,rt:j.refreshToken,ak:k.ak,...(k.base?{n:k.n,base:k.base}:old?.uid===j.localId?{n:old.n,base:old.base,wait:old.wait}:{n:0,base:null})})}
 async function readKey(uid,wrap){
  const k=await must(data_(`users/${uid}/key`));if(!k)return null;if(k.p?.startsWith(PLAIN))return k.p.slice(PLAIN.length);
  if(k.p?.startsWith(SPLIT)){const o=await heldOpener();if(o)try{return(await openBox(keyBox(uid,o),k.p.slice(SPLIT.length))).ak}catch{}}
@@ -163,9 +164,9 @@ function clearDevice(){clearTimeout(vaultTimer);closeStream();for(const k of Obj
 const LEGAL='<a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a> · <a href="mentions-legales.html" target="_blank" rel="noopener">Mentions légales</a>';
 /* le compte est l'entrée de l'app : sans lui, seul l'écran de connexion s'affiche. Session finie : les voyages restent visibles */
 const locked=()=>ACCOUNTS&&!account(),askAccount=()=>!!account()?.out;
-const joinNote=()=>{const n=Object.keys(local()).length;return locked()&&n?`<p><small>${n>1?`Les ${n} voyages de cet appareil rejoindront`:'Le voyage de cet appareil rejoindra'} ton compte.</small></p>`:''};
+const joinNote=()=>{const n=Object.values(local()).filter(t=>!t.sample||t.sample==='essai').length;return locked()&&n?`<p><small>${n>1?`Les ${n} voyages de cet appareil rejoindront`:'Le voyage de cet appareil rejoindra'} ton compte.</small></p>`:''};
 /* premier passage dans un navigateur : l'app se présente. Ailleurs (icône installée, invitation, voyage déjà là) : la connexion, tout de suite */
-const newcomer=()=>!ls.get('invitation')&&!Object.keys(local()).length&&!installed();
+const newcomer=()=>!ls.get('invitation')&&Object.values(local()).every(t=>t.sample)&&!installed();
 const phone=(n,alt,lazy=true)=>`<img class="phone" src="apercus/${n}.webp" width="620" height="1342" alt="${alt}" ${lazy?'loading="lazy"':''}>`;
 const LOGO='<img class="logo" src="icon-512.png?4" width="512" height="512" alt="">',MAP_ALT='La carte d’une journée à Lisbonne : cinq étapes numérotées, reliées par le trajet à pied.';
 /* page de présentation : une journée d'exemple à Lisbonne. Les cinq étapes de la carte sont les cinq parties de la page. */
@@ -189,13 +190,13 @@ const EXTRAS=[['check','Une liste à préparer','Passeport, chargeur, réservati
 function landing(){
  const pin=(x,y,i)=>`<g class="pin ${TOUR[i][0]}" data-a="tourstep" data-v="${i}" role="button" tabindex="0" aria-label="Étape ${i+1} : ${TOUR[i][3]}"><circle class="touch" cx="${x}" cy="${y}" r="38"/><circle class="dot" cx="${x}" cy="${y}" r="21"/><text x="${x}" y="${y+7}">${i+1}</text></g>`;
  V.innerHTML=`<div class="homepage landing"><header><b>${LOGO}Mapstep</b><button class="plain" data-a="signin">Se connecter</button></header>
-<section class="hero"><div class="welcome"><h1>Ton voyage, <span>étape par étape</span></h1><p>Range tes lieux par jour, suis ton programme sur la carte et partage les dépenses avec tes proches.</p><button class="big" data-a="signup">Créer un compte</button><small>Gratuit et sans publicité.</small></div>
+<section class="hero"><div class="welcome"><h1>Ton voyage, <span>étape par étape</span></h1><p>Range tes lieux par jour, suis ton programme sur la carte et partage les dépenses avec tes proches.</p><div class="cta"><button class="big" data-a="signup">Créer un compte</button>${tryButton()}</div><small>Gratuit et sans publicité. L’essai ouvre un voyage d’exemple à Lisbonne.</small></div>
 <div class="plan">${PLAN_IMG}<svg viewBox="0 0 760 680" preserveAspectRatio="xMidYMid slice" role="group" aria-label="Une journée à Lisbonne en cinq étapes"><path class="halo" pathLength="1" d="${TOUR_PATH}"/><path class="way" pathLength="1" d="${TOUR_PATH}"/>${TOUR_PINS.map(([x,y],i)=>pin(x,y,i)).join('')}</svg><small>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></small></div></section>
 <section class="tour"><h2 class="intro">Une journée à Lisbonne, avec Mapstep</h2><div class="journee"><ol>${TOUR.map(([c,h,where,t,p,,demo],i)=>`<li class="${c}" id="tour-${i}"><i class="num" aria-hidden="true">${c==='soir'?ic('bed',22):i+1}</i><div><small>${h}, ${where.replace(/^Le/,'le')}</small><h3 tabindex="-1">${t}</h3><p>${p}</p></div><figure aria-hidden="true">${demo}</figure></li>`).join('')}</ol>
 <div class="fil" aria-hidden="true"><i><b>09:30</b></i></div><div class="tel" aria-hidden="true"><div>${TOUR.map(([,h,,,,on,demo],i)=>`<div class="ecran_${i?'':' vu'}"><small class="heure">${h}</small><div>${demo}</div>${demoNav(on)}</div>`).join('')}</div></div></div></section>
 <section class="extras"><h2>Et dans ta poche</h2><ul>${EXTRAS.map(([i,t,p])=>`<li>${ic(i,26)}<h3>${t}</h3><p>${p}</p></li>`).join('')}</ul></section>
 ${installSection()}
-<section class="last"><h2>Où pars-tu ?</h2><p>Crée ton premier voyage. Tu le retrouveras sur ton téléphone, ta tablette et ton ordinateur.</p><button class="big" data-a="signup">Créer un compte</button><small>${LEGAL}</small></section></div>`;
+<section class="last"><h2>Où pars-tu ?</h2><p>Crée ton premier voyage. Tu le retrouveras sur ton téléphone, ta tablette et ton ordinateur.</p><button class="big" data-a="signup">Créer un compte</button>${tryButton()}<small>${LEGAL}</small></section></div>`;
  V.querySelectorAll('.plan .pin').forEach(g=>g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tourStep(g.dataset.v)}});tourMove();
 }
 /* en faisant défiler, l'heure avance le long de la journée et le téléphone change d'écran */
@@ -208,11 +209,11 @@ let tourWait=0;for(const e of['scroll','resize'])addEventListener(e,()=>{if(!tou
 function tourStep(i){const l=$('#tour-'+i);if(!l)return;l.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});l.querySelector('h3').focus({preventScroll:true})}
 function loginPage(){
  if(newcomer())return landing();
- V.innerHTML=`<div class="homepage login"><section class="welcome">${LOGO}<h1>Mapstep</h1><div id="invited"><p>${ls.get('invitation')?'Un voyage t’attend. Connecte-toi ou crée un compte pour le rejoindre.':'Connecte-toi pour retrouver tes voyages, sur tous tes appareils.'}</p></div><button class="big" data-a="signin">Se connecter</button><button class="wide" data-a="signup">Créer un compte</button>${joinNote()}${CONTACT?'<button class="plain" data-a="report">Un problème pour te connecter ?</button>':''}<small>${LEGAL}</small></section>${phone('carte',MAP_ALT)}</div>`;
+ V.innerHTML=`<div class="homepage login"><section class="welcome">${LOGO}<h1>Mapstep</h1><div id="invited"><p>${ls.get('invitation')?'Un voyage t’attend. Connecte-toi ou crée un compte pour le rejoindre.':'Connecte-toi pour retrouver tes voyages, sur tous tes appareils.'}</p></div><button class="big" data-a="signin">Se connecter</button><button class="wide" data-a="signup">Créer un compte</button>${ls.get('invitation')||Object.values(local()).some(x=>!x.sample)?'':tryButton().replace('wide','plain')}${joinNote()}${CONTACT?'<button class="plain" data-a="report">Un problème pour te connecter ?</button>':''}<small>${LEGAL}</small></section>${phone('carte',MAP_ALT)}</div>`;
  peek();
 }
 /* une fois connecté : l'invitation reçue avant la connexion est suivie */
-const entered=text=>()=>{const h=ls.get('invitation');localStorage.removeItem('invitation');if(h)join(h).then(k=>k&&open_(k));else if(text)toast(text)};
+const entered=text=>()=>{const h=ls.get('invitation');localStorage.removeItem('invitation');if(h)join(h).then(k=>k&&open_(k));else if(text||trialKept)toast([text,trialKept?'Ton essai est dans tes voyages.':''].filter(Boolean).join(' '));trialKept=0};
 const welcomeCard=()=>!askAccount()?'':`<section class="welcome"><h2>Reconnecte-toi</h2><p>Ta session a pris fin, par exemple après un changement de mot de passe.</p><button class="big" data-a="signin">Se connecter</button></section>`;
 const accountLine=()=>{if(!ACCOUNTS)return'';const c=account();return`<button class="info" data-a="account">${ic('people')}<span><b>${c?'Mon compte':'Se connecter ou créer un compte'}</b><small ${c?'id="comptestate"':''}>${c?c.out?'Reconnecte-toi':esc(vaultState||c.email):'Pour retrouver tes voyages sur tous tes appareils.'}</small></span>${ic('next',18)}</button>`};
 const pwField=(n,l,auto)=>`<label class="field"><span>${l}</span><input name="${n}" type="password" autocomplete="${auto}" required ${auto==='new-password'?`minlength="${PWMIN}"`:''}></label>`;

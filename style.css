@@ -252,3 +252,6 @@ a.info{color:inherit;text-decoration:none}
 }
 @media(prefers-color-scheme:dark){.tel{border-color:#363a5c;box-shadow:none}}
 @media(prefers-reduced-motion:no-preference){.ecran_{transition:opacity .3s,visibility .3s}}
+.samplebar .row{margin:0;flex-wrap:nowrap}.samplebar .on{border-color:var(--ink)}
+.cta{display:grid;gap:4px;margin:6px 0 8px}.cta .big,.cta .wide{margin:4px 0}
+.samplebar .on{white-space:nowrap}.samplebar .x_{width:44px;padding:0;flex:none}@media(min-width:760px){.landing .cta{width:340px;max-width:100%}.landing .cta>*{max-width:none;width:100%}}

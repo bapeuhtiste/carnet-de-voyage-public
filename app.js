@@ -7,7 +7,7 @@ const fr=(s,o={weekday:'long',day:'numeric',month:'long'})=>day_(s).toLocaleDate
 const cats=['Visite','Musée','Activité','Restaurant','Pause','Transport','Hôtel','Logement'],colors=['#b8382d','#2f4a7a','#8a5a00','#0b7285','#8f2f6b'];
 let published={},T=null,id='',secret=null,tab='jour',sel='',edit=false,sim=iso(new Date());
 const local=()=>ls.get('trips',{});
-const save=()=>{if(syncs()[id])ensureIds(T);keepVersion(id);const l=local();l[id]=T;ls.set('trips',l);touched()};
+const save=()=>{if(guest())T.sample='essai';if(syncs()[id])ensureIds(T);keepVersion(id);const l=local();l[id]=T;ls.set('trips',l);touched()};
 const WIKI={'Buckingham Palace : relève de la garde':'Palais de Buckingham','Millennium Bridge':'Millennium Bridge (Londres)','Cathédrale Saint-Paul':'Cathédrale Saint-Paul de Londres','Sky Garden ou Horizon 22':'20 Fenchurch Street','Soho':'Soho (Londres)'};
 const seen={},wiki=n=>seen[n]??=fetch('https://fr.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(WIKI[n]||n)).then(r=>{if(r.ok)return r.json();if(r.status!==404)delete seen[n];return null}).catch(()=>{delete seen[n];return null});
 const pic=s=>s&&['Visite','Musée','Activité','Pause','Restaurant'].includes(s.cat);
@@ -32,7 +32,7 @@ function keepCopies(){const l=local(),missing=Object.keys(published).filter(k=>!
 const changed=()=>JSON.stringify(local()[id])!==JSON.stringify(published[id]);
 
 async function open_(k){
- if(locked())return home();
+ if(locked()&&!local()[k]?.sample)return home();
  ls.set('last',k);id=k;T=structuredClone(local()[k]||published[k]);secret=null;edit=false;tab='jour';mapAll=false;
  sim=iso(new Date());sel=(T.days.find(d=>d.date===sim)||T.days[0]).date;
  const p=ls.get('pw-'+id);if(T.secret&&p)try{await unlock(p)}catch{}
@@ -308,7 +308,7 @@ async function receive(){
 }
 
 const move=(a,i,j)=>{if(j>=0&&j<a.length){[a[i],a[j]]=[a[j],a[i]];save();render()}};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v,d=T&&(T.days.find(x=>x.date===sel)||T.days[0]);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v,d=T&&(T.days.find(x=>x.date===sel)||T.days[0]);if(accountFirst(a))return;
  ({home,new:newTrip,open:()=>open_(v),close:()=>S.close(),tab:()=>{tab=v;edit=false;render();scrollTo(0,0)},day:()=>{sel=v;mapAll=false;render()},mode:()=>{edit=!edit;render()},
  step:()=>edit?stepForm(d,d.steps[+v]):sheet(d,+v),add:()=>stepForm(d),edit:()=>{S.close();stepForm(d,d.steps[+v])},
  del:()=>{{const before=structuredClone(T.days);d.steps.splice(d.steps.indexOf(S.current.s),1);S.close();save();render();toast('Étape supprimée.',before)}},
