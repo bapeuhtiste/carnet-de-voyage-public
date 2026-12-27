@@ -1,6 +1,7 @@
 /* Comptes (Firebase Authentication), masqués tant que AUTH_KEY est vide.
-   Les voyages sont chiffrés avant l'envoi. La clé du compte est gardée dans la base, lisible par son seul titulaire :
-   un mot de passe changé par e-mail permet donc de tout retrouver, mais la personne qui gère la base pourrait la lire. */
+   Les voyages sont chiffrés avant l'envoi. La clé du compte est dans la base, elle-même chiffrée ;
+   ce qui l'ouvre est rangé à part, dans la fiche du service de connexion. La base seule ne permet donc de rien lire, et un mot de
+   passe changé par e-mail permet toujours de tout retrouver. Qui gère tout le projet (base et connexion) pourrait réunir les deux. */
 const ACCOUNTS=!!SYNC&&typeof AUTH_KEY==='string'&&!!AUTH_KEY;
 const account=()=>ACCOUNTS?ls.get('compte',null):null,setAccount=x=>x?ls.set('compte',x):localStorage.removeItem('compte');
 const PWMIN=10,enc_=s=>new TextEncoder().encode(s);
@@ -16,7 +17,7 @@ async function fromPassword(email,pw){
 }
 const cleanCode=s=>String(s).toUpperCase().replace(/O/g,'0').replace(/[IL]/g,'1').replace(/[^0-9A-Z]/g,'');
 async function fromCode(code){const r=enc_(cleanCode(code));return{id:[...await subKey(r,'adresse',16)].map(x=>x.toString(16).padStart(2,'0')).join('')}}
-const PLAIN='k:',box_=c=>({id:'coffre-'+c.uid,key:c.ak});
+const PLAIN='k:',SPLIT='d:',box_=c=>({id:'coffre-'+c.uid,key:c.ak});
 
 /* ---- échanges ---- */
 async function timed_(url,o){const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);try{return await fetch(url,{...o,signal:c.signal,cache:'no-store'})}finally{clearTimeout(t)}}
@@ -40,17 +41,38 @@ const WHY=[[/EMAIL_EXISTS/,'Un compte existe déjà avec cet e-mail. Connecte-to
 const whyNot=e=>e.say||WHY.find(([r])=>r.test(e.message))?.[1]||'Impossible pour le moment. Vérifie ta connexion.';
 const refuse=t=>Object.assign(Error(t),{say:t});
 
+/* ---- clé du compte, en deux endroits ---- */
+/* l'ouvreur est calculé à partir de la clé : deux appareils qui font la mise à jour en même temps écrivent la même chose */
+const opener=async ak=>b64(await subKey(un64(ak),'ouvreur')),keyBox=(uid,key)=>({id:'cle-'+uid,key});
+const heldOpener=async()=>(await authCall('lookup',{idToken:await token()})).users?.[0]?.displayName||'';
+/* range l'ouvreur, vérifie qu'il est bien enregistré, puis seulement renvoie la clé enfermée */
+async function splitKey(uid,ak){
+ const o=await opener(ak);if(await heldOpener()!==o){await authCall('update',{idToken:await token(),displayName:o,returnSecureToken:false});if(await heldOpener()!==o)throw Error('ouvreur non enregistré')}
+ const p=SPLIT+await seal(keyBox(uid,o),{ak});if((await openBox(keyBox(uid,o),p.slice(SPLIT.length))).ak!==ak)throw Error('clé illisible');return p;
+}
+/* à chaque lancement : enferme une clé encore lisible dans la base, ou répare un ouvreur perdu */
+let guarded='',guarding=null;
+async function guardKey(){
+ const c=account();if(!c||c.out||guarded===c.uid)return;const at=`users/${c.uid}/key`,k=await must(data_(at));if(!k)return;
+ if(k.p?.startsWith(PLAIN)){if(k.p.slice(PLAIN.length)!==c.ak)return}
+ else if(k.p?.startsWith(SPLIT)){const o=await opener(c.ak);let same_=false;try{same_=(await openBox(keyBox(c.uid,o),k.p.slice(SPLIT.length))).ak===c.ak}catch{}if(!same_)return;if(await heldOpener()===o){guarded=c.uid;return}}
+ else return;
+ const p=await splitKey(c.uid,c.ak);if(account()?.uid!==c.uid)return;await must(data_(at,{p}));guarded=c.uid;
+}
+const guard=()=>guarding??=guardKey().catch(e=>console.warn('clé',e)).finally(()=>{guarding=null});
+
 /* ---- compte ---- */
 const EMPTY=()=>({trips:{},checks:{},name:''});
 async function createKeys(uid){
- const ak=b64(crypto.getRandomValues(new Uint8Array(32))),v=EMPTY();
- await must(data_(`users/${uid}`,{key:{p:PLAIN+ak},vault:{d:await seal({id:'coffre-'+uid,key:ak},v),n:1}}));
+ const ak=b64(crypto.getRandomValues(new Uint8Array(32))),v=EMPTY(),p=await splitKey(uid,ak);
+ await must(data_(`users/${uid}`,{key:{p},vault:{d:await seal({id:'coffre-'+uid,key:ak},v),n:1}}));
  return{ak,n:1,base:v};
 }
 /* ouvre la session ; même compte qu'avant : on garde le dernier état commun, pour ne rien faire réapparaître */
 function openAccount(j,email,k){const old=account();setAccount({uid:j.localId,email,rt:j.refreshToken,ak:k.ak,...(k.base?{n:k.n,base:k.base}:old?.uid===j.localId?{n:old.n,base:old.base,wait:old.wait}:{n:0,base:null})})}
 async function readKey(uid,wrap){
  const k=await must(data_(`users/${uid}/key`));if(!k)return null;if(k.p?.startsWith(PLAIN))return k.p.slice(PLAIN.length);
+ if(k.p?.startsWith(SPLIT)){const o=await heldOpener();if(o)try{return(await openBox(keyBox(uid,o),k.p.slice(SPLIT.length))).ak}catch{}}
  if(wrap)for(const x of[k.p,k.q])if(x)try{return(await openBox({id:'cle',key:wrap},x)).ak}catch{}
  throw refuse('Ouvre d’abord l’app sur un appareil encore connecté à ce compte, puis réessaie ici.');
 }
@@ -126,7 +148,7 @@ async function vaultSync(force){
   }
   ok=true;
  }
- if(ok){vaultAt=Date.now();showVault('À jour')}}
+ if(ok){vaultAt=Date.now();showVault('À jour');guard()}}
  catch(e){console.warn('compte',e);showVault(account()?.out?'Reconnecte-toi':navigator.onLine?'Synchronisation impossible pour le moment':'Hors ligne : envoi au retour du réseau')}
  const again=vaultRun===2;vaultRun=0;if((changed||first)&&!T)home();if(ok)for(const k in syncs())syncNow(k);openStream();if(again)vaultSoon();else if(ok&&Object.keys(account()?.wait||{}).length){clearTimeout(vaultTimer);vaultTimer=setTimeout(()=>vaultSync(true),15000)} /* voyage pas encore envoyé par l'autre appareil */
  return ok;
@@ -208,10 +230,10 @@ async function signOut(b){
  let ok=await vaultSync(true);for(let i=0;ok&&i<40&&Object.values(syncs()).some(s=>s.dirty);i++)await new Promise(r=>setTimeout(r,250));
  ok&&=!Object.values(syncs()).some(s=>s.dirty);
  if(!ok&&!confirm('Certaines modifications n’ont pas pu être envoyées. Si tu continues, elles seront perdues.'))return;
- clearDevice();home();toast('Tu es déconnecté.');
+ await guarding;clearDevice();home();toast('Tu es déconnecté.');
 }
 function deleteAccountForm(){secureForm('Supprimer mon compte','<p>Ton compte et ses voyages seront effacés de nos serveurs. Ils seront aussi retirés de cet appareil. Les voyages partagés restent chez les autres membres.</p><p>Pour en garder une copie, touche d’abord « Sauvegarder » sur « Mes voyages ».</p>'+pwField('pw','Mot de passe','current-password'),'Supprimer définitivement',async v=>{
- const c=account();await signIn(c.email,v.pw);const r=await must(data_(`users/${c.uid}/vault`)),all=r?await openBox(box_(c),r.d):c.base;
+ await guarding;const c=account();await signIn(c.email,v.pw);const r=await must(data_(`users/${c.uid}/vault`)),all=r?await openBox(box_(c),r.d):c.base;
  for(const x of Object.values(all.trips))if(x.solo)await call(x.id,null,'DELETE');
  if(all.code)await modernise(c,all.code);await must(data_(`users/${c.uid}`,null,'DELETE'));await authCall('delete',{idToken:await token()});
  clearDevice();home();return()=>toast('Compte supprimé.')})}
