@@ -31,6 +31,7 @@ function describe(a,b){
  const cost=t=>Object.fromEntries((t.costs||[]).map(c=>[c.uid,c])),p=cost(a.trip),q=cost(b.trip),call_=c=>`${c.kind==='remb'?'remboursement':`dépense « ${c.what||'sans nom'} »`}${goodSum(c.sum)?` (${cash(c.sum.eur)})`:''}`;
  for(const k in q)if(!p[k])out.push(`${call_(q[k])} : ajout`);else if(!same(p[k],q[k]))out.push(`${call_(q[k])} : modification`);
  for(const k in p)if(!q[k])out.push(`${call_(p[k])} : suppression`);
+ if(a.trip.album!==b.trip.album)out.push(`album photo ${!b.trip.album?'retiré':a.trip.album?'changé':'ajouté'}`);
  if(!same(a.trip.people||[],b.trip.people||[]))out.push('participants aux dépenses modifiés');
  return out;
 }
@@ -44,11 +45,11 @@ const moment_=t=>new Date(t).toLocaleString('fr-FR',{weekday:'short',day:'numeri
 const journalBox=k=>{const l=journal(k);return l.length?`<details class="more"><summary>Derniers changements reçus</summary>${l.map(x=>`<p><small>${moment_(x.at)}</small><b>${esc(x.by||'Un membre')}</b> : ${x.list.map(esc).join(', ')}</p>`).join('')}</details>`:''};
 function versionsSheet(){
  const l=versions(id);
- S.innerHTML=`<h2 tabindex="-1" autofocus>Revenir en arrière</h2>${l.length?`<p>Choisis un état du voyage à remettre.${shared(id)?' Tous les membres le recevront.':''} Tu pourras annuler. Les dépenses ne changent pas.</p>${l.map((v,i)=>`<button class="place" data-a="restorev" data-v="${i}"><span></span><span><b>Avant ${esc(moment_(v.at))}</b><small>${v.trip.days.length} jour${v.trip.days.length>1?'s':''}, ${v.trip.days.reduce((n,d)=>n+d.steps.length,0)} étapes</small></span></button>`).join('')}`:'<p>Rien à remettre pour l’instant. Les versions précédentes apparaîtront ici après tes prochaines modifications.</p>'}<button class="ghost" data-a="close">Fermer</button>`;
+ S.innerHTML=`<h2 tabindex="-1" autofocus>Revenir en arrière</h2>${l.length?`<p>Choisis un état du voyage à remettre.${shared(id)?' Tous les membres le recevront.':''} Tu pourras annuler. Les dépenses et l’album photo ne changent pas.</p>${l.map((v,i)=>`<button class="place" data-a="restorev" data-v="${i}"><span></span><span><b>Avant ${esc(moment_(v.at))}</b><small>${v.trip.days.length} jour${v.trip.days.length>1?'s':''}, ${v.trip.days.reduce((n,d)=>n+d.steps.length,0)} étapes</small></span></button>`).join('')}`:'<p>Rien à remettre pour l’instant. Les versions précédentes apparaîtront ici après tes prochaines modifications.</p>'}<button class="ghost" data-a="close">Fermer</button>`;
  S.showModal();S.scrollTop=0;
 }
 function swapTrip(t){T=structuredClone(t);if(!T.days.some(d=>d.date===sel))sel=T.days[0].date;save();render()}
 const historyActions={
  versions:versionsSheet,
- restorev:(b,v)=>{const x=versions(id)[+v];if(!x)return;const now=structuredClone(T);keepVersion(id,true);S.close();const{people,costs,...rest}=x.trip;swapTrip({...rest,...(now.people&&{people:now.people}),...(now.costs&&{costs:now.costs})});toast('Version précédente remise.',()=>swapTrip(now))}
+ restorev:(b,v)=>{const x=versions(id)[+v];if(!x)return;const now=structuredClone(T);keepVersion(id,true);S.close();const{people,costs,album,...rest}=x.trip;swapTrip({...rest,...(now.album&&{album:now.album}),...(now.people&&{people:now.people}),...(now.costs&&{costs:now.costs})});toast('Version précédente remise.',()=>swapTrip(now))}
 };
