@@ -41,7 +41,7 @@ function renderTools(){
 }
 function listTool(){
  const l=todos(),done=checks(),open=$('.gonelist')?.open,show_=l=>l.map(x=>checkBox(x,done,true)).join(''),book=l.filter(x=>x.i==null),next_=book.filter(x=>!x.past),past=book.filter(x=>x.past);
- return[`<div id="prep"><h2>À préparer <small id="done"></small></h2>${show_(l.filter(x=>x.i!=null))}<button class="wide" data-a="item">${ic('more',20)} Ajouter à la liste</button></div>`,
+ return[`<div id="prep"><h2>À préparer <small id="done"></small></h2>${show_(l.filter(x=>x.i!=null))}<button class="wide" data-a="item">${ic('more',20)} Ajouter à la liste</button><button class="wide" data-a="packs">${ic('check',20)} Listes toutes prêtes</button></div>`,
  book.length?`<section class="ledger"><h2>Réservations</h2>${show_(next_)||'<p class="sub">Plus rien à réserver.</p>'}${past.length?`<details class="more gonelist" ${open?'open':''}><summary>Jours passés</summary>${show_(past)}</details>`:''}</section>`:''];
 }
 /* monnaie du convertisseur : celle choisie, sinon celle du voyage ou de la dernière dépense */
@@ -84,7 +84,7 @@ function billTool(){
  const forWho=c=>{const k=Object.keys(c.split.parts);return k.length===l.length&&l.length>1?'pour tous':'pour '+k.map(named).join(', ')};
  const line=c=>`<button class="info cost" data-a="cost" data-v="${esc(c.uid)}">${ic(c.kind==='remb'?'check':'coin')}<span><b>${c.kind==='remb'?`${esc(whoIs(c.by))} a remboursé ${esc(whoIs(Object.keys(c.split.parts)[0]))}`:esc(c.what||'Dépense')}</b>${c.kind==='remb'?'':`<small>Payé par ${named(c.by)}, ${forWho(c)}</small>`}</span><em>${cash(c.sum.eur)}${c.sum.cur==='EUR'?'':`<small>${cash(c.sum.n,c.sum.cur)}</small>`}</em></button>`;
  const dates=[...new Set(all.map(c=>c.date))];
- const status=l.length<2?'':!me?`<p>Qui es-tu ?</p><div class="row">${l.map(p=>`<button class="chip" data-a="whoami" data-v="${esc(p.uid)}">${esc(p.name)}</button>`).join('')}</div>`:!all.length?'':`<p class="owed ${mine>0?'plus':mine<0?'minus':''}">${mine>0?`On te doit <b>${cash(mine)}</b>`:mine<0?`Tu dois <b>${cash(-mine)}</b>`:'<b>Tu es à l’équilibre</b>'}</p>`;
+ const status=l.length<2?'':!me?`<p>Qui es-tu ?</p><div class="row">${l.map(p=>`<button class="chip" data-a="whoami" data-v="${esc(p.uid)}">${esc(p.name)}</button>`).join('')}<button class="chip" data-a="newme">Quelqu’un d’autre</button></div>`:!all.length?'':`<p class="owed ${mine>0?'plus':mine<0?'minus':''}">${mine>0?`On te doit <b>${cash(mine)}</b>`:mine<0?`Tu dois <b>${cash(-mine)}</b>`:'<b>Tu es à l’équilibre</b>'}</p>`;
  return[`<h2>Dépenses</h2>${l.length?`${status}
   ${total?`<p class="sub">${cash(total)} dépensés au total${me&&l.length>1?`, dont ${cash(part)} pour toi`:''}</p>`:''}
   <button class="big" data-a="costnew">${ic('more',20)} Ajouter une dépense</button>
@@ -184,6 +184,7 @@ function repayForm(c){
 /* retire une dépense, avec annulation */
 function dropBill(u){const c=(T.costs||[]).find(x=>x.uid===u);if(!c)return;T.costs=T.costs.filter(x=>x!==c);save();render();toast(c.kind==='remb'?'Remboursement supprimé.':'Dépense supprimée.',()=>putBill(c))}
 const toolActions={
+ newme:()=>form('Ton prénom',[['name','Prénom',myself()?'':myName()]],v=>{const n=v.name.trim().slice(0,30);if(!n)return;const p=addPerson(n);ls.set('moi-'+id,p.uid);if(!myName())setName(n);save();render()},'','Rejoindre les comptes'),
  tobills:()=>{tab='outils';tool='depenses';render();scrollTo(0,0)},
  stepcost:()=>{const{s,d}=S.staying||{};if(!s)return;S.close();costForm(null,{what:s.name,date:d.date<today_()?d.date:today_()})},
  recap:()=>{const text=recapText();if(navigator.share)navigator.share({text}).catch(()=>{});else navigator.clipboard.writeText(text).then(()=>toast('Récapitulatif copié.')).catch(()=>toast('Copie impossible sur cet appareil.'))},
