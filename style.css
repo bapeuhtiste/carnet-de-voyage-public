@@ -40,6 +40,7 @@ nav button{flex:1;flex-direction:column;gap:3px;border:0;background:none;color:v
 .tip{margin-top:3px}.todo{display:block;color:var(--redt);font-size:.9rem;font-weight:600;margin-top:3px}.todo.ok{color:var(--mute);font-weight:400}
 .gone .thumb,.gone .txt{opacity:.55}
 p.warn,div.warn p{color:var(--redt);font-weight:600;font-size:.95rem;margin:2px 0 10px}p.warn[hidden]{display:none}
+.stop .at,.place .at{flex:none;width:46px;font-variant-numeric:tabular-nums;line-height:1.2;font-weight:600}.stop .at b,.place .at b{font:inherit;font-weight:700}.at small{font-size:.8rem;font-weight:400}.stop,.place{gap:10px}
 .hop{margin:0 0 0 22px;padding:3px 0 3px 18px;border-left:2px solid var(--line);color:var(--mute);font-size:.92rem}
 .rides{display:block;margin:4px 0}.ride{display:flex;gap:10px;align-items:flex-start;margin:6px 0}.ride b,.ride small{display:block}.ride b{color:var(--ink);font-weight:600}
 .ln{flex:none;min-width:74px;text-align:center;border-radius:5px;padding:3px 9px;font-weight:700;font-size:.8rem;box-shadow:0 0 0 1px #fff3}
@@ -99,7 +100,7 @@ label{display:flex;gap:14px;align-items:center;min-height:52px;padding:6px 0}inp
 #map .leaflet-popup-content-wrapper,#map .leaflet-popup-tip{background:var(--bg);color:var(--ink)}#map .leaflet-popup-content-wrapper{border-radius:9px}
 #map .leaflet-popup-content{font-size:1rem}#map .leaflet-popup-content .btn,#map .leaflet-popup-content button{font-size:.88rem;min-height:44px;padding:6px 10px;color:var(--ink)}#map .leaflet-popup-content .row{gap:6px;margin-bottom:0}
 .pin{display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--c);color:#fff;font:700 15px 'Albert Sans',system-ui;border:3px solid #fff;box-shadow:0 2px 6px #0005}.pinbox .pin{width:36px;height:36px}
-.place .pin{flex:none;width:34px;height:34px;box-shadow:none}.place>span:nth-child(2){flex:1;min-width:0}.place em{flex:none;font-style:normal;font-weight:600;color:var(--redt)}.place.lost .pin{opacity:.5}
+.place .pin{flex:none;width:34px;height:34px;box-shadow:none}.place>.pin+span,.place>span:empty+span{flex:1;min-width:0}.place em{flex:none;font-style:normal;font-weight:600;color:var(--redt)}.place.lost .pin{opacity:.5}
 
 /* feuilles */
 dialog{border:0;border-radius:18px 18px 0 0;margin:auto auto 0;padding:24px 22px calc(20px + env(safe-area-inset-bottom));width:min(640px,100%);max-width:100%;max-height:92vh;max-height:92dvh;background:var(--bg);color:var(--ink);overscroll-behavior:contain}dialog::backdrop{background:#1b1f3b99}

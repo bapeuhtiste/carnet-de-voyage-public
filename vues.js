@@ -47,13 +47,16 @@ document.addEventListener('change',e=>{if(e.target.id!=='arrive'||!T)return;cons
  if(hour(s))s.time=v||'Matin';else if(v)d.start=v;else delete d.start;save();refreshAlerts(d)});
 const NOWS={matin:'Ce matin',midi:'À midi','apres-midi':'Cet après-midi','fin de journee':'En fin de journée',soir:'Ce soir'};
 function leaveText(d,i){
- const s=d.steps[i],h=fixedTime(d,i);if(!h)return NOWS[norm(s.time)]||`Vers ${clock(Math.round(schedule(d)[i]/15)*15)}`;
+ const s=d.steps[i],h=fixedTime(d,i);if(!h)return NOWS[norm(s.time)]||`Vers ${clock(Math.round(schedule(d)[i]/5)*5%1440)}`;
  const m=toMin(h)-nowMin(),t=(leg(before_(d,i),s)?.min||0)+ahead(s),r=m-t;
  return t?r<=0?'Pars maintenant':r<180?`Pars dans ${mins(r)}`:`Pars à ${clock(toMin(h)-t)}`:m<180?`Dans ${mins(m)}`:`À ${h}`;
 }
 const travelText=l=>l?`${l.sure?'':'environ '}${mins(l.min)} ${HOW[l.mode]}`:'';
 function openText(d,s){const l=slots(hoursOf(s)?.h,d.date,s);return!l?'':!l.length?'Semble fermé ce jour-là':slotText(l).startsWith('ouvert')?'Ouvert 24 h/24':`Ouvert jusqu’à ${l.at(-1)[1]>=2880?'tard':clock(l.at(-1)[1])}`}
-const subText=(d,s)=>[fixedTime(d,d.steps.indexOf(s))||s.time,stayText(s),openText(d,s)].filter(Boolean).map((x,i)=>i?x[0].toLowerCase()+x.slice(1):x[0].toUpperCase()+x.slice(1)).join(', ');
+/* heure de début à côté de chaque étape : choisie, ou estimée d'après les trajets et le temps sur place */
+const startAt=(d,i,t=schedule(d))=>{const f=fixedTime(d,i);return f?`<b>${f}</b>`:`<small>vers</small>${clock(Math.round(t[i]/5)*5%1440)}`};
+const timeCol=(d,i,live=true)=>`<span class="at" ${live?`data-at="${i}"`:''}>${startAt(d,i)}</span>`;
+const subText=(d,s)=>[hour(s)?'':s.time,stayText(s),openText(d,s)].filter(Boolean).map((x,i)=>i?x[0].toLowerCase()+x.slice(1):x[0].toUpperCase()+x.slice(1)).join(', ');
 const goLink=(d,i,c='')=>{const s=d.steps[i],l=leg(before_(d,i),s);return`<a class="btn big ${c}" target="_blank" rel="noopener" href="${goto_(s,GMODE[l?.mode]||'transit')}">${ic('go')}<span>Y aller${l?', '+travelText(l):''}</span></a>`};
 const alertLine=i=>`<p class="warn" data-al="${i}" hidden></p>`;
 const bookLine=(d,s,done)=>s.booking&&(done.includes(resa(d,s))||d.date>=today_())?`<span class="todo${done.includes(resa(d,s))?' ok':''}">${ic(done.includes(resa(d,s))?'check':'ticket',16)} ${esc(s.booking)}</span>`:'';
@@ -104,7 +107,7 @@ function tick(){
  if(i<0)return;el.textContent=leaveText(d,i);$('#leadsub').innerHTML=leadSub(d,i);$('#go').innerHTML=goLink(d,i);
 }
 setInterval(tick,20000);
-const row=(d,i,done)=>{const s=d.steps[i];return`<div class="item"><button class="stop" data-a="step" data-v="${i}">${thumb(s)}<span class="txt"><b>${title(s)}</b><small data-sub="${i}">${esc(subText(d,s))}</small>${bookLine(d,s,done)}</span></button>${alertLine(i)}</div>`};
+const row=(d,i,done)=>{const s=d.steps[i];return`<div class="item"><button class="stop" data-a="step" data-v="${i}">${timeCol(d,i)}${thumb(s)}<span class="txt"><b>${title(s)}</b><small data-sub="${i}">${esc(subText(d,s))}</small>${bookLine(d,s,done)}</span></button>${alertLine(i)}</div>`};
 const range=t=>{const a=t.days[0].date,z=t.days.at(-1).date;return a===z?fr(a,{day:'numeric',month:'long',year:'numeric'}):`Du ${fr(a,{day:'numeric',...(a.slice(0,7)===z.slice(0,7)?{}:{month:'long'})})} au ${fr(z,{day:'numeric',month:'long',year:'numeric'})}`};
 
 /* ---- à préparer ---- */
@@ -118,7 +121,7 @@ function renderTrip(d){
  const kept=['.c-days','.c-prep'].map(q=>[q,$(q)?.scrollTop]),open=['.manage'].filter(q=>$(q)?.open);
  const dayRow=x=>{const town=baseOf(x)?.name,s=x.steps.find(pic)||x.steps[0]||(town?{name:town,cat:'Visite'}:undefined),left=x.date<today_()?0:x.steps.filter(y=>y.booking&&!done.includes(resa(x,y))).length;
   return`<button class="dayrow${x===d?' on':''}" data-a="openday" data-v="${esc(x.date)}">${thumb(s,'wide')}<span class="txt"><b>${fr(x.date,{weekday:'long',day:'numeric'})}</b><small>${x.title?esc(x.title)+', ':''}${x.city?esc(x.city)+', ':''}${x.steps.length?`${x.steps.length} étape${x.steps.length>1?'s':''}`:x.title||x.city?'journée libre':'Journée libre'}</small>${left?`<small class="red">${left} à réserver</small>`:''}</span></button>`};
- const step=(s,i)=>`${edit?'':hop(prior(d,i),s)}<div class="item${i<n&&!edit?' gone':''}"><button class="stop" data-a="step" data-v="${i}">${thumb(s)}<span class="txt"><b>${title(s)}</b><small data-sub="${i}">${esc(subText(d,s))}</small>${edit?'':`${s.tip?`<small class="tip">${esc(s.tip)}</small>`:''}${bookLine(d,s,done)}`}</span>${i<n&&!edit?ic('check',20):''}</button>${edit?`<div class="tools"><button data-a="up" data-v="${i}" aria-label="Monter" ${i?'':'disabled'}>↑</button><button data-a="down" data-v="${i}" aria-label="Descendre" ${i<d.steps.length-1?'':'disabled'}>↓</button><button class="grip" data-h="${i}" aria-label="Glisser pour déplacer">⠿</button></div>`:alertLine(i)}</div>`;
+ const step=(s,i)=>`${edit?'':hop(prior(d,i),s)}<div class="item${i<n&&!edit?' gone':''}"><button class="stop" data-a="step" data-v="${i}">${timeCol(d,i)}${thumb(s)}<span class="txt"><b>${title(s)}</b><small data-sub="${i}">${esc(subText(d,s))}</small>${edit?'':`${s.tip?`<small class="tip">${esc(s.tip)}</small>`:''}${bookLine(d,s,done)}`}</span>${i<n&&!edit?ic('check',20):''}</button>${edit?`<div class="tools"><button data-a="up" data-v="${i}" aria-label="Monter" ${i?'':'disabled'}>↑</button><button data-a="down" data-v="${i}" aria-label="Descendre" ${i<d.steps.length-1?'':'disabled'}>↓</button><button class="grip" data-h="${i}" aria-label="Glisser pour déplacer">⠿</button></div>`:alertLine(i)}</div>`;
  V.innerHTML=`${sampleBar()}<div class="voyage">
  <section class="c-days"><div class="head"><h1>${esc(T.name)}</h1><button class="plain" data-a="home">Mes voyages</button></div><p class="sub">${range(T)}</p><div class="dlist">${T.days.map(dayRow).join('')}</div><button class="plain" data-a="addday">${ic('more',18)} Ajouter un jour</button>${wishBox()}${ideaBox().replace('wide ideas','plain')}</section>
  <section class="c-day"><button class="plain backto" data-a="tab" data-v="voyage">${ic('back',20)} Voyage</button>${strip(d)}
