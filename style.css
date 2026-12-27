@@ -189,3 +189,4 @@ h1 .kind>.ic{width:.72em;height:.72em;vertical-align:-.04em;margin-right:.1em}.w
 @media(min-width:760px){.costs{grid-template-columns:1.15fr 1fr;align-items:center;gap:56px;margin:110px 0}.extras{margin:110px 0}.extras ul{grid-template-columns:1fr 1fr;gap:34px 56px}}
 .packed{margin:14px 0 8px}.packed .check label{display:flex;align-items:center;gap:12px;min-height:48px}
 .packed .check label:has(:checked) span{opacity:1}
+.kinds{margin-bottom:30px}.kinds button{width:100%;border:0;background:none;border-radius:7px;padding:10px 0;gap:14px;font-weight:400;text-align:left}.kinds button>span{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) 6.5rem;gap:5px 12px;align-items:center}.kinds b{font-weight:600}.kinds em{font-style:normal;font-weight:600;text-align:right}.kinds i{display:block;height:8px;border-radius:0 4px 4px 0}.kinds i>i{background:var(--ink);min-width:3px}.kinds small{text-align:right}

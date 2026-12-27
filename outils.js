@@ -31,6 +31,33 @@ function settle(b){
  for(;;){l.sort((x,y)=>x.n-y.n||(x.k<y.k?-1:1));const a=l[0],z=l.at(-1);if(!a||a.n>=0||z.n<=0)return out;const n=Math.min(-a.n,z.n);out.push({from:a.k,to:z.k,n});a.n+=n;z.n-=n}
 }
 
+/* type de dépense : choisi, sinon deviné d'après le texte */
+const SPEND={repas:['Repas','food'],logement:['Logement','bed'],transport:['Transports','tube'],visite:['Visites','ticket'],achat:['Courses et achats','bag'],autre:['Autres','coin']};
+const KIND_WORDS=[
+ ['transport',/\b(metro|bus|trains?|tram(way)?|taxis?|uber|bolt|vtc|avions?|vols?|billets? d.avion|navettes?|ferry|bateau bus|essence|carburant|parking|peages?|velos?|trottinettes?|location de voiture|voiture|oyster|tube|rer|tgv|eurostar|ouigo|flixbus|blablacar|aeroport|gare|transports?)\b/],
+ ['achat',/\b(courses|supermarche|epicerie|tesco|sainsbury.?s|coop|lidl|aldi|carrefour|monoprix|souvenirs?|cadeaux?|shopping|pharmacie|vetements?|boutique|magasin|achats?|cartes? postales?|sim)\b/],
+ ['repas',/\b(restaurants?|restos?|dejeuner|diner|petit.?dej(euner)?|brunch|repas|cafes?|the|bars?|pubs?|bieres?|vins?|verres?|aperos?|cocktails?|pizzas?|pizzeria|burgers?|sushis?|kebab|tacos|sandwich(es)?|glaces?|boulangerie|patisserie|gouter|snack|brasserie|bistrot?|mcdo|fish and chips|tapas|crepes?|pourboire)\b/],
+ ['logement',/\b(hotels?|airbnb|booking|appart(ement)?|logement|auberge|hostel|gite|camping|chambres?|nuits?|nuitees?|location|taxe de sejour)\b/],
+ ['visite',/\b(visites?|musees?|museum|entrees?|expo(sition)?s?|excursions?|croisiere|activites?|parcs?|zoo|aquarium|theatre|concerts?|cinema|spectacles?|match|guide|billets?|tickets?|tour|spa|plongee|ski|forfaits?)\b/]];
+const guessKind=t=>{const x=norm(t).replace(/’/g,"'");return KIND_WORDS.find(k=>k[1].test(x))?.[0]||(INSIDE.test(x)||OUTSIDE.test(x)?'visite':'autre')};
+const kindOf=c=>Object.hasOwn(SPEND,c.type)?c.type:guessKind(c.what);
+const stepKind=s=>({Restaurant:'repas',Hôtel:'logement',Logement:'logement',Transport:'transport',Visite:'visite',Musée:'visite',Activité:'visite'})[s.cat];
+function byKind(){
+ const o={};for(const c of bills())if(c.kind!=='remb'){const k=kindOf(c);(o[k]??={k,n:0,l:[]}).n+=c.sum.eur;o[k].l.push(c)}
+ return Object.values(o).sort((a,b)=>b.n-a.n||(a.k<b.k?-1:1));
+}
+const pct=(n,t)=>{const x=n/t*100;return x<1?'&lt; 1 %':`${Math.round(x)} %`};
+function kindBox(){
+ const l=byKind(),t=l.reduce((n,x)=>n+x.n,0);if(!l.length||!t)return'';
+ return`<h2>Où part l’argent</h2><div class="kinds">${l.map(x=>`<button data-a="spendkind" data-v="${x.k}">${ic(SPEND[x.k][1],22)}<span><b>${SPEND[x.k][0]}</b><em>${cash(x.n)}</em><i><i style="width:${(x.n/l[0].n*100).toFixed(1)}%"></i></i><small>${pct(x.n,t)}</small></span></button>`).join('')}</div>`;
+}
+/* détail d'un type : ses dépenses, chacune modifiable */
+function kindSheet(k){
+ const x=byKind().find(y=>y.k===k);if(!x)return;const me=myself(),part=me?x.l.reduce((n,c)=>n+(shares(c.sum.eur,c.split.parts,c.uid)[me.uid]||0),0):0;
+ S.innerHTML=`<h2 tabindex="-1" autofocus>${SPEND[k][0]}</h2><p>${cash(x.n)} au total${me&&folk().length>1?`, dont ${cash(part)} pour toi`:''}.</p>${x.l.map(c=>`<button class="info cost" data-a="cost" data-v="${esc(c.uid)}">${ic(SPEND[k][1])}<span><b>${esc(c.what||'Dépense')}</b><small>${fr(c.date,{weekday:'short',day:'numeric',month:'short'})}</small></span><em>${cash(c.sum.eur)}</em></button>`).join('')}<button class="ghost" data-a="close">Fermer</button>`;
+ S.showModal();S.scrollTop=0;
+}
+
 /* ---- écran ---- */
 let tool='depenses',convPick={};
 const TOOLS=[['depenses','coin','Dépenses'],['liste','check','Liste'],['convert','sort','Convertir']];
@@ -82,7 +109,7 @@ function billTool(){
  const mine=me?b[me.uid]:0,part=me?spent.reduce((n,c)=>n+(shares(c.sum.eur,c.split.parts,c.uid)[me.uid]||0),0):0;
  const you=p=>esc(p.name)+(p===me?' (toi)':''),named=u=>u===me?.uid?'toi':esc(whoIs(u));
  const forWho=c=>{const k=Object.keys(c.split.parts);return k.length===l.length&&l.length>1?'pour tous':'pour '+k.map(named).join(', ')};
- const line=c=>`<button class="info cost" data-a="cost" data-v="${esc(c.uid)}">${ic(c.kind==='remb'?'check':'coin')}<span><b>${c.kind==='remb'?`${esc(whoIs(c.by))} a remboursé ${esc(whoIs(Object.keys(c.split.parts)[0]))}`:esc(c.what||'Dépense')}</b>${c.kind==='remb'?'':`<small>Payé par ${named(c.by)}, ${forWho(c)}</small>`}</span><em>${cash(c.sum.eur)}${c.sum.cur==='EUR'?'':`<small>${cash(c.sum.n,c.sum.cur)}</small>`}</em></button>`;
+ const line=c=>`<button class="info cost" data-a="cost" data-v="${esc(c.uid)}">${ic(c.kind==='remb'?'check':SPEND[kindOf(c)][1])}<span><b>${c.kind==='remb'?`${esc(whoIs(c.by))} a remboursé ${esc(whoIs(Object.keys(c.split.parts)[0]))}`:esc(c.what||'Dépense')}</b>${c.kind==='remb'?'':`<small>Payé par ${named(c.by)}, ${forWho(c)}</small>`}</span><em>${cash(c.sum.eur)}${c.sum.cur==='EUR'?'':`<small>${cash(c.sum.n,c.sum.cur)}</small>`}</em></button>`;
  const dates=[...new Set(all.map(c=>c.date))];
  const status=l.length<2?'':!me?`<p>Qui es-tu ?</p><div class="row">${l.map(p=>`<button class="chip" data-a="whoami" data-v="${esc(p.uid)}">${esc(p.name)}</button>`).join('')}<button class="chip" data-a="newme">Quelqu’un d’autre</button></div>`:!all.length?'':`<p class="owed ${mine>0?'plus':mine<0?'minus':''}">${mine>0?`On te doit <b>${cash(mine)}</b>`:mine<0?`Tu dois <b>${cash(-mine)}</b>`:'<b>Tu es à l’équilibre</b>'}</p>`;
  return[`<h2>Dépenses</h2>${l.length?`${status}
@@ -93,7 +120,7 @@ function billTool(){
   ${lineBtn('folk','people','Participants',l.map(you).join(', '))}
   ${SYNC&&!shared(id)&&l.length>1?lineBtn('group','people','Noter à plusieurs','Invite les membres : chacun ajoute ses dépenses depuis son téléphone.'):''}`
   :`<p>Note qui a payé quoi pendant le voyage. Mapstep calcule qui doit combien à qui.</p><button class="big" data-a="addfolk">Commencer</button>`}`,
- l.length?`<section class="ledger"><h2>Toutes les dépenses</h2>${dates.map(d=>`<h3>${cap(fr(d))}</h3>${all.filter(c=>c.date===d).map(line).join('')}`).join('')||'<p class="sub">Rien pour l’instant.</p>'}</section>`:''];
+ l.length?`<section class="ledger">${kindBox()}<h2>Toutes les dépenses</h2>${dates.map(d=>`<h3>${cap(fr(d))}</h3>${all.filter(c=>c.date===d).map(line).join('')}`).join('')||'<p class="sub">Rien pour l’instant.</p>'}</section>`:''];
 }
 
 /* ---- participants ---- */
@@ -137,7 +164,9 @@ function costForm(c,near){
   {html:`<div class="field"><span>Combien ?</span><div class="money"><input name="n" inputmode="decimal" autocomplete="off" required aria-label="Montant" placeholder="0" value="${c?plainNumber(c.sum.n,c.sum.cur):''}"><select name="cur" aria-label="Monnaie">${opts}</select></div><label class="rate" hidden><span></span><input name="rate" inputmode="decimal" autocomplete="off"><span>€</span></label><small id="ineur"></small></div>`},
   {html:`<div class="field"><span>Payé par</span>${chips('by',l.map(p=>[p.uid,p.name]),c?.by||myself()?.uid||l[0].uid)}</div>`},
   {html:`<div class="field"><span>Pour qui ?</span>${chips('mode',[['egal','À égalité'],['parts','En parts'],['montants','Montants']],mode0)}<div class="whos">${l.map((p,i)=>`<div><label><input type="checkbox" name="w${i}" ${!old||old[p.uid]?'checked':''}><span>${esc(p.name)}</span></label><input name="x${i}" inputmode="decimal" autocomplete="off" aria-label="${esc(p.name)}" placeholder="0" value="${val(p)}"><output></output></div>`).join('')}</div><small id="left"></small></div>`},
+  {html:`<div class="field"><span>Type</span>${chips('type',Object.entries(SPEND).map(([k,x])=>[k,x[0]]),c?kindOf(c):near?.type||guessKind(near?.what))}</div>`},
   ['date','Date',c?.date||near?.date||today_(),'date'],errorLine],()=>{},dropBtn(c));
+ let type=c?c.type:near?.type; /* absent : deviné à chaque affichage */
  const f=S.querySelector('form'),E=f.elements,rateBox=f.querySelector('.rate');let touched_=false,seen_=cur0;
  const mode=()=>f.querySelector('[name=mode]:checked').value,unit=x=>10**digits(x);
  function read(){
@@ -159,6 +188,7 @@ function costForm(c,near){
  let was=mode0;
  f.addEventListener('input',e=>{
   if(e.target.name==='rate')touched_=true;
+  if(e.target.name==='type')type=e.target.value;else if(e.target.name==='name'&&!type)f.querySelector(`[name=type][value=${guessKind(E.name.value)}]`).checked=true;
   if(E.cur.value!==seen_)rateFor(seen_=E.cur.value);
   if(mode()!==was){const on=l.map((p,i)=>was==='egal'?E['w'+i].checked:(amount(E['x'+i].value)||0)>0);was=mode();l.forEach((p,i)=>{E['w'+i].checked=on[i];E['x'+i].value=was==='parts'&&on[i]?'1':''})}
   $('#costerr').hidden=true;draw()});
@@ -170,7 +200,7 @@ function costForm(c,near){
   if(!Object.keys(r.parts).length)return wrong('Choisis au moins une personne.');
   if(r.m==='montants'&&r.given!==r.n)return wrong($('#left').textContent);
   if(r.cur!=='EUR'&&touched_&&!knownRate(r.cur))ls.set('rate-'+r.cur,r.rate);
-  S.close();putBill({...c,uid:c?.uid||hex(6),at:c?.at||Date.now(),what:E.name.value.trim(),date:E.date.value||today_(),by:f.querySelector('[name=by]:checked').value,sum:{n:r.n,cur:r.cur,rate:r.rate,eur:r.eur},split:{mode:r.m,parts:r.parts}});toast(c?'Dépense modifiée.':'Dépense ajoutée.')};
+  S.close();putBill({...c,...(type?{type}:{}),uid:c?.uid||hex(6),at:c?.at||Date.now(),what:E.name.value.trim(),date:E.date.value||today_(),by:f.querySelector('[name=by]:checked').value,sum:{n:r.n,cur:r.cur,rate:r.rate,eur:r.eur},split:{mode:r.m,parts:r.parts}});toast(c?'Dépense modifiée.':'Dépense ajoutée.')};
  rateFor(cur0);draw();
 }
 const refund=(from,to,n,c)=>({...c,uid:c?.uid||hex(6),at:c?.at||Date.now(),kind:'remb',what:'',date:c?.date||today_(),by:from,sum:{n,cur:'EUR',rate:1,eur:n},split:{mode:'egal',parts:{[to]:1}}});
@@ -186,10 +216,10 @@ function dropBill(u){const c=(T.costs||[]).find(x=>x.uid===u);if(!c)return;T.cos
 const toolActions={
  newme:()=>form('Ton prénom',[['name','Prénom',myself()?'':myName()]],v=>{const n=v.name.trim().slice(0,30);if(!n)return;const p=addPerson(n);ls.set('moi-'+id,p.uid);if(!myName())setName(n);save();render()},'','Rejoindre les comptes'),
  tobills:()=>{tab='outils';tool='depenses';render();scrollTo(0,0)},
- stepcost:()=>{const{s,d}=S.staying||{};if(!s)return;S.close();costForm(null,{what:s.name,date:d.date<today_()?d.date:today_()})},
+ stepcost:()=>{const{s,d}=S.staying||{};if(!s)return;S.close();costForm(null,{what:s.name,type:stepKind(s),date:d.date<today_()?d.date:today_()})},
  recap:()=>{const text=recapText();if(navigator.share)navigator.share({text}).catch(()=>{});else navigator.clipboard.writeText(text).then(()=>toast('Récapitulatif copié.')).catch(()=>toast('Copie impossible sur cet appareil.'))},
  tool:(b,v)=>{tool=v;render();scrollTo(0,0)},
- costnew:()=>costForm(),cost:(b,v)=>{const c=bills().find(x=>x.uid===v);if(c)(c.kind==='remb'?repayForm:costForm)(c)},
+ costnew:()=>costForm(),spendkind:(b,v)=>kindSheet(v),cost:(b,v)=>{const c=bills().find(x=>x.uid===v);if(S.open)S.close();if(c)(c.kind==='remb'?repayForm:costForm)(c)},
  delcost:(b,v)=>{S.close();dropBill(v)},
  paid:(b,v)=>{const[from,to,n]=v.split('|'),c=refund(from,to,+n);putBill(c);toast(`Remboursement de ${cash(+n)} noté.`,()=>{T.costs=T.costs.filter(x=>x.uid!==c.uid);save();render()})},
  repay:()=>repayForm(),folk:folkSheet,addfolk:()=>{S.close();folkForm()},person:(b,v)=>personForm(v),whoami:(b,v)=>{ls.set('moi-'+id,v);render()},
