@@ -334,7 +334,7 @@ document.addEventListener('change',e=>{const t=e.target;
  keepCopies();
  const shared=location.hash.startsWith('#v='),last=ls.get('last','');await receive();
  let joined;if(SYNC&&location.hash.startsWith('#g=')){const h=location.hash;history.replaceState(null,'',location.pathname);joined=await join(h)}
- joined?open_(joined):!shared&&(local()[last]||published[last])?open_(last):home();syncAll();
+ joined?open_(joined):!shared&&!askAccount()&&(local()[last]||published[last])?open_(last):home();syncAll();
 })();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 navigator.storage?.persist?.().catch(()=>{});

@@ -28,7 +28,7 @@ const keepToken=j=>{idToken={v:j.idToken||j.id_token,until:Date.now()+((+(j.expi
 async function token(){
  if(idToken&&idToken.until>Date.now())return idToken.v;const c=account();if(!c||c.out)throw Error('déconnecté');
  const r=await timed_('https://securetoken.googleapis.com/v1/token?key='+AUTH_KEY,{method:'POST',body:new URLSearchParams({grant_type:'refresh_token',refresh_token:c.rt})}),j=await r.json().catch(()=>({}));
- if(!r.ok){if(/TOKEN_EXPIRED|USER_|INVALID_REFRESH|INVALID_GRANT/.test(j.error?.message)&&account()?.rt===c.rt){setAccount({...account(),out:true});if(!T)home()}throw Error(j.error?.message||r.status)}
+ if(!r.ok){if(/TOKEN_EXPIRED|USER_|INVALID_REFRESH|INVALID_GRANT/.test(j.error?.message)&&account()?.rt===c.rt){setAccount({...account(),out:true});if(!occupied())redraw()}throw Error(j.error?.message||r.status)}
  const now=account();if(now?.uid===c.uid)setAccount({...now,rt:j.refresh_token||c.rt});keepToken(j);return idToken.v;
 }
 async function data_(path,body,method=body?'PUT':'GET'){
@@ -135,6 +135,9 @@ function vaultSoon(){if(!account())return;clearTimeout(vaultTimer);vaultTimer=se
 function clearDevice(){clearTimeout(vaultTimer);closeStream();for(const k of Object.keys(localStorage))if(/^(check|versions|journal|pw)-/.test(k)||['trips','sync','compte','last','prenom','backup'].includes(k))localStorage.removeItem(k);idToken=null;vaultState='';keepCopies()}
 
 /* ---- écrans ---- */
+/* à l'ouverture : on propose le compte tant qu'on n'est pas connecté, sauf « Continuer sans compte » */
+const askAccount=()=>ACCOUNTS&&(account()?!!account().out:!ls.get('sanscompte',false));
+const welcomeCard=()=>!askAccount()?'':`<section class="welcome"><h2>${account()?'Reconnecte-toi':'Retrouve tes voyages partout'}</h2><p>${account()?'Ta session a pris fin, par exemple après un changement de mot de passe.':'Avec un compte, tes voyages te suivent sur ton téléphone et ta tablette.'}</p><button class="big" data-a="signin">Se connecter</button>${account()?'':'<button class="wide" data-a="signup">Créer un compte</button><button class="plain" data-a="noaccount">Continuer sans compte</button>'}</section>`;
 const accountLine=()=>{if(!ACCOUNTS)return'';const c=account();return`<button class="info" data-a="account">${ic('people')}<span><b>${c?'Mon compte':'Se connecter ou créer un compte'}</b><small ${c?'id="comptestate"':''}>${c?c.out?'Reconnecte-toi':esc(vaultState||c.email):'Pour retrouver tes voyages sur tous tes appareils.'}</small></span>${ic('next',18)}</button>`};
 const pwField=(n,l,auto)=>`<label class="field"><span>${l}</span><input name="${n}" type="password" autocomplete="${auto}" required ${auto==='new-password'?`minlength="${PWMIN}"`:''}></label>`;
 const mailField=()=>`<label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="off" value="${esc(account()?.email||'')}" required></label>`;
@@ -150,9 +153,10 @@ function secureForm(title,html,ok,run,extra=''){
 const twice=v=>{if(v.pw!==v.pw2)throw refuse('Les deux mots de passe sont différents.');if(v.pw.length<PWMIN)throw refuse(`Le mot de passe doit faire au moins ${PWMIN} caractères.`)};
 const twoPw=pwField('pw',`Nouveau mot de passe (${PWMIN} caractères au moins)`,'new-password')+pwField('pw2','Le même, une deuxième fois','new-password');
 const LEGAL='<a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a>';
+const redraw=()=>T?render():home();
 const joinNote=()=>Object.keys(local()).length?'<p><small>Les voyages de cet appareil rejoindront ton compte.</small></p>':'';
-function signInForm(){secureForm('Se connecter',mailField()+pwField('pw','Mot de passe','current-password')+(account()?'':joinNote()),'Se connecter',async v=>{await signIn(v.email,v.pw);if(!T)home()},'<button type="button" class="ghost" data-a="signup">Créer un compte</button><button type="button" class="ghost" data-a="forgot">Mot de passe oublié</button>')}
-function signUpForm(){secureForm('Créer un compte',mailField()+twoPw+joinNote()+`<p><small>Vérifie bien ton e-mail : c’est lui qui servira si tu oublies ton mot de passe. ${LEGAL}</small></p>`,'Créer mon compte',async v=>{twice(v);await signUp(v.email,v.pw);if(!T)home();return()=>toast(`Compte créé avec ${v.email}.`)},'<button type="button" class="ghost" data-a="signin">J’ai déjà un compte</button>')}
+function signInForm(){secureForm('Se connecter',mailField()+pwField('pw','Mot de passe','current-password')+(account()?'':joinNote()),'Se connecter',async v=>{await signIn(v.email,v.pw);redraw()},'<button type="button" class="ghost" data-a="signup">Créer un compte</button><button type="button" class="ghost" data-a="forgot">Mot de passe oublié</button>')}
+function signUpForm(){secureForm('Créer un compte',mailField()+twoPw+joinNote()+`<p><small>Vérifie bien ton e-mail : c’est lui qui servira si tu oublies ton mot de passe. ${LEGAL}</small></p>`,'Créer mon compte',async v=>{twice(v);await signUp(v.email,v.pw);redraw();return()=>toast(`Compte créé avec ${v.email}.`)},'<button type="button" class="ghost" data-a="signin">J’ai déjà un compte</button>')}
 function forgotForm(){secureForm('Mot de passe oublié','<p>Tu vas recevoir un e-mail avec un lien pour choisir un nouveau mot de passe. Tes voyages sont conservés.</p>'+mailField(),'Recevoir l’e-mail',async v=>{
  try{await authCall('sendOobCode',{requestType:'PASSWORD_RESET',email:v.email})}catch(e){if(!/EMAIL_NOT_FOUND/.test(e.message))throw e}
  return()=>sentSheet(v.email)},'<button type="button" class="ghost" data-a="signin">Retour à la connexion</button>')}
@@ -176,8 +180,8 @@ function deleteAccountForm(){secureForm('Supprimer mon compte','<p>Ton compte et
  const c=account();await signIn(c.email,v.pw);const r=await must(data_(`users/${c.uid}/vault`)),all=r?await openBox(box_(c),r.d):c.base;
  for(const x of Object.values(all.trips))if(x.solo)await call(x.id,null,'DELETE');
  if(all.code)await modernise(c,all.code);await must(data_(`users/${c.uid}`,null,'DELETE'));await authCall('delete',{idToken:await token()});
- clearTimeout(vaultTimer);for(const[k,s]of Object.entries(syncs()))if(s.solo)setSync(k);setAccount(null);idToken=null;vaultState='';if(!T)home();return()=>toast('Compte supprimé.')})}
+ clearTimeout(vaultTimer);for(const[k,s]of Object.entries(syncs()))if(s.solo)setSync(k);setAccount(null);idToken=null;vaultState='';redraw();return()=>toast('Compte supprimé.')})}
 const accountActions={
- account:accountSheet,signin:signInForm,signup:signUpForm,forgot:forgotForm,signout:signOut,delaccount:deleteAccountForm,
+ noaccount:()=>{ls.set('sanscompte',true);home()},account:accountSheet,signin:signInForm,signup:signUpForm,forgot:forgotForm,signout:signOut,delaccount:deleteAccountForm,
  changepw:()=>secureForm('Changer le mot de passe',pwField('old','Mot de passe actuel','current-password')+twoPw,'Changer le mot de passe',async v=>{twice(v);await changePassword(v.old,v.pw);return()=>toast('Mot de passe changé. Tes autres appareils devront se reconnecter.')})
 };
