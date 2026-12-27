@@ -7,4 +7,4 @@
 <h2>Informations affichées</h2><p>Les horaires, les prix, les trajets, la météo et les temps de visite sont donnés à titre indicatif et peuvent être faux ou dépassés. Vérifie auprès du lieu ou du transporteur avant de te déplacer.</p>
 <h2>Crédits</h2><p>Cartes et lieux : © contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Textes et photos : Wikipédia et Wikimedia Commons, sous leurs licences respectives. Le code de l’app est publié sous licence MIT.</p>
 <p><a href="confidentialite.html">Confidentialité</a></p><p><a href="./">Retour à l’app</a></p>
-</main><script src="config.js"></script><script>if(typeof CONTACT==='string'&&CONTACT){const p=document.getElementById('contact');p.textContent='Contact : '+CONTACT;p.hidden=false}</script></body></html>
+</main><script src="config.js"></script><script>if(typeof CONTACT==='string'&&CONTACT){const p=document.getElementById('contact');p.append('Contact : ',Object.assign(document.createElement('a'),{href:'mailto:'+CONTACT,textContent:CONTACT}));p.hidden=false}</script></body></html>
