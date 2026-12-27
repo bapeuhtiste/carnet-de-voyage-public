@@ -29,9 +29,9 @@ function order(b,m,t,has){
 const names=(b,m,t)=>[...m.filter(x=>t.includes(x)||!b.includes(x)),...t.filter(x=>!m.includes(x)&&!b.includes(x))];
 const byId=l=>Object.fromEntries(l.map(x=>[x.uid,x]));
 function flat({trip,resas}){
- const{days,info=[],checklist=[],wishes,...meta}=trip,all=[...days,...(wishes?[{uid:'envies',steps:wishes}]:[])];/* les envies : comme un jour à part, pour suivre un lieu qui passe de l'un à l'autre */
+ const{days,info=[],checklist=[],wishes,people=[],costs=[],...meta}=trip,all=[...days,...(wishes?[{uid:'envies',steps:wishes}]:[])];/* les envies : comme un jour à part, pour suivre un lieu qui passe de l'un à l'autre */
  return{meta,resas,checklist,days:byId(days.map(({steps,...d})=>d)),steps:Object.fromEntries(all.flatMap(d=>d.steps.map(s=>[s.uid,{...s,_day:d.uid}]))),
-  wished:!!wishes,order:Object.fromEntries(all.map(d=>[d.uid,d.steps.map(s=>s.uid)])),info:byId(info),infoOrder:info.map(x=>x.uid)};
+  wished:!!wishes,order:Object.fromEntries(all.map(d=>[d.uid,d.steps.map(s=>s.uid)])),info:byId(info),infoOrder:info.map(x=>x.uid),people:byId(people),peopleOrder:people.map(x=>x.uid),costs:byId(costs)};
 }
 function merge(base,mine,theirs){
  const b=flat(base),m=flat(mine),t=flat(theirs),days=items(b.days,m.days,t.days),steps=items(b.steps,m.steps,t.steps),info=items(b.info,m.info,t.info);
@@ -42,7 +42,10 @@ function merge(base,mine,theirs){
   const l=inDay(d.uid);
   const twin=list.at(-1);if(twin?.date===d.date){twin.steps.push(...l);twin.title||=d.title}else list.push({...d,steps:l});
  }
- return{trip:{...fields(b.meta,m.meta,t.meta),days:list,...(m.wished||t.wished?{wishes:inDay('envies')}:{}),checklist:names(b.checklist,m.checklist,t.checklist),info:order(b.infoOrder,m.infoOrder,t.infoOrder,new Set(Object.keys(info))).map(k=>info[k])},resas:names(b.resas,m.resas,t.resas)};
+ /* dépenses : fusionnées une à une ; une personne retirée mais encore dans une dépense revient */
+ const people=items(b.people,m.people,t.people),costs=items(b.costs,m.costs,t.costs),any=k=>mine.trip[k]||theirs.trip[k];
+ for(const c of Object.values(costs))for(const u of[c.by,...Object.keys(c.split?.parts||{})])if(!people[u]){const p=m.people[u]||t.people[u]||b.people[u];if(p)people[u]=p}
+ return{trip:{...fields(b.meta,m.meta,t.meta),...(any('people')?{people:order(b.peopleOrder,m.peopleOrder,t.peopleOrder,new Set(Object.keys(people))).map(k=>people[k])}:{}),...(any('costs')?{costs:Object.values(costs).sort((x,y)=>(x.at||0)-(y.at||0)||(x.uid<y.uid?-1:1))}:{}),days:list,...(m.wished||t.wished?{wishes:inDay('envies')}:{}),checklist:names(b.checklist,m.checklist,t.checklist),info:order(b.infoOrder,m.infoOrder,t.infoOrder,new Set(Object.keys(info))).map(k=>info[k])},resas:names(b.resas,m.resas,t.resas)};
 }
 
 /* chiffrement et échanges */
@@ -119,7 +122,7 @@ const nameField=()=>`<label class="field"><span>Ton prénom, visible par les mem
 document.addEventListener('change',e=>{if(e.target.id==='prenom')setName(e.target.value)});
 function groupSheet(){
  const s=syncs()[id];
- S.innerHTML=shared(id)?`<h2 tabindex="-1" autofocus>Voyage à plusieurs</h2><p>Envoie ce lien aux membres du voyage. Il donne accès à tout, hôtel et vols compris, et permet de modifier.${ACCOUNTS?' Chacun se connecte à son compte pour le rejoindre.':''}</p><textarea rows="3" readonly>${esc(invite(s))}</textarea>${navigator.share?'<button class="big" data-a="sendinvite">Envoyer l’invitation</button><button class="ghost" data-a="copyinvite">Copier le lien</button>':'<button class="big" data-a="copyinvite">Copier le lien</button>'}<small>Partagé : programme, réservations cochées, infos et liste. Chacun coche ses propres affaires.</small>${nameField()}${journalBox(id)}<button class="ghost" data-a="leavegroup">Quitter le groupe (je garde ma copie)</button><button class="ghost danger" data-a="endgroup">Arrêter le partage pour tous</button><button class="ghost" data-a="close">Fermer</button>`
+ S.innerHTML=shared(id)?`<h2 tabindex="-1" autofocus>Voyage à plusieurs</h2><p>Envoie ce lien aux membres du voyage. Il donne accès à tout, hôtel et vols compris, et permet de modifier.${ACCOUNTS?' Chacun se connecte à son compte pour le rejoindre.':''}</p><textarea rows="3" readonly>${esc(invite(s))}</textarea>${navigator.share?'<button class="big" data-a="sendinvite">Envoyer l’invitation</button><button class="ghost" data-a="copyinvite">Copier le lien</button>':'<button class="big" data-a="copyinvite">Copier le lien</button>'}<small>Partagé : programme, dépenses, réservations cochées, infos et liste. Chacun coche ses propres affaires.</small>${nameField()}${journalBox(id)}<button class="ghost" data-a="leavegroup">Quitter le groupe (je garde ma copie)</button><button class="ghost danger" data-a="endgroup">Arrêter le partage pour tous</button><button class="ghost" data-a="close">Fermer</button>`
  :`<h2 tabindex="-1" autofocus>Voyage à plusieurs</h2><p>Chaque membre voit et modifie le même voyage. Les changements arrivent en direct, ou au retour du réseau.</p><p>Le voyage est chiffré avant l’envoi. <b>Toute personne qui a le lien peut le lire et le modifier</b>. Envoie-le seulement aux membres.</p>${nameField()}<button class="big" data-a="startgroup">Créer le lien d’invitation</button><button class="ghost" data-a="close">Annuler</button>`;
  if(!S.open)S.showModal();
 }

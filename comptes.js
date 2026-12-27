@@ -132,7 +132,7 @@ async function vaultSync(force){
  return ok;
 }
 function vaultSoon(){if(!account())return;clearTimeout(vaultTimer);vaultTimer=setTimeout(()=>vaultSync(),1200)}
-function clearDevice(){clearTimeout(vaultTimer);closeStream();for(const k of Object.keys(localStorage))if(/^(check|versions|journal|pw)-/.test(k)||['trips','sync','compte','last','prenom','backup'].includes(k))localStorage.removeItem(k);idToken=null;vaultState='';keepCopies()}
+function clearDevice(){clearTimeout(vaultTimer);closeStream();for(const k of Object.keys(localStorage))if(/^(check|versions|journal|pw|moi)-/.test(k)||['trips','sync','compte','last','prenom','backup'].includes(k))localStorage.removeItem(k);idToken=null;vaultState='';keepCopies()}
 
 /* ---- écrans ---- */
 const LEGAL='<a href="confidentialite.html" target="_blank" rel="noopener">Confidentialité</a> · <a href="mentions-legales.html" target="_blank" rel="noopener">Mentions légales</a>';

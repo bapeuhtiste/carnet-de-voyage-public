@@ -63,8 +63,8 @@ function render(){
  closeMap();placing=null;sim=today_();
  if(tab==='jour'&&T.days.some(x=>x.date===sim))sel=sim;
  const d=T.days.find(x=>x.date===sel)||T.days[0];document.body.dataset.tab=tab;
- N.innerHTML=[['jour','day','Aujourd’hui'],['carte','map','Carte'],['voyage','trip','Voyage']].map(([k,i,l])=>`<button data-a="tab" data-v="${k}" class="${k===tab||k==='voyage'&&tab==='prog'?'on':''}" ${k===tab?'aria-current="page"':''}>${ic(i,24)}${l}</button>`).join('');
- if(tab==='jour')renderToday();else if(tab==='carte')renderMap(d,strip(d));else renderTrip(d);
+ N.innerHTML=[['jour','day','Aujourd’hui'],['carte','map','Carte'],['voyage','trip','Voyage'],['outils','coin','Outils']].map(([k,i,l])=>`<button data-a="tab" data-v="${k}" class="${k===tab||k==='voyage'&&tab==='prog'?'on':''}" ${k===tab?'aria-current="page"':''}>${ic(i,24)}${l}</button>`).join('');
+ if(tab==='jour')renderToday();else if(tab==='carte')renderMap(d,strip(d));else if(tab==='outils')return run++,renderTools();else renderTrip(d);
  const on=$('.days .on');if(on)on.parentNode.scrollLeft=on.offsetLeft-on.parentNode.clientWidth/2+on.offsetWidth/2;
  photos();refreshAlerts(d);const live=!edit&&(tab!=='jour'||d.date===sim);
  weather(d);
@@ -114,7 +114,7 @@ const checkBox=(x,done,del)=>`<div class="check"><label><input type="checkbox" d
 function renderTrip(d){
  const gap=lunchGap(d),done=checks(),n=pastCount(d),l=todos();
  /* un nouveau dessin garde les colonnes où elles sont et les volets ouverts */
- const kept=['.c-days','.c-prep'].map(q=>[q,$(q)?.scrollTop]),open=['.conv','.manage','.gonelist'].filter(q=>$(q)?.open);
+ const kept=['.c-days','.c-prep'].map(q=>[q,$(q)?.scrollTop]),open=['.manage','.gonelist'].filter(q=>$(q)?.open);
  const dayRow=x=>{const town=baseOf(x)?.name,s=x.steps.find(pic)||x.steps[0]||(town?{name:town,cat:'Visite'}:undefined),left=x.date<today_()?0:x.steps.filter(y=>y.booking&&!done.includes(resa(x,y))).length;
   return`<button class="dayrow${x===d?' on':''}" data-a="openday" data-v="${esc(x.date)}">${thumb(s,'wide')}<span class="txt"><b>${fr(x.date,{weekday:'long',day:'numeric'})}</b><small>${x.title?esc(x.title)+', ':''}${x.city?esc(x.city)+', ':''}${x.steps.length?`${x.steps.length} étape${x.steps.length>1?'s':''}`:x.title||x.city?'journée libre':'Journée libre'}</small>${left?`<small class="red">${left} à réserver</small>`:''}</span></button>`};
  const step=(s,i)=>`${edit?'':hop(prior(d,i),s)}<div class="item${i<n&&!edit?' gone':''}"><button class="stop" data-a="step" data-v="${i}">${thumb(s)}<span class="txt"><b>${title(s)}</b><small data-sub="${i}">${esc(subText(d,s))}</small>${edit?'':`${s.tip?`<small class="tip">${esc(s.tip)}</small>`:''}${bookLine(d,s,done)}`}</span>${i<n&&!edit?ic('check',20):''}</button>${edit?`<div class="tools"><button data-a="up" data-v="${i}" aria-label="Monter" ${i?'':'disabled'}>↑</button><button data-a="down" data-v="${i}" aria-label="Descendre" ${i<d.steps.length-1?'':'disabled'}>↓</button><button class="grip" data-h="${i}" aria-label="Glisser pour déplacer">⠿</button></div>`:alertLine(i)}</div>`;
@@ -126,7 +126,7 @@ function renderTrip(d){
   <div class="line${edit?' compact':''}">${edit?'':moveRow(d)+startRow(d)}${d.steps.map((s,i)=>(!edit&&!i&&bedFirst(d)?(s.tip||s.booking?`<div class="startnote">${s.tip?`<small class="tip">${esc(s.tip)}</small>`:''}${bookLine(d,s,done)}</div>`:''):step(s,i))+(!edit&&gap?.i===i?lunchBox(d):'')).join('')||`<p>Journée libre pour l’instant.</p>${ideaBox()}`}</div>${edit?'':returnRow(d)+dayWishes(d)}
   ${(townMove(d)||d.steps.some((x,i)=>linked(prior(d,i),x)))&&!edit?credits():''}${edit?'<div class="actions_"><button class="ghost" data-a="quick">Ajouter plusieurs lieux</button><button class="ghost" data-a="title">Titre de la journée</button><button class="ghost" data-a="daycity">Ville de la journée</button></div>':''}${edit?dayButton(d):''}</section>
  <section class="c-prep"><div id="prep"><h2>À préparer <small id="done"></small></h2>${l.filter(x=>!x.past).map(x=>checkBox(x,done,true)).join('')}<button class="plain" data-a="item">${ic('more',18)} Ajouter à la liste</button>${l.some(x=>x.past)?`<details class="more gonelist"><summary>Jours passés</summary>${l.filter(x=>x.past).map(x=>checkBox(x,done,true)).join('')}</details>`:''}</div>${infosBox()}</section></div>`;
- count();const cur=curOf(),box=$('.conv');if(box)box.addEventListener('toggle',()=>{if(box.open&&$('.conv')===box)converter(cur)});
+ count();
  for(const q of open){const e=$(q);if(e)e.open=true}for(const[q,y]of kept)if(y)$(q).scrollTop=y;
 }
 const lineBtn=(a,i,t,s='',v='')=>`<button class="info" data-a="${a}" data-v="${v}">${ic(i)}<span><b>${t}</b>${s?`<small>${s}</small>`:''}</span>${ic('next',18)}</button>`;
@@ -141,10 +141,9 @@ function movesForm(){
  });
 }
 function infosBox(){
- const cur=curOf(),t=T.travel||{},on=SYNC&&shared(id);
+ const t=T.travel||{},on=SYNC&&shared(id);
  const trajet=[t.from||t.to?[t.from,t.to].filter(Boolean).join(' → ')+(t.dep?`, ${t.dep}`:''):'',t.rdep?`Retour à ${t.rdep}`:'',[t.hotel,t.hotelAddr].filter(Boolean).join(', ')].filter(Boolean).map(esc);
  return`<div><h2>Infos pratiques</h2>${lineBtn('travel','bed','Vol et hôtel',trajet.join('<br>')||'À compléter')}${lineBtn('moves','tube','Moyens de transport',esc(movesText()))}${T.info.map((x,n)=>lineBtn('info','info',esc(x.title),esc(x.text)+(secret?.[x.ref]?`<br><b>${esc(secret[x.ref])}</b>`:''),n)).join('')}
- ${cur==='EUR'?'':`<details class="conv"><summary class="info">${ic('coin')}<span><b>Convertir (${esc(cur)})</b></span>${ic('next',18)}</summary><div class="two"><label class="field"><span>${esc(cur)}</span><input id="g" inputmode="decimal" value="10"></label><label class="field"><span>EUR</span><input id="e" inputmode="decimal"></label></div><div class="row">${[5,10,20,50].map(x=>`<button data-a="amt" data-v="${x}">${x}</button>`).join('')}<button data-a="rate">Changer le taux</button></div><small id="info"></small></details>`}
  ${accountLine()}${SYNC?`<button class="info" data-a="group">${ic('people')}<span><b>${on?'Voyage à plusieurs':'Inviter un membre'}</b>${on?`<small id="syncstate">${esc(syncState||'Partagé')}</small>`:''}</span>${ic('next',18)}</button>`:''}${lineBtn('versions','past','Revenir en arrière')}
  <div class="row"><button class="plain" data-a="info" data-v="-1">${ic('more',18)} Ajouter une info</button>${T.secret&&!secret?`<button class="plain" data-a="unlock">${ic('unlock',18)} Afficher les codes</button>`:''}</div>
  <details class="manage more"><summary>Gérer ce voyage</summary>${[['rename','Nom et dates'],['where','Destination et monnaie'],['offline','Garder les photos hors ligne'],['share','Envoyer une copie'],['dup','Dupliquer'],['export','Sauvegarder ce voyage']].map(([a,x])=>`<button class="ghost" data-a="${a}">${x}</button>`).join('')}${local()[id]&&(!published[id]||changed())?`<button class="ghost danger" data-a="remove">${published[id]?'Annuler mes modifications':'Supprimer ce voyage'}</button>`:''}</details></div>`;

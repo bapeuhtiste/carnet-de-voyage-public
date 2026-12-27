@@ -209,7 +209,7 @@ function pickMap(d,s){
 S.addEventListener('close',()=>{if(!S.open){pickM?.remove();pickM=null}});
 function duplicate(v){
  const t=structuredClone(T),shift=Math.round((day_(v.start||T.days[0].date)-day_(T.days[0].date))/864e5),k='v'+Date.now();
- t.name=v.name;t.days.forEach(d=>d.date=add(d.date,shift));
+ delete t.costs;t.name=v.name;t.days.forEach(d=>d.date=add(d.date,shift));
  const l=local();l[k]=t;if(ls.set('trips',l))open_(k);
 }
 function download(data,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:'application/json'}));a.download=name;a.click()}
@@ -288,12 +288,13 @@ function converter(cur){
 const pipe=(data,Stream)=>new Response(new Blob([data]).stream().pipeThrough(new Stream('deflate-raw')));
 /* version sans hôtel, vols ni infos pratiques */
 const lodging=x=>x.auto||['Hôtel','Logement'].includes(x.cat);
-function publicCopy(){const t=structuredClone(T);delete t.travel;delete t.hotels;delete t.secret;t.info=[];t.days.forEach(d=>d.steps=d.steps.filter(x=>!lodging(x)));return t}
+const noMoney=t=>{delete t.people;delete t.costs;return t};/* les comptes ne partent jamais dans une copie */
+function publicCopy(){const t=noMoney(structuredClone(T));delete t.travel;delete t.hotels;delete t.secret;t.info=[];t.days.forEach(d=>d.steps=d.steps.filter(x=>!lodging(x)));return t}
 const link=async t=>{const u8=new Uint8Array(await pipe(JSON.stringify(t),CompressionStream).arrayBuffer());let b='';for(const x of u8)b+=String.fromCharCode(x);
  return location.origin+location.pathname+'#v='+btoa(b).replace(/\+/g,'-').replace(/\//g,'_')};
 async function share(){
- S.innerHTML=`<h2 tabindex="-1" autofocus>Envoyer une copie</h2><p>Le lien contient une copie du voyage tel qu’il est maintenant. Toute personne qui l’a peut la lire.</p><label><input type="checkbox" id="all"><span>Inclure l’hôtel, les vols et les infos pratiques</span></label><small>Tes notes restent dans la copie : relis-les avant d’envoyer.</small><label class="field"><span>Lien</span><textarea rows="4" readonly></textarea></label><button class="big" id="cp">Copier le lien</button><button class="ghost" data-a="close">Fermer</button>`;
- const area=S.querySelector('textarea'),all=$('#all'),make=async()=>{area.value=await link(all.checked?T:publicCopy());$('#cp').textContent='Copier le lien'};
+ S.innerHTML=`<h2 tabindex="-1" autofocus>Envoyer une copie</h2><p>Le lien contient une copie du voyage tel qu’il est maintenant. Toute personne qui l’a peut la lire.</p><label><input type="checkbox" id="all"><span>Inclure l’hôtel, les vols et les infos pratiques</span></label><small>Les dépenses ne sont pas envoyées. Tes notes restent dans la copie : relis-les avant d’envoyer.</small><label class="field"><span>Lien</span><textarea rows="4" readonly></textarea></label><button class="big" id="cp">Copier le lien</button><button class="ghost" data-a="close">Fermer</button>`;
+ const area=S.querySelector('textarea'),all=$('#all'),make=async()=>{area.value=await link(all.checked?noMoney(structuredClone(T)):publicCopy());$('#cp').textContent='Copier le lien'};
  all.onchange=make;await make();S.showModal();$('#cp').onclick=()=>navigator.clipboard.writeText(area.value).then(()=>$('#cp').textContent='Copié ✓').catch(()=>area.select());
 }
 async function receive(){
@@ -324,7 +325,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  share,amt:()=>{$('#g').value=v;V.ge()},
  export:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(T,null,1)],{type:'application/json'}));a.download=(published[id]?id:'voyage-'+T.days[0].date)+'.json';a.click()},
  remove:()=>{const l=local(),k=id,t=l[k],y=syncs()[k];if(!confirm(`Supprimer « ${t.name} » ${account()?'de tous tes appareils':'de cet appareil'} ?${shared(k)?' Les autres membres le gardent.':''}`))return;delete l[k];ls.set('trips',l);setSync(k);forget(k);keepCopies();home();vaultSoon();toast('Voyage supprimé.',()=>{const m=local();m[k]=t;ls.set('trips',m);if(y)setSync(k,y);home();vaultSoon()})}})[a]?.();
- mapActions[a]?.(b,v);groupActions[a]?.(b,v);accountActions[a]?.(b,v);historyActions[a]?.(b,v);placeActions[a]?.(b,v);wishActions[a]?.(b,v);ideaActions[a]?.(b,v);cityActions[a]?.(b,v);dayActions[a]?.(b,v);orderActions[a]?.(b,v);viewActions[a]?.(b,v);
+ mapActions[a]?.(b,v);groupActions[a]?.(b,v);accountActions[a]?.(b,v);historyActions[a]?.(b,v);placeActions[a]?.(b,v);wishActions[a]?.(b,v);ideaActions[a]?.(b,v);cityActions[a]?.(b,v);dayActions[a]?.(b,v);orderActions[a]?.(b,v);viewActions[a]?.(b,v);toolActions[a]?.(b,v);
 });
 document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.k&&T){const k=t.dataset.k,l=checks().filter(x=>x!==k);if(t.checked)l.push(k);ls.set('check-'+id,l);count();touched();if(k.startsWith('resa|')&&tab!=='jour'){const y=scrollY;render();scrollTo(0,y)}}});
