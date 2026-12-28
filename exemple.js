@@ -24,7 +24,7 @@ function dropSamples(){const l=local(),gone=sampleKeys().filter(k=>l[k].sample!=
 /* à la connexion : un exemple modifié pendant l'essai rejoint le compte, les autres partent */
 function endTrial(){const had=sampleKeys().length;dropSamples();const l=local(),kept=sampleKeys();for(const k of kept)l[k].sample=true;if(kept.length)ls.set('trips',l);if(T?.sample)T.sample=true;return had&&kept.length}
 /* le soir, l'exemple commence demain : on montre le programme, plus parlant que « Départ demain » */
-const openTry=async k=>{await open_(k);if(T&&!T.days.some(d=>d.date===today_())){tab='prog';render();scrollTo(0,0)}};
+const openTry=async k=>{await open_(k);scrollTo(0,0)};
 function openSample(){
  if(locked())dropSamples();const old=sampleKeys()[0];if(old)return openTry(old);
  const l=local(),k='ex'+Date.now();l[k]=samplePlan();ensureIds(l[k]);if(!ls.set('trips',l))return;ls.set('moi-'+k,'p-toi');vaultSoon();openTry(k);

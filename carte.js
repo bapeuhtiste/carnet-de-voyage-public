@@ -16,7 +16,7 @@ let noted='',noTiles=false;
 function notice(html){noted=html;const n=$('#mapnote');if(n){n.innerHTML=html;n.hidden=!html}}
 /* place laissée libre par les panneaux posés sur la carte */
 function room(){
- const p=$('.panel')?.getBoundingClientRect(),t=$('.topbar')?.getBoundingClientRect(),r=$('.rail')?.getBoundingClientRect(),h=innerHeight,up=tab==='prog'&&!wideScreen.matches,top=(t?.bottom||60)+(up?18:30);
+ const p=$('.panel')?.getBoundingClientRect(),t=$('.topbar')?.getBoundingClientRect(),r=$('.rail')?.getBoundingClientRect(),h=innerHeight,up=tab==='prog'&&!wideScreen.matches,top=(t?.bottom||60)+(up?38:44);
  if(!p)return{padding:[40,40]};
  if(wideScreen.matches)return{paddingTopLeft:[p.right+60,top],paddingBottomRight:[110,(r?.height?h-r.top:20)+36]};
  return{paddingTopLeft:[44,top],paddingBottomRight:[64,Math.max(40,Math.min(h-p.top+(up?26:60),h-top-70))]};
