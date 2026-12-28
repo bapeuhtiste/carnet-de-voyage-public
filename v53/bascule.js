@@ -6,5 +6,7 @@ const swapButton=()=>`<button data-a="swap" aria-label="Passer à : ${OTHER.line
 const swapLine=()=>lineBtn('swap','swap',OTHER.line,OTHER.text);
 /* le jour et l'onglet ouverts sont gardés d'une version à l'autre */
 let there=null;try{there=JSON.parse(sessionStorage.getItem('bascule'));sessionStorage.removeItem('bascule')}catch{}
+/* l'essai sans compte se rouvre aussi : au démarrage, seul un voyage de compte s'ouvre tout seul */
+const tryAgain=()=>there&&locked()&&!location.hash&&local()[there.id]?.sample?there.id:'';
 function backThere(){const g=there;there=null;if(!g||g.id!==id)return;if(T.days.some(d=>d.date===g.sel))sel=g.sel;if(['jour','prog','voyage','outils'].includes(g.tab))tab=g.tab}
 Object.assign(accountActions,{swap:()=>{try{if(T)sessionStorage.setItem('bascule',JSON.stringify({id,sel,tab:tab==='carte'?'jour':tab}))}catch{}location.href=OTHER.url}});
