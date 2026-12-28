@@ -312,7 +312,7 @@ async function receive(){
 
 const move=(a,i,j)=>{if(j>=0&&j<a.length){[a[i],a[j]]=[a[j],a[i]];save();render()}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v,d=T&&(T.days.find(x=>x.date===sel)||T.days[0]);if(accountFirst(a))return;
- ({home,new:newTrip,open:()=>open_(v),close:()=>S.close(),tab:()=>{const again=onDay();tab=v;edit=false;if(v==='jour'){mapAll=false;lastDay='';/* un second appui ramène à aujourd'hui */if(again&&T.days.some(x=>x.date===today_()))sel=today_()}if(v==='outils')tool='';render();scrollTo(0,0)},day:()=>{sel=v;mapAll=false;render()},mode:()=>{edit=!edit;tab='prog';render()},
+ ({home,new:newTrip,open:()=>open_(v),close:()=>S.close(),tab:()=>{const again=onDay();tab=v;edit=false;if(v==='jour'){mapAll=false;picked=null;lastDay='';/* un second appui ramène à aujourd'hui */if(again&&T.days.some(x=>x.date===today_()))sel=today_()}if(v==='outils')tool='';render();scrollTo(0,0)},day:()=>{sel=v;mapAll=false;render()},mode:()=>{edit=!edit;tab='prog';render()},
  step:()=>edit?stepForm(d,d.steps[+v]):sheet(d,+v),add:()=>stepForm(d),edit:()=>{S.close();stepForm(d,d.steps[+v])},
  del:()=>{{const before=structuredClone(T.days);d.steps.splice(d.steps.indexOf(S.current.s),1);S.close();save();render();toast('Étape supprimée.',before)}},
  up:()=>move(d.steps,+v,+v-1),down:()=>move(d.steps,+v,+v+1),

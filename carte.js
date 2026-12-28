@@ -15,8 +15,10 @@ const NO_TILES='Fond de carte injoignable. Tes étapes restent affichées. <butt
 let noted='',noTiles=false;
 function notice(html){noted=html;const n=$('#mapnote');if(n){n.innerHTML=html;n.hidden=!html}}
 /* place laissée libre autour des étapes : les panneaux posés sur la carte, plus la hauteur des photos */
+/* ce qui couvre le bas de la carte sur téléphone : le panneau, ou l'étape touchée */
+const lowBox=()=>(!wideScreen.matches&&$('.picking .picks')||$('.panel'))?.getBoundingClientRect();
 function room(){
- const p=$('.panel')?.getBoundingClientRect(),t=$('.topbar')?.getBoundingClientRect(),h=innerHeight,air=mapAll?30:Math.min(84,h*.1);
+ const p=lowBox(),t=$('.topbar')?.getBoundingClientRect(),h=innerHeight,air=mapAll?30:Math.min(84,h*.1);
  if(!p)return{padding:[40,40]};
  if(wideScreen.matches)return{paddingTopLeft:[p.right+80,air+30],paddingBottomRight:[80,air+40]};
  return{paddingTopLeft:[56,(t?.bottom||60)+air],paddingBottomRight:[56,Math.max(40,Math.min((tab==='prog'?0:h-p.top)+air*.7,h-(t?.bottom||60)-air-70))]};
@@ -30,7 +32,7 @@ function newMap(){
  softTiles({maxZoom:19})
   .on('tileload',()=>{ok=true;if(noTiles&&map===m&&!placing){noTiles=false;notice('')}})
   .on('tileerror',()=>{if(ok||noTiles||++bad<3||map!==m||placing)return;noTiles=true;notice(NO_TILES)}).addTo(m);
- m.on('click',e=>{if(!placing)return;const{s}=placing,before=structuredClone(T.days);placing=null;
+ m.on('click',e=>{if(!placing)return unpick();const{s}=placing,before=structuredClone(T.days);placing=null;
   const p=e.latlng.wrap();s.lat=+p.lat.toFixed(5);s.lng=+p.lng.toFixed(5);save();render();toast(`« ${s.name} » est sur la carte.`,before)});
  m.on('locationfound',e=>{meLayer?.remove();meLayer=L.layerGroup([L.circle(e.latlng,{radius:e.accuracy,weight:0,color:'#2f7bff',fillOpacity:.2,interactive:false}),L.circleMarker(e.latlng,{radius:9,color:'#fff',weight:3,fillColor:'#2f7bff',fillOpacity:1}).bindTooltip('Tu es ici')]).addTo(m);m.fitBounds([e.latlng,e.latlng],{...room(),maxZoom:15,animate:false})});
  m.on('locationerror',()=>toast('Position indisponible. Vérifie l’autorisation de localisation.'));
@@ -41,19 +43,26 @@ function newMap(){
 }
 /* une photo par étape, à côté de sa station : d'abord la prochaine, puis la suite, puis ce qui est fait. Là où il n'y a pas la place, la station reste seule jusqu'au zoom */
 function placePics(){
- if(!map||mapAll)return;const z=map.getSize(),x0=wideScreen.matches?$('.panel').getBoundingClientRect().right:0,top=wideScreen.matches?0:$('.topbar').getBoundingClientRect().bottom,low=wideScreen.matches||tab==='prog'?z.y:$('.panel').getBoundingClientRect().top;
+ if(!map||mapAll)return;const z=map.getSize(),x0=wideScreen.matches?$('.panel').getBoundingClientRect().right:0,top=wideScreen.matches?0:$('.topbar').getBoundingClientRect().bottom,low=wideScreen.matches||tab==='prog'?z.y:lowBox().top;
  const cross=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1],l=Object.values(pins).map(p=>({e:p.getElement(),q:map.latLngToContainerPoint(p.getLatLng())})).filter(x=>x.e?.querySelector('.bub')).map(x=>({...x,s:x.e.querySelector('.st')}));
- const rank=x=>x.s.matches('.go')?0:x.s.matches('.done')?2:1,small=low-top<330||z.x-x0<360,dots=l.map(({q})=>[q.x-13,q.y-13,q.x+13,q.y+13]),taken=[];
+ const rank=x=>x.s.matches('.sel')?-1:x.s.matches('.go')?0:x.s.matches('.done')?2:1,small=low-top<330||z.x-x0<360,dots=l.map(({q})=>[q.x-13,q.y-13,q.x+13,q.y+13]),card=wideScreen.matches&&$('.picking .picks')?.getBoundingClientRect(),taken=card?[[card.left,card.top,card.right,card.bottom]]:[];
  const road=ways.flatMap(w=>{const p=w.map(a=>map.latLngToContainerPoint(a));return p.slice(1).flatMap((b,i)=>{const a=p[i],n=Math.min(40,Math.ceil(a.distanceTo(b)/14)||1);return Array.from({length:n},(_,k)=>[a.x+(b.x-a.x)*k/n,a.y+(b.y-a.y)*k/n])})});
  for(const x of l.sort((a,b)=>rank(a)-rank(b))){
-  const cur=!rank(x),s=(cur?84:58)*(small?.8:1),h=s/2,seen=x.q.x>x0&&x.q.x<z.x&&x.q.y>top&&x.q.y<low;let best=null;
+  const cur=rank(x)<1,s=(rank(x)<0?92:cur?84:58)*(small?.8:1),h=s/2,seen=x.q.x>x0&&x.q.x<z.x&&x.q.y>top&&x.q.y<low;let best=null;
   for(const far of[16,34])for(let k=0;k<16;k++){const a=k*Math.PI/8,cx=x.q.x+Math.sin(a)*(h+far),cy=x.q.y-Math.cos(a)*(h+far),w=Math.max(h,31),b=[cx-w,cy-h,cx+w,cy+h+12];
    if(taken.some(o=>cross(b,o))||dots.some(o=>cross(b,o))||seen&&(b[0]<x0+6||b[2]>z.x-6||b[1]<top+4||b[3]>low-4))continue;
    const cost=road.filter(p=>p[0]>b[0]&&p[0]<b[2]&&p[1]>b[1]&&p[1]<b[3]).length*3+Math.min(k,16-k)*.6+far/6;if(!best||cost<best.cost)best={cost,b,dx:cx-x.q.x,dy:cy-x.q.y}}
   const e=x.e.querySelector('.bub');e.hidden=!best;x.s.classList.toggle('alone',!best);if(best){taken.push(best.b);e.style.cssText=`--s:${s.toFixed(0)}px;transform:translate(${best.dx.toFixed(1)}px,${best.dy.toFixed(1)}px)`}
  }
 }
-const pinIcon=(d,i,c)=>{const x=d.steps[i],s=c?'':stepState(d,i),t=typeOf(x);return L.divIcon({className:'pinbox',html:c?`<span class="pin" style="--c:${c}"></span>`:`<span class="pin st ${t} ${s}"></span><span class="bub">${thumb(x,'rond')}<b class="${s==='done'?'':s==='go'?'go':t}">${s==='done'?'Fait':s==='here'?'Sur place':fixedTime(d,i)||clock(Math.round(schedule(d)[i]/5)*5%1440)}</b></span>`,iconSize:[44,44],iconAnchor:[22,22],popupAnchor:[0,-14]})};
+/* étape choisie : sa photo grandit, et la carte se décale si elle est cachée */
+function showPin(d,i){
+ if(!map)return;const n=T.days.indexOf(d),go=d.date===sim?nextIndex(d):-1;for(const[k,p]of Object.entries(pins)){const j=+k.split('-')[1],on=k===n+'-'+i;p.getElement()?.querySelector('.st')?.classList.toggle('sel',on);p.setZIndexOffset(on?1200:j===go?900:0)}
+ const p=pins[n+'-'+i];if(p){const z=map.getSize(),wide=wideScreen.matches,box=wide?null:lowBox(),q=map.latLngToContainerPoint(p.getLatLng()),off=(v,a,b)=>a>b?v-(a+b)/2:v<a?v-a:v>b?v-b:0,x=off(q.x,(wide?$('.panel').getBoundingClientRect().right:0)+62,z.x-62),y=off(q.y,(wide?0:$('.topbar').getBoundingClientRect().bottom)+60,(wide?$('.picks').getBoundingClientRect().top:box.top)-60);
+  if(Math.abs(x)+Math.abs(y)>1){map.once('moveend',placePics);return map.panBy([x,y],{animate:!lessMotion.matches,duration:.3})}}
+ placePics();
+}
+const pinIcon=(d,i,c)=>{const x=d.steps[i],s=c?'':stepState(d,i),t=typeOf(x);return L.divIcon({className:'pinbox',html:c?`<span class="pin" style="--c:${c}"></span>`:`<span class="pin st ${t} ${s}${pickOf(d)===i?' sel':''}"></span><span class="bub">${thumb(x,'rond')}<b class="${s==='done'?'':s==='go'?'go':t}">${s==='done'?'Fait':s==='here'?'Sur place':fixedTime(d,i)||clock(Math.round(schedule(d)[i]/5)*5%1440)}</b></span>`,iconSize:[44,44],iconAnchor:[22,22],popupAnchor:[0,-14]})};
 
 function drawMap(d,cur=-1){
  const groups=(mapAll?T.days:[d]).map(day=>({day,c:mapAll?colors[T.days.indexOf(day)%5]:wayColor(),di:T.days.indexOf(day)}));
@@ -88,8 +97,11 @@ function drawMap(d,cur=-1){
  const pop={minWidth:230,maxWidth:280,autoPanPaddingTopLeft:room().paddingTopLeft,autoPanPaddingBottomRight:room().paddingBottomRight};
  for(const h of new Map(beds.map(x=>[near5(x),x])).values())L.marker(at(h),{title:h.name,icon:L.divIcon({className:'bedbox',html:`<span class="pin bed">${ic('bed',18)}</span>`,iconSize:[36,36],iconAnchor:[18,18]})}).bindPopup(()=>{const w=!mapAll&&homeOf(d);return`<b>${esc(h.name)}</b>${w&&near5(w.to)===near5(h)?returnRow(d):'<small>Départ de la journée</small>'}`},pop).addTo(over);
  for(const{day,c,di}of groups)day.steps.forEach((x,i)=>{if(!placed(x))return;const k=di+'-'+i;
-  pins[k]=L.marker(at(x),{title:x.name,zIndexOffset:!mapAll&&i===cur?900:0,icon:pinIcon(day,i,mapAll?c:'')})
-   .bindPopup(`<b>${esc(x.name)}</b>${x.time?`<small>${esc(x.time)}</small>`:''}<div class="row"><a class="btn" target="_blank" rel="noopener" href="${goto_(x,GMODE[leg(before_(day,i),x)?.mode]||'transit')}">Y aller</a><button data-a="mapstep" data-v="${k}">Fiche</button><button data-a="place" data-v="${k}">Replacer</button></div>`,pop).addTo(over)});
+  pins[k]=L.marker(at(x),{title:x.name,zIndexOffset:mapAll?0:i===pickOf(day)?1200:i===cur?900:0,icon:pinIcon(day,i,mapAll?c:'')})
+   .addTo(over);
+  /* « Tout » : une bulle ; sur une journée, la carte de l'étape */
+  if(!mapAll){const go=e=>{if(!placing)pick(i,{focus:e.type==='keypress'})};pins[k].on('click',go).on('keypress',e=>e.originalEvent.key==='Enter'&&go(e));return}
+  pins[k].bindPopup(`<b>${esc(x.name)}</b>${x.time?`<small>${esc(x.time)}</small>`:''}<div class="row"><a class="btn" target="_blank" rel="noopener" href="${goto_(x,GMODE[leg(before_(day,i),x)?.mode]||'transit')}">Y aller</a><button data-a="mapstep" data-v="${k}">La fiche</button></div>`,pop)});
  drawLegs();
 }
 
@@ -101,7 +113,7 @@ const mapActions={
  mapretry:()=>{if(!window.L)return location.reload();closeMap();render()},
  mapstep:(b,v)=>{const{d,i}=stepAt(v);sel=d.date;sheet(d,i)},
  /* le panneau s'abaisse pour laisser voir la carte ; toucher un endroit y pose l'étape */
- place:(b,v)=>{const p=stepAt(v);if(!p.s)return;if(S.open)S.close();if(tab!=='jour'){tab='jour';edit=false;render()}if(!map)return;placing=p;map.closePopup();notice(`Touche la carte à l’endroit de « ${esc(p.s.name)} ». <button data-a="placeoff">Annuler</button>`)},
+ place:(b,v)=>{const p=stepAt(v);if(!p.s)return;if(S.open)S.close();if(tab!=='jour'){tab='jour';edit=false;render()}if(!map)return;placing=p;map.closePopup();unpick();notice(`Touche la carte à l’endroit de « ${esc(p.s.name)} ». <button data-a="placeoff">Annuler</button>`)},
  placeoff:()=>{placing=null;notice('');syncAll()}
 };
 

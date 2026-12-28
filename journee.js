@@ -71,12 +71,36 @@ const dayKeys=()=>`<div class="daykeys">${T.days.map((x,i)=>`<button data-a="day
 
 /* ---- écran ---- */
 const strip=d=>`<div class="days">${T.days.map(x=>{const on=x===d&&!mapAll;return`<button data-a="day" data-v="${esc(x.date)}" class="${on?'on':''}" aria-label="${fr(x.date)}" ${on?'aria-current="true"':''}>${on?`${x.date===sim?'Auj.':cap(fr(x.date,{weekday:'short'}))} `:''}<b>${day_(x.date).getDate()}</b></button>`}).join('')}${T.days.length>1?`<button data-a="mapall" class="${mapAll?'on':''}">Tout</button>`:''}</div>`;
-const switcher=()=>`<div class="switch" role="group" aria-label="Affichage de la journée">${[['jour','Carte'],['prog','Ligne']].map(([k,l])=>`<button data-a="view" data-v="${k}" class="${tab===k?'on':''}" aria-pressed="${tab===k}">${l}</button>`).join('')}</div>`;
+/* un seul bouton : il mène à l'autre vue */
+const switcher=()=>{const up=tab==='prog';return`<button class="flip" data-a="view" data-v="${up?'jour':'prog'}" aria-label="${up?'Carte':'Ligne'} : changer de vue">${ic(up?'map':'line',21)}${up?'Carte':'Ligne'}</button>`};
+
+/* ---- étape touchée sur la carte : sa carte en bas, et celles des autres étapes en glissant ---- */
+let picked=null;
+const pickOf=d=>!mapAll&&!edit&&(tab==='jour'||wideScreen.matches)&&picked?.k===id+d.date&&picked.i<d.steps.length?picked.i:-1;
+function pickCard(d,i){
+ const s=d.steps[i],l=leg(before_(d,i),s),go=stepState(d,i)==='go',way_=l?travelText(l):'';
+ return`<article class="pick"><div class="phead">${thumb(s)}<div class="txt"><h2 tabindex="-1">${esc(s.name)}</h2><span class="when">${timeChip(d,i)}<small data-sub="${i}">${esc(rowText(d,s))}</small></span>${go?`<small><b class="k eat" data-go="${i}">${leaveText(d,i)}</b>${way_?', '+way_:''}</small>`:way_?`<small>${cap(way_)}</small>`:''}</div><button class="x_" data-a="unpick" aria-label="Fermer">${ic('close',20)}</button></div>${alertLine(i)}<div class="row">${placed(s)?goLink(d,i,'big',true):`<button class="big" data-a="place" data-v="${T.days.indexOf(d)}-${i}">Placer sur la carte</button>`}<button data-a="step" data-v="${i}">La fiche</button></div></article>`;
+}
+/* centre la carte de l'étape i dans la rangée */
+function aimPick(i,smooth){const b=$('.picks'),e=b?.children[i];if(e)b.scrollTo({left:e.offsetLeft-(b.clientWidth-e.offsetWidth)/2,behavior:smooth&&!lessMotion.matches?'smooth':'instant'})}
+const lessMotion=matchMedia('(prefers-reduced-motion:reduce)');
+function paintPicks(d){const i=pickOf(d),b=$('.picks');$('.dayview').classList.toggle('picking',i>=0);b.innerHTML=i<0?'':d.steps.map((s,k)=>pickCard(d,k)).join('');if(i>=0)aimPick(i)}
+function pick(i,{focus,slide}={}){
+ const d=curDay(),open=pickOf(d)>=0;picked={k:id+d.date,i};
+ if(!open){paintPicks(d);photos();refreshAlerts(d)}else if(!slide)aimPick(i,true);
+ if(focus)$('.picks').children[i]?.querySelector('h2').focus({preventScroll:true});
+ showPin(d,i);
+}
+function unpick(){if(!picked)return;picked=null;if(!$('.dayview')||!T)return;paintPicks(curDay());showPin(curDay(),-1)}
+/* la carte au milieu de la rangée devient l'étape choisie, une fois le glissement fini */
+let slideT=0;
+document.addEventListener('scroll',e=>{const b=e.target;if(!b.classList?.contains('picks'))return;clearTimeout(slideT);slideT=setTimeout(()=>{if(!b.isConnected||!T)return;const d=curDay(),now=pickOf(d);if(now<0)return;const mid=b.scrollLeft+b.clientWidth/2,l=[...b.children].map(x=>Math.abs(x.offsetLeft+x.offsetWidth/2-mid)),i=l.indexOf(Math.min(...l));if(i>=0&&i!==now)pick(i,{slide:true})},110)},true);
+
 let lastDay='';
 function renderDay(d){
  const wide=wideScreen.matches;if(mapAll&&!wide)tab='jour';const up=tab==='prog',line=(wide||up)&&!mapAll;
  const view=[id,sel,mapAll,line,edit].join(),fresh=view!==lastDay||!$('.dayview'),kept=fresh?0:$('.pane').scrollTop;lastDay=view;
- if(!$('.dayview'))V.innerHTML=`<div class="dayview"><div class="mapbox"><div id="map"></div></div><div class="dock"><div class="mapfoot"><small>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></small><button class="round" data-a="fit" aria-label="Tout voir">${ic('full')}</button><button class="round" data-a="me" aria-label="Ma position">${ic('me')}</button></div><section class="panel"></section></div><div class="topbar"></div><div id="mapnote" role="status" hidden></div></div>`;
+ if(!$('.dayview'))V.innerHTML=`<div class="dayview"><div class="mapbox"><div id="map"></div></div><div class="dock"><div class="mapfoot"><small>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></small><button class="round" data-a="fit" aria-label="Tout voir">${ic('full')}</button><button class="round" data-a="me" aria-label="Ma position">${ic('me')}</button></div><section class="panel"></section><div class="picks" role="region" aria-label="Étapes de la journée"></div></div><div class="topbar"></div><div id="mapnote" role="status" hidden></div></div>`;
  const D=$('.dayview');D.classList.toggle('up',up&&!wide);D.classList.toggle('sorting',edit);
  $('.topbar').innerHTML=`${sampleBar()}<div class="tops">${strip(d)}${wide?'':switcher()}</div>`;notice(placing?noted:noTiles?NO_TILES:'');
  D.style.setProperty('--tops',$('.topbar').offsetHeight+'px');
@@ -86,7 +110,7 @@ function renderDay(d){
  /* la ligne dit déjà quand partir : la phrase n'y est lue que par les lecteurs d'écran */
  const lead=`<div class="lead${line&&(next||edit)?' sr':''}" id="lead" data-i="${d.date===sim?nextIndex(d):-1}" data-c="${d.date===sim?nowIndex(d):-1}"><div><div id="eyebrow"></div><h1 id="phrase"></h1><p id="where"></p></div><div id="goround"></div></div>`;
  $('.panel').innerHTML=`<div class="pane">${lead}${edit?'<h1 id="title">Organiser la journée</h1>':`${!line&&next?alertLine(l.al):''}<div id="go"></div>${extra}`}${line?`${edit?'':newsBox()}${program(d)}`:''}</div>`;
- paintLead(d);
+ paintLead(d);paintPicks(d);
  const on=$('.days .on');if(on)on.parentNode.scrollLeft=on.offsetLeft-on.parentNode.clientWidth/2+on.offsetWidth/2;
  try{drawMap(d,nextIndex(d))}catch(e){console.error(e);closeMap();notice('La carte n’a pas pu s’afficher. <button data-a="mapretry">Réessayer</button>')}
  const p=$('.pane');p.scrollTop=kept;
@@ -106,4 +130,4 @@ setInterval(tick,20000);
 /* zone qui défile : la ligne sur l'écran « Jour », la page ailleurs */
 const roller=()=>{const p=$('.pane');return p&&p.scrollHeight>p.clientHeight+1?p:null};
 const rollTop=()=>roller()?.scrollTop??scrollY,rollTo_=y=>{const p=roller();if(p)p.scrollTop=y;else scrollTo(0,y)},rollBy=y=>rollTo_(rollTop()+y);
-const dayScreen={view:(b,v)=>{tab=v;edit=false;if(v==='prog')mapAll=false;render()}};
+const dayScreen={unpick,view:(b,v)=>{tab=v;picked=null;edit=false;if(v==='prog')mapAll=false;render()}};
