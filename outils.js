@@ -59,12 +59,26 @@ function kindSheet(k){
 }
 
 /* ---- écran ---- */
-let tool='depenses',convPick={};
-const TOOLS=[['depenses','coin','Dépenses'],['liste','check','Liste'],['convert','sort','Convertir']];
+/* tool vide : l'accueil des outils, avec un aperçu de chacun. Sur grand écran, l'aperçu reste à gauche. */
+let tool='',convPick={};
+/* la phrase du haut : ce que l'on doit, sinon ce qu'il reste à préparer */
+function toolPhrase(){
+ const me=myself(),left=todos().filter(x=>!x.past&&!checks().includes(x.k)).length;
+ if(me&&folk().length>1&&bills().length){const pay=settle(balances()).filter(x=>x.from===me.uid||x.to===me.uid),n=balances()[me.uid],one=pay.length===1;
+  if(n<0)return`Tu dois ${key_('out',cash(-n))}${one?` à ${esc(whoIs(pay[0].to))}`:''}.`;if(n>0)return`${one?`${esc(whoIs(pay[0].from))} te doit`:'On te doit'} ${key_('eat',cash(n))}.`;return`Les comptes ${key_('eat','sont bons')}.`}
+ return left?`Encore ${key_('out',few(left,'une chose','choses'))} à préparer.`:`${key_('eat','Tout est prêt')}.`;
+}
+function toolCards(){
+ const l=folk(),total=bills().filter(c=>c.kind!=='remb').reduce((n,c)=>n+c.sum.eur,0),cur=convCur(),r=knownRate(cur),todo=todos().filter(x=>!x.past),done=checks(),left=todo.filter(x=>!done.includes(x.k)),on=wideScreen.matches?tool||'depenses':'';
+ const card=(k,c,t,html)=>`<section class="card_ ${c}${k===on?' on':''}"><button data-a="tool" data-v="${k}" ${k===on?'aria-current="true"':''}><span class="txt"><b>${t}</b>${html}</span></button>`;
+ return`${card('depenses','eat','Dépenses',l.length?`<strong>${cash(total)}</strong><small>${l.length>1?`à ${WORDS_[l.length]||l.length}`:'pour toi seul'}</small>`:'<small>Qui a payé quoi, et qui doit combien à qui</small>')}</section>
+ ${card('convert','in','Convertisseur',r?`<strong>${cash(20*10**digits(cur),cur,{maximumFractionDigits:0})} <i>=</i> ${cash(Math.round(20*r*100),'EUR',20*r>=10?{maximumFractionDigits:0}:{})}</strong>`:`<small>${esc(cap(curName(cur)))} en euros</small>`)}</section>
+ ${card('liste','sun','Liste',`<small>${left.length?`Il reste ${few(left.length,'une chose','choses')} à préparer`:'Tout est prêt'}</small>`)}${left.slice(0,4).map(x=>checkBox(x,done)).join('')}</section>`;
+}
 function renderTools(){
- const [html,side='']=({liste:listTool,convert:convTool}[tool]||billTool)();
- V.innerHTML=`<div class="toolbox"><section><h1>Outils</h1><div class="picker">${TOOLS.map(([k,i,t])=>`<button data-a="tool" data-v="${k}" class="${k===tool?'on':''}" ${k===tool?'aria-current="true"':''}>${ic(i,20)}${t}</button>`).join('')}</div>${html}</section>${side}</div>`;
- if(tool==='liste')count();if(tool==='convert')converter(convCur());
+ const wide=wideScreen.matches,k=tool||(wide?'depenses':''),[html,side='']=k?({liste:listTool,convert:convTool}[k]||billTool)():[];
+ V.innerHTML=`${sampleBar()}<div class="toolbox${k?' open':''}">${!k||wide?`<section class="hub"><small>Outils</small><h1>${toolPhrase()}</h1>${toolCards()}</section>`:''}${k?`<div class="tool"><section>${wide?'':`<button class="plain backto" data-a="tool" data-v="">${ic('back',20)} Outils</button>`}${html}</section>${side}</div>`:''}</div>`;
+ if(k==='liste')count();if(k==='convert')converter(convCur());
 }
 function listTool(){
  const l=todos(),done=checks(),open=$('.gonelist')?.open,show_=l=>l.map(x=>checkBox(x,done,true)).join(''),book=l.filter(x=>x.i==null),next_=book.filter(x=>!x.past),past=book.filter(x=>x.past);

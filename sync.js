@@ -70,7 +70,7 @@ const occupied=()=>busy||S.open||!!drag||!!placing;
 function apply(k,data){
  const l=local();l[k]=data.trip;if(!ls.set('trips',l))return false;
  putChecks(k,syncs()[k]||{},data.resas);
- if(k===id&&T){document.querySelector('#toast')?.remove();T=structuredClone(data.trip);if(!T.days.some(d=>d.date===sel))sel=T.days[0].date;const y=scrollY;render();scrollTo(0,y)}else if(!T)home();
+ if(k===id&&T){document.querySelector('#toast')?.remove();T=structuredClone(data.trip);if(!T.days.some(d=>d.date===sel))sel=T.days[0].date;const y=rollTop();render();rollTo_(y)}else if(!T)home();
  return true;
 }
 /* à appeler après toute modification locale */

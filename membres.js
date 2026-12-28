@@ -125,7 +125,7 @@ Object.assign(groupActions,{
  leavegroup:leaveGroup,qr:qrSheet,
  kick:(b,v)=>{const m=crew().find(x=>x.uid===v);if(!m)return;const name=labelOf(m);if(confirm(`Retirer ${name} du voyage ? L’ancien lien ne marchera plus. Les autres membres de la liste passent au nouveau tout seuls. ${name} garde sa copie actuelle.`))renew(id,v,`${name} ne reçoit plus le voyage. Le lien a changé.`)},
  newlink:()=>{if(confirm('Changer le lien ? L’ancien ne marchera plus. Les membres de la liste passent au nouveau tout seuls ; quelqu’un qui n’y est pas devra recevoir le nouveau lien.'))renew(id,null,'Le lien a changé.')},
- newsok:()=>{upToDate(id);const y=scrollY;render();scrollTo(0,y)},
+ newsok:()=>{upToDate(id);const y=rollTop();render();rollTo_(y)},
  newsall:()=>{S.innerHTML=`<h2 tabindex="-1" autofocus>Depuis ta dernière visite</h2>${newsLines(news(id),99)}<button class="big" data-a="newsclose">C’est vu</button>`;S.staying=null;S.showModal();S.scrollTop=0},
  newsclose:()=>{S.close();upToDate(id);render()}
 });

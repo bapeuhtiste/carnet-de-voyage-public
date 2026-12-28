@@ -105,7 +105,7 @@ async function measureDay(d){
    refreshAlerts(d);drawLegs()}catch{if(!navigator.onLine)return}
   await new Promise(r=>setTimeout(r,1000));
  }
- if(me===run){await measureTown(d);if(me!==run)return;lineStatus(d);lastRide(d);const y=lastNight();if(y&&tab==='jour')lastRide(y)}
+ if(me===run){await measureTown(d);if(me!==run)return;lineStatus(d);lastRide(d);const y=lastNight();if(y&&onDay())lastRide(y)}
 }
 
 /* mentions des sources ; celles de TfL seulement pour un voyage à Londres */
@@ -166,14 +166,14 @@ function alertsOf(d){
 /* met à jour les alertes, les horaires et les points des jours sans tout redessiner */
 function refreshAlerts(d){
  const l=alertsOf(d),box=$('#alerts');if(box)box.innerHTML=alertBox(d,l);
- V.querySelectorAll('[data-al]').forEach(p=>{const w=l.filter(x=>x.i===+p.dataset.al);p.hidden=!w.length;p.innerHTML=w.length?ic('alert',16)+' '+w.map(x=>esc(x.t)).join('<br>')+(tab!=='jour'&&!edit&&w.some(x=>x.late)&&movable(d).length>1?'<button data-a="opt">Voir d’autres ordres</button>':''):''});
+ V.querySelectorAll('[data-al]').forEach(p=>{const w=l.filter(x=>x.i===+p.dataset.al);p.hidden=!w.length;p.innerHTML=w.length?ic('alert',16)+' '+w.map(x=>esc(x.t)).join('<br>')+(!edit&&w.some(x=>x.late)&&movable(d).length>1?'<button data-a="opt">Voir d’autres ordres</button>':''):''});
  paintReturn(d);
  const go=$('#deptxt');if(go)go.innerHTML=departText(d);
  const sum=$('#total');if(sum)sum.textContent=dayTotal(d);
  {const t=schedule(d);V.querySelectorAll('[data-at]').forEach(x=>{if(d.steps[+x.dataset.at])x.innerHTML=startAt(d,+x.dataset.at,t)})}
- V.querySelectorAll('[data-sub]').forEach(x=>{const s=d.steps[+x.dataset.sub];if(s)x.textContent=subText(d,s)});
+ V.querySelectorAll('[data-sub]').forEach(x=>{const s=d.steps[+x.dataset.sub];if(s)x.textContent=rowText(d,s)});
  V.querySelectorAll('.days [data-a=day],.dlist [data-a=openday]').forEach(b=>{const x=T.days.find(y=>y.date===b.dataset.v),e=b.querySelector('em');if(!x)return;const bad=alertsOf(x).length>0;if(bad&&!e)b.insertAdjacentHTML('beforeend','<em title="Alerte ce jour"></em>');else if(!bad&&e)e.remove()});
- if(tab==='jour')tick();
+ if(onDay())tick();
 }
 function alertBox(d,l){
  const now=d.date===iso(new Date())&&lineNews.at>Date.now()-18e5?lineNews.list:[],all=[...now,...l.filter(x=>x.i==null).map(x=>x.t)];

@@ -4,7 +4,7 @@ const ls={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{re
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const day_=s=>new Date(s+'T12:00'),add=(s,n)=>{const d=day_(s);d.setDate(d.getDate()+n);return iso(d)};
 const fr=(s,o={weekday:'long',day:'numeric',month:'long'})=>day_(s).toLocaleDateString('fr-FR',o).replace(/(^|\s)1(?=\s|$)/,'$11er');
-const cats=['Visite','Musée','Activité','Restaurant','Pause','Transport','Hôtel','Logement'],colors=['#b8382d','#2f4a7a','#8a5a00','#0b7285','#8f2f6b'];
+const cats=['Visite','Musée','Activité','Restaurant','Pause','Transport','Hôtel','Logement'],colors=['#e8432f','#2f5bf0','#c77700','#0f8a5f','#b03a9b'];
 let published={},T=null,id='',secret=null,tab='jour',sel='',edit=false,sim=iso(new Date());
 const local=()=>ls.get('trips',{});
 const save=()=>{if(guest())T.sample='essai';if(syncs()[id])ensureIds(T);keepVersion(id);const l=local();l[id]=T;ls.set('trips',l);touched()};
@@ -25,7 +25,10 @@ async function paint(el,u,full){
  loadPic(u).then(ok=>{if(ok&&!sharp)put(u)});if(!('big' in el.dataset)&&box.height<150)return;
  for(const x of sharper(u,box,full)){if(!el.isConnected)return;if(await loadPic(x)){sharp=true;return put(x)}}
 }
-function photos(){document.querySelectorAll('[data-p]').forEach(el=>paint(el,el.dataset.p));document.querySelectorAll('[data-w]').forEach(async el=>{const w=await wiki(el.dataset.w);paint(el,w?.thumbnail?.source,w?.originalimage)})}
+const portray=async el=>{if(el.dataset.p)return paint(el,el.dataset.p);const w=await wiki(el.dataset.w);paint(el,w?.thumbnail?.source,w?.originalimage)};
+/* les bandes de photos d'un long voyage se chargent quand elles approchent de l'écran */
+const soonSeen=new IntersectionObserver(l=>{for(const x of l)if(x.isIntersecting){soonSeen.unobserve(x.target);portray(x.target)}},{rootMargin:'400px'});
+function photos(){document.querySelectorAll('[data-p],[data-w]').forEach(el=>el.closest('.strip')?soonSeen.observe(el):portray(el))}
 
 /* copie sur l'appareil les voyages publiés, pour qu'ils restent là s'ils sont retirés du site */
 function keepCopies(){const l=local(),missing=Object.keys(published).filter(k=>!l[k]);if(!missing.length)return;for(const k of missing)l[k]=published[k];ls.set('trips',l)}
@@ -34,7 +37,7 @@ const changed=()=>JSON.stringify(local()[id])!==JSON.stringify(published[id]);
 async function open_(k){
  if(locked()&&!local()[k]?.sample)return home();
  ls.set('last',k);id=k;T=structuredClone(local()[k]||published[k]);secret=null;edit=false;tab='jour';mapAll=false;
- sim=iso(new Date());sel=(T.days.find(d=>d.date===sim)||T.days[0]).date;
+ sim=iso(new Date());sel=(T.days.find(d=>d.date===sim)||T.days[0]).date;lastDay='';
  const p=ls.get('pw-'+id);if(T.secret&&p)try{await unlock(p)}catch{}
  if(!ls.get('vu-'+k,0))upToDate(k);catching.add(k);syncState='';render();scrollTo(0,0);syncNow(id);openStream();
 }
@@ -198,7 +201,7 @@ function stepForm(d,s,wish=false){
   if(!into.includes(o))later_?into.push(o):insert(into,o);if(later_)wishFields(o);
   if(old&&!later_&&checks().includes(old))recheck(k=>k===old?resa(to,o):k);
   if(!later_)sel=to.date;save();render();if(later_&&!wish)toast(`« ${o.name} » est dans tes envies.`);
-  if(moved&&!geo.address){const k=id;busy++;try{await locate(o,to)}finally{busy--}if(k!==id)return;save();if(tab!=='voyage'||later_)render()}
+  if(moved&&!geo.address){const k=id;busy++;try{await locate(o,to)}finally{busy--}if(k!==id)return;save();render()}
  },s&&!wish?'<button type="button" class="ghost danger" data-a="del">Supprimer l’étape</button>':'');
  S.current={d,s};if(s&&placed(s))pickMap(d,s);
  const F=S.querySelector('form'),dur=F.elements.duration,est=()=>{const m=guessStay({name:F.elements.name.value,cat:F.elements.cat.value});dur.dataset.est=m;dur.placeholder='environ '+mins(m);dur.closest('.field').hidden=!m&&!dur.value};F.addEventListener('input',est);F.addEventListener('click',est);est();
@@ -211,8 +214,8 @@ function pickMap(d,s){
  try{const m=pickM=L.map(box,{fadeAnimation:false,zoomControl:false,scrollWheelZoom:false});m.attributionControl.setPrefix(false);const near=d.steps.filter(x=>placed(x)&&km(x,s)<15&&x.name!==s.name);
   m.fitBounds([at(s),...near.map(at)],{padding:[34,34],maxZoom:15,animate:false});
   softTiles({attribution:'© OpenStreetMap',maxZoom:19}).addTo(m);
-  near.forEach(x=>L.circleMarker(at(x),{radius:7,color:'#fff',weight:2,fillColor:'#6d7290',fillOpacity:1,interactive:false}).addTo(m));
-  L.circleMarker(at(s),{radius:12,color:'#fff',weight:4,fillColor:colors[0],fillOpacity:1,interactive:false}).addTo(m)}catch(e){console.warn(e);box.hidden=true}
+  near.forEach(x=>L.circleMarker(at(x),{radius:7,color:'#fff',weight:2,fillColor:'#7f8f80',fillOpacity:1,interactive:false}).addTo(m));
+  L.circleMarker(at(s),{radius:12,color:'#fff',weight:4,fillColor:TYPES[typeOf(s)][1],fillOpacity:1,interactive:false}).addTo(m)}catch(e){console.warn(e);box.hidden=true}
 }
 S.addEventListener('close',()=>{if(!S.open){pickM?.remove();pickM=null}});
 function duplicate(v){
@@ -238,14 +241,14 @@ async function offline(){
 /* glisser une étape : elle suit le doigt, et la place visée est celle de la ligne la plus proche en hauteur */
 document.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-h]');if(!h||drag)return;e.preventDefault();
  const cards=[...V.querySelectorAll('.stop,.place')].map(x=>x.closest('.item')),card=cards[+h.dataset.h];card.classList.add('dragging');h.setPointerCapture(e.pointerId);
- drag={from:+h.dataset.h,to:+h.dataset.h,card,x:e.clientX,y:e.clientY+scrollY,mids:cards.map(x=>{const q=x.getBoundingClientRect();return q.top+scrollY+q.height/2}),cards}});
+ drag={from:+h.dataset.h,to:+h.dataset.h,card,x:e.clientX,y:e.clientY+rollTop(),mids:cards.map(x=>{const q=x.getBoundingClientRect();return q.top+rollTop()+q.height/2}),cards}});
 document.addEventListener('pointermove',e=>{if(!drag)return;
  const chip=document.elementsFromPoint(e.clientX,e.clientY).map(x=>x.closest('.days [data-a=day],.dlist [data-a=openday]')).find(Boolean);V.querySelectorAll('.target,.over').forEach(x=>x.classList.remove('target','over'));
  drag.day=chip&&chip.dataset.v!==(T.days.find(x=>x.date===sel)||T.days[0]).date?chip.dataset.v:'';if(drag.day)chip.classList.add('target');
  if(chip)drag.to=drag.from;
- else{if(e.clientY<110)scrollBy(0,-14);else if(e.clientY>innerHeight-110)scrollBy(0,14);
-  const y=e.clientY+scrollY,m=drag.mids;drag.to=m.reduce((b,v,k)=>Math.abs(v-y)<Math.abs(m[b]-y)?k:b,drag.from);if(drag.to!==drag.from)drag.cards[drag.to].classList.add('over')}
- drag.card.style.transform=`translate(${e.clientX-drag.x}px,${e.clientY+scrollY-drag.y}px)`});
+ else{const q=roller()?.getBoundingClientRect(),hi=q?q.top+60:110,lo=q?q.bottom-70:innerHeight-110;if(e.clientY<hi)rollBy(-14);else if(e.clientY>lo)rollBy(14);
+  const y=e.clientY+rollTop(),m=drag.mids;drag.to=m.reduce((b,v,k)=>Math.abs(v-y)<Math.abs(m[b]-y)?k:b,drag.from);if(drag.to!==drag.from)drag.cards[drag.to].classList.add('over')}
+ drag.card.style.transform=`translate(${e.clientX-drag.x}px,${e.clientY+rollTop()-drag.y}px)`});
 /* déplace une étape vers un autre jour, avec annulation */
 function moveDay(d,i,date){
  const to=T.days.find(x=>x.date===date),before=structuredClone(T.days),marks=checks(),[s]=d.steps.splice(i,1),old=resa(d,s);
@@ -255,7 +258,7 @@ function moveDay(d,i,date){
 const drop=cancel=>{if(!drag)return;const{from,to,card,day}=drag;drag=null;card.classList.remove('dragging');card.style.transform='';
  const d=T.days.find(x=>x.date===sel)||T.days[0];
  if(!cancel&&day)return moveDay(d,from,day);
- const y=scrollY;if(cancel||from===to){render();return scrollTo(0,y)}
+ const y=rollTop();if(cancel||from===to){render();return rollTo_(y)}
  /* « Matin », « Puis »… restent à leur place dans la journée, sauf si une étape à heure fixe est franchie */
  const before=structuredClone(T.days),loose=x=>LOOSE.test(norm(x.time)),was=d.steps.map(x=>loose(x)?x.time:null),s=d.steps[from];
  d.steps.splice(to,0,...d.steps.splice(from,1));if(d.steps.every((x,i)=>loose(x)===(was[i]!=null)))d.steps.forEach((x,i)=>{if(was[i]!=null)x.time=was[i]});
@@ -309,7 +312,7 @@ async function receive(){
 
 const move=(a,i,j)=>{if(j>=0&&j<a.length){[a[i],a[j]]=[a[j],a[i]];save();render()}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v,d=T&&(T.days.find(x=>x.date===sel)||T.days[0]);if(accountFirst(a))return;
- ({home,new:newTrip,open:()=>open_(v),close:()=>S.close(),tab:()=>{tab=v;edit=false;render();scrollTo(0,0)},day:()=>{sel=v;mapAll=false;render()},mode:()=>{edit=!edit;render()},
+ ({home,new:newTrip,open:()=>open_(v),close:()=>S.close(),tab:()=>{const again=onDay();tab=v;edit=false;if(v==='jour'){mapAll=false;lastDay='';/* un second appui ramène à aujourd'hui */if(again&&T.days.some(x=>x.date===today_()))sel=today_()}if(v==='outils')tool='';render();scrollTo(0,0)},day:()=>{sel=v;mapAll=false;render()},mode:()=>{edit=!edit;tab='prog';render()},
  step:()=>edit?stepForm(d,d.steps[+v]):sheet(d,+v),add:()=>stepForm(d),edit:()=>{S.close();stepForm(d,d.steps[+v])},
  del:()=>{{const before=structuredClone(T.days);d.steps.splice(d.steps.indexOf(S.current.s),1);S.close();save();render();toast('Étape supprimée.',before)}},
  up:()=>move(d.steps,+v,+v-1),down:()=>move(d.steps,+v,+v+1),
@@ -329,7 +332,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  mapActions[a]?.(b,v);groupActions[a]?.(b,v);accountActions[a]?.(b,v);historyActions[a]?.(b,v);placeActions[a]?.(b,v);wishActions[a]?.(b,v);ideaActions[a]?.(b,v);cityActions[a]?.(b,v);dayActions[a]?.(b,v);orderActions[a]?.(b,v);viewActions[a]?.(b,v);toolActions[a]?.(b,v);
 });
 document.addEventListener('change',e=>{const t=e.target;
- if(t.dataset.k&&T){const k=t.dataset.k,l=checks().filter(x=>x!==k);if(t.checked)l.push(k);ls.set('check-'+id,l);count();touched();if(k.startsWith('resa|')&&tab!=='jour'){const y=scrollY;render();scrollTo(0,y)}}});
+ if(t.dataset.k&&T){const k=t.dataset.k,l=checks().filter(x=>x!==k);if(t.checked)l.push(k);ls.set('check-'+id,l);count();touched();if(k.startsWith('resa|')||tab==='outils'&&(!tool||wideScreen.matches)){const y=scrollY;render();scrollTo(0,y)}}});
 (async()=>{
  if(document.readyState==='loading')await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{once:true}));
  try{const list=await (await fetch('voyages.json',{cache:'no-cache'})).json();
@@ -342,5 +345,5 @@ document.addEventListener('change',e=>{const t=e.target;
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 navigator.storage?.persist?.().catch(()=>{});
 /* retour dans l'outil : heure, « à suivre » et jour courant à jour */
-document.addEventListener('visibilitychange',()=>{if(document.hidden||!T||S.open||edit||drag||tab==='carte')return;
- const now=iso(new Date());if(now!==sim){if(sel===sim&&T.days.some(d=>d.date===now))sel=now}const y=scrollY;render();scrollTo(0,y)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!T||S.open||edit||drag||placing)return;
+ const now=iso(new Date());if(now!==sim){if(sel===sim&&T.days.some(d=>d.date===now))sel=now}const y=rollTop();render();rollTo_(y)});

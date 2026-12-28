@@ -58,7 +58,7 @@ async function hoursDay(d,again=true){
   const todo=d.steps.filter(wanted).filter(old);if(!todo.length)return;
   await findHours(todo);if(todo.some(s=>hoursOf(s)?.h)){await loadHours();await zone(todo[0])}
   if(me===hoursRun&&T===trip)refreshAlerts(d);
- }catch(e){console.warn('horaires',e);if(again&&navigator.onLine)setTimeout(()=>{if(me===hoursRun&&T===trip&&tab!=='carte')hoursDay(d,false)},15000)}
+ }catch(e){console.warn('horaires',e);if(again&&navigator.onLine)setTimeout(()=>{if(me===hoursRun&&T===trip&&onDay())hoursDay(d,false)},15000)}
 }
 /* arrivée estimée d'après l'enchaînement de la journée : trop tard pour un lieu qui ferme ? */
 function tooLate(d,s,i,l,when){
