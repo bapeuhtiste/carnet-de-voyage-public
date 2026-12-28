@@ -15,9 +15,6 @@ const OUTSIDE=/releve de la garde|big ben|\bpont\b|bridge|\bplace\b|square|circu
 const typeOf=s=>s.cat==='Restaurant'||s.meal&&s.cat==='Pause'?'eat':['Transport','Hôtel','Logement'].includes(s.cat)?'move':s.lieu==='Intérieur'?'in':s.lieu==='Extérieur'?'out':s.cat==='Musée'?'in':s.cat==='Pause'?'out':!OUTSIDE.test(norm(s.name))&&INSIDE.test(norm(s.name))?'in':'out';
 /* un nom long prend une taille plus petite */
 const sized=n=>n.length>44?'xlong':n.length>=22?'long':'';
-/* verre dépoli, ou panneaux opaques si l'appareil peine */
-const glassy=()=>document.documentElement.classList.toggle('opaque',!ls.get('verre',true));glassy();
-const glassRow=()=>lineBtn('glass','full','Panneaux transparents',ls.get('verre',true)?'Activés. Désactive-les si la carte n’est pas fluide.':'Désactivés');
 const cover=t=>t.days.flatMap(d=>d.steps).find(pic);
 
 /* heure de début estimée de chaque étape, en minutes */
@@ -44,7 +41,7 @@ function departText(d){
 }
 /* journée dont la première étape est déjà le départ de l'hôtel */
 const bedFirst=d=>!!d.steps[1]&&sleeps(d.steps[0])&&!!leaving(d);
-const startRow=d=>leaving(d)?`<div class="start"><button class="dep" ${bedFirst(d)&&placed(d.steps[0])?'data-a="step" data-v="0"':'data-a="hotel"'}><span class="thumb move">${ic('bed',24)}</span><span class="txt" id="deptxt">${departText(d)}</span></button><label class="arrive"><span>${(x=>ahead(x)?'Heure du décollage':x?.cat==='Transport'?'Heure du premier trajet':'J’arrive à la première activité à')(d.steps[firstOf(d.steps)])}</span><input type="time" id="arrive" value="${fixedTime(d,firstOf(d.steps))}"></label></div>`:'';
+const startRow=d=>leaving(d)?`<div class="start st ${legState(d,firstOf(d.steps))==='done'?'gone done':''} a-none b-${seg(d,bedFirst(d)?1:0)}"><i class="dot"></i><button class="dep" ${bedFirst(d)&&placed(d.steps[0])?'data-a="step" data-v="0"':'data-a="hotel"'}><span class="txt" id="deptxt">${departText(d)}</span><span class="thumb move rond">${ic('bed',24)}</span></button><label class="arrive"><span>${(x=>ahead(x)?'Heure du décollage':x?.cat==='Transport'?'Heure du premier trajet':'J’arrive à la première activité à')(d.steps[firstOf(d.steps)])}</span><input type="time" id="arrive" value="${fixedTime(d,firstOf(d.steps))}"></label></div>`:'';
 /* sans tout redessiner : sur iPhone, l'heure change pendant que la molette tourne */
 document.addEventListener('change',e=>{if(e.target.id!=='arrive'||!T)return;const d=T.days.find(x=>x.date===sel)||T.days[0],s=d.steps[firstOf(d.steps)],v=e.target.value;if(!s)return;
  if(hour(s))s.time=v||'Matin';else if(v)d.start=v;else delete d.start;save();refreshAlerts(d)});
@@ -59,7 +56,7 @@ function openText(d,s){const l=slots(hoursOf(s)?.h,d.date,s);return!l?'':!l.leng
 /* heure de début à côté de chaque étape : choisie, ou estimée d'après les trajets et le temps sur place */
 const startAt=(d,i,t=schedule(d))=>{const f=fixedTime(d,i);return f?`<b>${f}</b>`:`<small>vers</small> ${clock(Math.round(t[i]/5)*5%1440)}`};
 const subText=(d,s)=>[hour(s)?'':s.time,stayText(s),openText(d,s)].filter(Boolean).map((x,i)=>i?x[0].toLowerCase()+x.slice(1):x[0].toUpperCase()+x.slice(1)).join(', ');
-const goLink=(d,i,c='')=>{const s=d.steps[i],l=leg(before_(d,i),s);return`<a class="btn big ${c}" target="_blank" rel="noopener" href="${goto_(s,GMODE[l?.mode]||'transit')}"><span>Y aller${l?', '+travelText(l):''}</span>${ic('out',20)}</a>`};
+const goLink=(d,i,c='')=>{const s=d.steps[i],l=leg(before_(d,i),s);return`<a class="btn ${c||'big'}" target="_blank" rel="noopener" href="${goto_(s,GMODE[l?.mode]||'transit')}"><span>Y aller${l?', '+travelText(l):''}</span>${ic('out',20)}</a>`};
 const alertLine=i=>`<p class="warn" data-al="${i}" hidden></p>`;
 const bookLine=(d,s,done)=>s.booking&&(done.includes(resa(d,s))||d.date>=today_())?`<span class="todo${done.includes(resa(d,s))?' ok':''}">${ic(done.includes(resa(d,s))?'check':'ticket',16)} ${esc(s.booking)}</span>`:'';
 
@@ -67,11 +64,11 @@ const bookLine=(d,s,done)=>s.booking&&(done.includes(resa(d,s))||d.date>=today_(
 let lastView='';
 const TABS=[['jour','day','Jour'],['voyage','map','Voyage'],['outils','tools','Outils']];
 function render(){
- if(tab==='carte')tab='jour';if(!onDay())closeMap();else if(wideScreen.matches&&!edit)tab=tab||'jour';placing=null;sim=today_();
+ if(tab==='carte')tab='jour';if(!onDay())closeMap();placing=null;sim=today_();
  /* fondu seulement quand on change d'écran ou de jour, pas à chaque mise à jour */
  const view=[tab,sel,edit].join();if(view!==lastView){lastView=view;V.classList.remove('enter');void V.offsetWidth;V.classList.add('enter')}
  const d=T.days.find(x=>x.date===sel)||T.days[0],here=onDay()?'jour':tab;document.body.dataset.tab=tab;
- N.innerHTML=TABS.map(([k,i,l])=>`<button data-a="tab" data-v="${k}" class="${k===here?'on':''}" ${k===here?'aria-current="page"':''}>${ic(i,24)}${l}</button>`).join('');
+ N.innerHTML=TABS.map(([k,i,l])=>`<button data-a="tab" data-v="${k}" class="${k===here?'on':''}" ${k===here?'aria-current="page"':''}>${ic(i,24)}${l}</button>`).join('')+swapButton();
  if(tab==='outils')return run++,renderTools();
  if(onDay())renderDay(d);else renderTrip(d);
  photos();refreshAlerts(d);weather(d);
@@ -133,7 +130,7 @@ function home(){
   return`<button class="trip${big?'':' row'}" data-a="open" data-v="${esc(k)}"><span class="cover" ${s?.photo?`data-p="${esc(s.photo.u)}"`:`data-w="${esc(s?.name||t.city||t.country||t.name)}" ${big?'data-big':''}`}>${ic('site',big?56:26)}</span><span class="txt"><b>${esc(t.name)}</b><small>${range(t)}</small>${over&&!(SYNC&&shared(k))?'':`<small class="${over?'':n>0?'':'live'}">${[over?'':n>0?`Départ dans ${n} jour${n>1?'s':''}`:'En cours',SYNC&&shared(k)?over?'Voyage à plusieurs':'voyage à plusieurs':''].filter(Boolean).join(', ')}</small>`}</span></button>`};
  const old=list.filter(([,t])=>t.days.at(-1).date<now),next=list.slice(0,list.length-old.length),cards=next.map(card).join('')+(ACCOUNTS?waitingCards():'');
  const keep=`<div class="two"><button data-a="backup">${ic('save',20)} Sauvegarder</button><button data-a="restore">${ic('load',20)} Importer</button></div>`;
- V.innerHTML=`<div class="homepage home"><header><small>Mes voyages</small><h1>${homePhrase(next)}</h1></header><div class="trips">${welcomeCard()}${cards||(old.length?'<p class="sub">Aucun voyage à venir.</p>':`<p class="sub">${account()&&!account().base?'Récupération de tes voyages…':'Aucun voyage pour l’instant. Crée le premier.'}</p>`)}${old.length?`<h2>Voyages passés</h2>${old.map(x=>card(x,1)).join('')}`:''}</div><div class="actions"><button class="big" data-a="new">${ic('more')} Créer un voyage</button>${list.length?'':sampleButton()}${SYNC?`<button class="wide" data-a="join">${ic('people',20)} Rejoindre un voyage</button>`:''}${askAccount()?'':accountLine()}${installRow()}${glassRow()}${account()?`<details class="more"><summary>Sauvegarde sur cet appareil</summary><p><small>Tes voyages sont déjà dans ton compte. Un fichier te donne une copie de plus.</small></p>${keep}</details>`:`${keep}<p id="saved"><small>${!mine?'Tes voyages sont enregistrés sur cet appareil.':late?'Tes voyages ne sont que sur cet appareil. Garde une copie : Safari peut les effacer si tu n’ouvres pas le site pendant longtemps.':`Dernière sauvegarde : ${fr(last)}.`}</small></p>`}</div></div>`;
+ V.innerHTML=`<div class="homepage home"><header><small>Mes voyages</small><h1>${homePhrase(next)}</h1></header><div class="trips">${welcomeCard()}${cards||(old.length?'<p class="sub">Aucun voyage à venir.</p>':`<p class="sub">${account()&&!account().base?'Récupération de tes voyages…':'Aucun voyage pour l’instant. Crée le premier.'}</p>`)}${old.length?`<h2>Voyages passés</h2>${old.map(x=>card(x,1)).join('')}`:''}</div><div class="actions"><button class="big" data-a="new">${ic('more')} Créer un voyage</button>${list.length?'':sampleButton()}${SYNC?`<button class="wide" data-a="join">${ic('people',20)} Rejoindre un voyage</button>`:''}${askAccount()?'':accountLine()}${installRow()}${swapLine()}${account()?`<details class="more"><summary>Sauvegarde sur cet appareil</summary><p><small>Tes voyages sont déjà dans ton compte. Un fichier te donne une copie de plus.</small></p>${keep}</details>`:`${keep}<p id="saved"><small>${!mine?'Tes voyages sont enregistrés sur cet appareil.':late?'Tes voyages ne sont que sur cet appareil. Garde une copie : Safari peut les effacer si tu n’ouvres pas le site pendant longtemps.':`Dernière sauvegarde : ${fr(last)}.`}</small></p>`}</div></div>`;
  photos();
 }
 
@@ -169,6 +166,5 @@ function hotelForm(){
 const viewActions={
  openday:(b,v)=>{sel=v;edit=false;tab='prog';mapAll=false;lastDay='';render();scrollTo(0,0)},
  hotel:hotelForm,moves:movesForm,stay:changeStay,organize:()=>{tab='prog';edit=true;mapAll=false;render();scrollTo(0,0)},
- toprep:()=>{tab='outils';tool='liste';render();scrollTo(0,0)},...dayScreen,
- glass:()=>{ls.set('verre',!ls.get('verre',true));glassy();T?render():home()}
+ toprep:()=>{tab='outils';tool='liste';render();scrollTo(0,0)},...dayScreen
 };

@@ -1,0 +1,275 @@
+/* Comptes (Firebase Authentication), masqués tant que AUTH_KEY est vide.
+   Les voyages sont chiffrés avant l'envoi. La clé du compte est dans la base, elle-même chiffrée ;
+   ce qui l'ouvre est rangé à part, dans la fiche du service de connexion. La base seule ne permet donc de rien lire, et un mot de
+   passe changé par e-mail permet toujours de tout retrouver. Qui gère tout le projet (base et connexion) pourrait réunir les deux. */
+const ACCOUNTS=!!SYNC&&typeof AUTH_KEY==='string'&&!!AUTH_KEY;
+const account=()=>ACCOUNTS?ls.get('compte',null):null,setAccount=x=>x?ls.set('compte',x):localStorage.removeItem('compte');
+const PWMIN=10,enc_=s=>new TextEncoder().encode(s);
+let idToken=null,vaultRun=0,vaultTimer,vaultAt=0,vaultState='';
+
+/* ---- clés ---- */
+/* les premiers comptes envoyaient une empreinte du mot de passe et avaient un code de secours : de quoi les ouvrir une dernière fois */
+async function subKey(raw,info,n=32){const k=await crypto.subtle.importKey('raw',raw,'HKDF',false,['deriveBits']);return new Uint8Array(await crypto.subtle.deriveBits({name:'HKDF',hash:'SHA-256',salt:new Uint8Array(32),info:enc_('carnet '+info)},k,n*8))}
+async function fromPassword(email,pw){
+ const k=await crypto.subtle.importKey('raw',enc_(pw.normalize('NFKC')),'PBKDF2',false,['deriveBits']);
+ const m=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:enc_('carnet-de-voyage|'+email)},k,256);
+ return{auth:b64(await subKey(m,'connexion')),wrap:b64(await subKey(m,'coffre'))};
+}
+const cleanCode=s=>String(s).toUpperCase().replace(/O/g,'0').replace(/[IL]/g,'1').replace(/[^0-9A-Z]/g,'');
+async function fromCode(code){const r=enc_(cleanCode(code));return{id:[...await subKey(r,'adresse',16)].map(x=>x.toString(16).padStart(2,'0')).join('')}}
+const PLAIN='k:',SPLIT='d:',box_=c=>({id:'coffre-'+c.uid,key:c.ak});
+
+/* ---- échanges ---- */
+async function timed_(url,o){const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);try{return await fetch(url,{...o,signal:c.signal,cache:'no-store'})}finally{clearTimeout(t)}}
+async function authCall(what,body){
+ const r=await timed_(`https://identitytoolkit.googleapis.com/v1/accounts:${what}?key=${AUTH_KEY}`,{method:'POST',headers:{'content-type':'application/json','x-firebase-locale':'fr'},body:JSON.stringify(body)}),j=await r.json().catch(()=>({}));
+ if(!r.ok)throw Object.assign(Error(String(j.error?.message||r.status)),{auth:true});return j;
+}
+const keepToken=j=>{idToken={v:j.idToken||j.id_token,until:Date.now()+((+(j.expiresIn||j.expires_in)||3600)-120)*1e3}};
+async function token(){
+ if(idToken&&idToken.until>Date.now())return idToken.v;const c=account();if(!c||c.out)throw Error('déconnecté');
+ const r=await timed_('https://securetoken.googleapis.com/v1/token?key='+AUTH_KEY,{method:'POST',body:new URLSearchParams({grant_type:'refresh_token',refresh_token:c.rt})}),j=await r.json().catch(()=>({}));
+ if(!r.ok){if(/TOKEN_EXPIRED|USER_|INVALID_REFRESH|INVALID_GRANT/.test(j.error?.message)&&account()?.rt===c.rt){setAccount({...account(),out:true});if(!occupied())redraw()}throw Error(j.error?.message||r.status)}
+ const now=account();if(now?.uid===c.uid)setAccount({...now,rt:j.refresh_token||c.rt});keepToken(j);return idToken.v;
+}
+async function data_(path,body,method=body?'PUT':'GET'){
+ const u=new URL(SYNC);u.pathname='/'+path+'.json';u.searchParams.set('auth',await token());
+ return timed_(u,{method,body:body&&JSON.stringify(body)});
+}
+const must=async p=>{const r=await p;if(!r.ok)throw Error('base '+r.status);return r.json()};
+const WHY=[[/EMAIL_EXISTS/,'Un compte existe déjà avec cet e-mail. Connecte-toi.'],[/INVALID_LOGIN|EMAIL_NOT_FOUND|INVALID_PASSWORD/,'E-mail ou mot de passe incorrect.'],[/TOO_MANY/,'Trop d’essais. Attends quelques minutes.'],[/INVALID_EMAIL/,'Cet e-mail n’est pas valide.'],[/WEAK_PASSWORD/,'Ce mot de passe est trop simple.'],[/USER_DISABLED/,'Ce compte est bloqué.']];
+const whyNot=e=>e.say||WHY.find(([r])=>r.test(e.message))?.[1]||'Impossible pour le moment. Vérifie ta connexion.';
+const refuse=t=>Object.assign(Error(t),{say:t});
+
+/* ---- clé du compte, en deux endroits ---- */
+/* l'ouvreur est calculé à partir de la clé : deux appareils qui font la mise à jour en même temps écrivent la même chose */
+const opener=async ak=>b64(await subKey(un64(ak),'ouvreur')),keyBox=(uid,key)=>({id:'cle-'+uid,key});
+const heldOpener=async()=>(await authCall('lookup',{idToken:await token()})).users?.[0]?.displayName||'';
+/* range l'ouvreur, vérifie qu'il est bien enregistré, puis seulement renvoie la clé enfermée */
+async function splitKey(uid,ak){
+ const o=await opener(ak);if(await heldOpener()!==o){await authCall('update',{idToken:await token(),displayName:o,returnSecureToken:false});if(await heldOpener()!==o)throw Error('ouvreur non enregistré')}
+ const p=SPLIT+await seal(keyBox(uid,o),{ak});if((await openBox(keyBox(uid,o),p.slice(SPLIT.length))).ak!==ak)throw Error('clé illisible');return p;
+}
+/* à chaque lancement : enferme une clé encore lisible dans la base, ou répare un ouvreur perdu */
+let guarded='',guarding=null;
+async function guardKey(){
+ const c=account();if(!c||c.out||guarded===c.uid)return;const at=`users/${c.uid}/key`,k=await must(data_(at));if(!k)return;
+ if(k.p?.startsWith(PLAIN)){if(k.p.slice(PLAIN.length)!==c.ak)return}
+ else if(k.p?.startsWith(SPLIT)){const o=await opener(c.ak);let same_=false;try{same_=(await openBox(keyBox(c.uid,o),k.p.slice(SPLIT.length))).ak===c.ak}catch{}if(!same_)return;if(await heldOpener()===o){guarded=c.uid;return}}
+ else return;
+ const p=await splitKey(c.uid,c.ak);if(account()?.uid!==c.uid)return;await must(data_(at,{p}));guarded=c.uid;
+}
+const guard=()=>guarding??=guardKey().catch(e=>console.warn('clé',e)).finally(()=>{guarding=null});
+
+/* ---- compte ---- */
+const EMPTY=()=>({trips:{},checks:{},name:''});
+async function createKeys(uid){
+ const ak=b64(crypto.getRandomValues(new Uint8Array(32))),v=EMPTY(),p=await splitKey(uid,ak);
+ await must(data_(`users/${uid}`,{key:{p},vault:{d:await seal({id:'coffre-'+uid,key:ak},v),n:1}}));
+ return{ak,n:1,base:v};
+}
+let trialKept=0;
+/* ouvre la session ; même compte qu'avant : on garde le dernier état commun, pour ne rien faire réapparaître */
+function openAccount(j,email,k){const old=account();if(!old)trialKept=endTrial();setAccount({uid:j.localId,email,rt:j.refreshToken,ak:k.ak,...(k.base?{n:k.n,base:k.base}:old?.uid===j.localId?{n:old.n,base:old.base,wait:old.wait}:{n:0,base:null})})}
+async function readKey(uid,wrap){
+ const k=await must(data_(`users/${uid}/key`));if(!k)return null;if(k.p?.startsWith(PLAIN))return k.p.slice(PLAIN.length);
+ if(k.p?.startsWith(SPLIT)){const o=await heldOpener();if(o)try{return(await openBox(keyBox(uid,o),k.p.slice(SPLIT.length))).ak}catch{}}
+ if(wrap)for(const x of[k.p,k.q])if(x)try{return(await openBox({id:'cle',key:wrap},x)).ak}catch{}
+ throw refuse('Ouvre d’abord l’app sur un appareil encore connecté à ce compte, puis réessaie ici.');
+}
+const passCall=(email,password)=>authCall('signInWithPassword',{email,password,returnSecureToken:true});
+const setPass=async(email,pw)=>{const j=await authCall('update',{idToken:await token(),password:pw,returnSecureToken:true});if(j.idToken){keepToken(j);return j.refreshToken}const x=await passCall(email,pw);keepToken(x);return x.refreshToken};
+async function signUp(email,pw){const j=await authCall('signUp',{email,password:pw,returnSecureToken:true});keepToken(j);openAccount(j,email,await createKeys(j.localId))}
+const sameAccount=j=>{const old=account();if(old&&old.uid!==j.localId)throw refuse('Un autre compte est ouvert sur cet appareil. Déconnecte-le d’abord.')};
+async function signIn(email,pw){
+ let j,d;try{j=await passCall(email,pw)}catch(e){if(!/INVALID_LOGIN|INVALID_PASSWORD/.test(e.message))throw e;d=await fromPassword(email,pw);try{j=await passCall(email,d.auth)}catch{throw e}}
+ sameAccount(j);keepToken(j);const ak=await readKey(j.localId,d?.wrap);
+ if(d){if(ak)await must(data_(`users/${j.localId}/key`,{p:PLAIN+ak}));j.refreshToken=await setPass(email,pw)} /* ancien compte : il passe au système actuel */
+ openAccount(j,email,ak?{ak}:await createKeys(j.localId)); /* sans clé : inscription interrompue la première fois */
+}
+async function changePassword(old,pw){const c=account();await signIn(c.email,old);const rt=await setPass(c.email,pw);setAccount({...account(),rt})}
+/* ancien compte encore ouvert ici : sa clé rejoint la base et le code de secours disparaît */
+async function modernise(c,code){await must(data_('',{[`users/${c.uid}/key`]:{p:PLAIN+c.ak},[`recover/${(await fromCode(code)).id}`]:null},'PATCH'))}
+
+/* ---- coffre : quels voyages, avec quelle clé ---- */
+const solo=()=>({id:hex(16),key:b64(crypto.getRandomValues(new Uint8Array(32))),n:0,solo:true,dirty:true});
+const ownChecks=k=>ls.get('check-'+k,[]).filter(x=>!isResa(x)).sort();
+/* un voyage de l'appareil sans clé en reçoit une : il rejoint le compte */
+function enrol(){const l=local();let on=false;for(const k in l)if(!syncs()[k]){ensureIds(l[k]);if(k===id&&T)ensureIds(T);on=setSync(k,solo())}if(on){if(l[id]&&T)l[id]=T;ls.set('trips',l)}}
+function myVault(c){
+ const l=local(),s=syncs(),b=c.base||EMPTY(),v={...EMPTY(),name:myName(),...(c.pair&&{pair:c.pair})};
+ for(const k in s)if(l[k]){v.trips[k]={id:s[k].id,key:s[k].key,solo:!!s[k].solo};if(!sealedTrip(s[k]))v.checks[k]=ownChecks(k)}
+ for(const k in c.wait||{})if(!l[k]&&b.trips[k]){v.trips[k]=b.trips[k];if(b.checks[k])v.checks[k]=b.checks[k]} /* pas encore téléchargé : à ne pas prendre pour une suppression */
+ return v;
+}
+function mergeVault(b,m,t){
+ const pair=t.pair||m.pair,o={...EMPTY(),name:three(b.name,m.name,t.name)||'',...(pair&&{pair})}; /* pair : de quoi suivre un voyage dont le lien change */
+ for(const k of new Set([...Object.keys(m.trips),...Object.keys(t.trips)])){
+  const x=b.trips[k],mine=m.trips[k],his=t.trips[k];let v=same(his,x)?mine:his;
+  if(!his&&x&&mine&&syncs()[k]?.dirty)v=mine.solo?(s=>{setSync(k,s);return{id:s.id,key:s.key,solo:true}})({...solo(),...lockOf(syncs()[k])}):mine; /* supprimé ailleurs, mais modifié ici : gardé */
+  if(v){o.trips[k]=v;if(!sealedTrip(syncs()[k])&&(m.checks[k]||t.checks[k]))o.checks[k]=names(b.checks[k]||[],m.checks[k]||t.checks[k]||[],t.checks[k]||m.checks[k]||[]).sort()}
+ }
+ return o;
+}
+async function fetchTrip(k,x){
+ const r=await call(x.id);if(!r.ok)throw Error(r.status);const y=await r.json();if(!y)return false;
+ if(movedText(y.d)){const to=await follow(x,y.d);if(!to)return'off';vaultSoon();return fetchTrip(k,{...x,...to})}
+ if(lockedText(y.d))return'pw';
+ const{free,...d}=await unseal(x,y.d);if(!storeTrip(k,x,d,y.n))throw Error('place');return true;
+}
+async function applyVault(v){
+ let changed=false;const wait={};
+ for(const k in syncs())if(!v.trips[k]&&local()[k]){const l=local();delete l[k];ls.set('trips',l);setSync(k);forget(k);changed=true;if(k===id&&T){home();toast('Ce voyage a été supprimé depuis un autre appareil.')}}
+ for(const k in v.trips){const x=v.trips[k],s=syncs()[k];
+  if(!local()[k]){const old=account()?.wait?.[k];let ok=old;try{ok=await fetchTrip(k,x)}catch(e){console.warn('voyage',e)}if(ok!==true){wait[k]=ok==='pw'||ok==='off'?ok:1;if(wait[k]!==old)changed=true;continue}changed=true}
+  else if(s&&s.id!==x.id&&!s.solo&&!x.solo){keepVersion(k,true);setSync(k,{...s,...x,n:0,moved:true})} /* lien changé depuis un autre appareil du compte */
+  else if(!s||s.id!==x.id){keepVersion(k,true);setSync(k,{...x,...lockOf(s),n:0,dirty:true})}
+  else if(s.solo!==x.solo||s.gone){const{gone,...rest}=s;setSync(k,{...rest,solo:x.solo,...(gone?{n:0,base:undefined,dirty:true}:{})})}
+  if(!sealedTrip(syncs()[k])&&!same(ownChecks(k),v.checks[k]||[]))ls.set('check-'+k,[...(v.checks[k]||[]),...ls.get('check-'+k,[]).filter(isResa)]);
+ }
+ if(v.name)setName(v.name);return{changed,wait};
+}
+function showVault(t){vaultState=t;const e=$('#comptestate');if(e)e.textContent=t}
+async function vaultSync(force){
+ let c=account();if(!c||c.out)return false;if(vaultRun){vaultRun=2;return false}
+ enrol();if(!force&&Date.now()-vaultAt<30000&&c.base&&same(myVault(c),c.base)&&!Object.values(c.wait||{}).includes(1))return true;
+ vaultRun=1;let ok=false,changed=false;const first=!c.base;showVault('Synchronisation…');
+ try{for(let i=0;i<6&&!ok;i++){
+  const uid=c.uid,r=await must(data_(`users/${uid}/vault`));
+  if(occupied()){showVault('En attente');break} /* une fenêtre est ouverte : on reprend à sa fermeture */
+  c=account();if(c?.uid!==uid)break;enrol();
+  const theirs=r?r.n===c.n&&c.base?c.base:await openBox(box_(c),r.d):EMPTY(),base=c.base||EMPTY();
+  if(theirs.code)await modernise(c,theirs.code);
+  if(occupied()||account()?.uid!==uid)break;
+  if(!c.mid||!theirs.pair&&!c.pair){const more={mid:await memberId(uid),pair:theirs.pair||c.pair||await newPair()};if(occupied()||account()?.uid!==uid)break;setAccount({...account(),...more});c=account()}
+  const mine=myVault(c),next=mergeVault(base,mine,theirs),a=await applyVault(next);changed||=a.changed;
+  if(account()?.uid!==uid)break;setAccount({...account(),n:r?.n||0,base:theirs,wait:a.wait,pair:next.pair});
+  if(!same(next,theirs)){
+   const w=await data_(`users/${uid}/vault`,{d:await seal(box_(c),next),n:(r?.n||0)+1});
+   if(w.status===401||w.status===412){c=account();await new Promise(z=>setTimeout(z,200+Math.random()*500));continue}if(!w.ok)throw Error(w.status);
+   if(account()?.uid!==uid)break;setAccount({...account(),n:(r?.n||0)+1,base:next});
+   for(const k in theirs.trips)if(theirs.trips[k].solo&&!Object.values(next.trips).some(x=>x.id===theirs.trips[k].id))call(theirs.trips[k].id,null,'DELETE').catch(()=>{});
+  }
+  ok=true;
+ }
+ if(ok){vaultAt=Date.now();showVault('À jour');guard()}}
+ catch(e){console.warn('compte',e);showVault(account()?.out?'Reconnecte-toi':navigator.onLine?'Synchronisation impossible pour le moment':'Hors ligne : envoi au retour du réseau')}
+ const again=vaultRun===2;vaultRun=0;if((changed||first)&&!T)home();if(ok)for(const k in syncs())syncNow(k);openStream();if(again)vaultSoon();else if(ok&&Object.values(account()?.wait||{}).includes(1)){clearTimeout(vaultTimer);vaultTimer=setTimeout(()=>vaultSync(true),15000)} /* voyage pas encore envoyé par l'autre appareil */
+ return ok;
+}
+function vaultSoon(){if(!account())return;clearTimeout(vaultTimer);vaultTimer=setTimeout(()=>vaultSync(),1200)}
+function clearDevice(){clearTimeout(vaultTimer);closeStream();for(const k of Object.keys(localStorage))if(/^(check|versions|journal|pw|moi|vu)-/.test(k)||['trips','sync','compte','last','prenom','backup'].includes(k))localStorage.removeItem(k);idToken=null;vaultState='';keepCopies()}
+
+/* ---- écrans ---- */
+const LEGAL='<a href="../confidentialite.html" target="_blank" rel="noopener">Confidentialité</a> · <a href="../mentions-legales.html" target="_blank" rel="noopener">Mentions légales</a> · <a href="../">Nouvelle version</a>';
+/* le compte est l'entrée de l'app : sans lui, seul l'écran de connexion s'affiche. Session finie : les voyages restent visibles */
+const locked=()=>ACCOUNTS&&!account(),askAccount=()=>!!account()?.out;
+const joinNote=()=>{const n=Object.values(local()).filter(t=>!t.sample||t.sample==='essai').length;return locked()&&n?`<p><small>${n>1?`Les ${n} voyages de cet appareil rejoindront`:'Le voyage de cet appareil rejoindra'} ton compte.</small></p>`:''};
+/* premier passage dans un navigateur : l'app se présente. Ailleurs (icône installée, invitation, voyage déjà là) : la connexion, tout de suite */
+const newcomer=()=>!ls.get('invitation')&&Object.values(local()).every(t=>t.sample)&&!installed();
+const phone=(n,alt,lazy=true)=>`<img class="phone" src="apercus/${n}.webp" width="620" height="1342" alt="${alt}" ${lazy?'loading="lazy"':''}>`;
+const LOGO='<img class="logo" src="../icon-512.png?4" width="512" height="512" alt="">',MAP_ALT='La carte d’une journée à Lisbonne : cinq étapes numérotées, reliées par le trajet à pied.';
+/* page de présentation : une journée d'exemple à Lisbonne. Les cinq étapes de la carte sont les cinq parties de la page. */
+const TOUR_PATH='M303 125L312 160L327 185L333 197L326 211L326 216L327 231L329 236L346 233L348 234L383 223L404 246L430 254L455 256L453 261L457 263L456 270L462 273L462 272L462 273L456 270L452 270L451 281L458 281L463 276L474 279L482 272L498 278L499 272L502 267L516 252L522 257L543 251L546 247L561 260L588 266L600 271L605 261L593 285L593 289L583 298L570 298L556 295L553 297L545 306L515 328L502 344L498 344L482 375L474 382L457 386L455 377L453 376L428 376L386 373L362 366L352 368L352 363L352 368L324 372L324 374L317 375L312 379L309 387L312 395L314 397L313 402L323 404L325 412L320 436L294 431L241 427L248 451L245 452L247 457L214 458L190 466L179 471L183 484L173 487L161 540L158 538L159 537',TOUR_PINS=[[303,125],[462,272],[602,260],[350,363],[158,535]];
+/* écrans d'exemple : mêmes classes que l'app, pour rester à son image */
+const bill=(who,n)=>`<li>${who}<b>${n}</b></li>`,demoStep=(c,time,name,sub)=>`<div class="item"><div class="stop"><span class="at"><b>${time}</b></span><span class="node ${c}">${ic(TYPES[c][2],16)}</span><span class="txt"><b>${name}</b><small>${sub}</small></span></div></div>`,demoHop=(t,i='walk')=>`<div class="hop">${ic(i,16)} ${t}</div>`,demoGo=t=>`<span class="fake">${ic('go',20)} ${t}</span>`;
+const demoNow=t=>`<div class="nowmark"><b>${t}</b><i></i><span>Maintenant</span></div>`,demoFound=(i,c,name,sub)=>`<li><span class="node ${c}">${ic(i,16)}</span><span><b>${name}</b><small>${sub}</small></span></li>`;
+const PLAN_IMG='<picture><source srcset="apercus/plan-nuit.svg" media="(prefers-color-scheme:dark)"><img src="apercus/plan.svg" width="760" height="680" alt=""></picture>';
+const demoMap=`<span class="bout"><span>${PLAN_IMG}<svg viewBox="0 0 760 680"><path class="halo" d="${TOUR_PATH}"/><path class="way" d="${TOUR_PATH}"/>${TOUR_PINS.map(([x,y],i)=>`<g class="pin ${['out','out','eat','in','out'][i]}"><circle class="dot" cx="${x}" cy="${y}" r="13"/></g>`).join('')}</svg></span></span>`;
+const demoAdd=`<span class="fake">${ic('more',20)} Ajouter une dépense</span>`;
+/* type, heure, lieu, titre, texte, onglet de l'app, écran */
+const TOUR=[
+ ['out','09:30','Castelo de São Jorge','Place tes envies','Ajoute un lieu : il prend sa place dans la journée et sur la carte. Mapstep calcule le trajet entre chaque étape.','voyage',`<b class="t">Ta journée</b><div class="line">${demoStep('out','09:30','Castelo de São Jorge','1 h 30 sur place')}${demoHop('6 min')}${demoStep('out','11:15','Miradouro de Santa Luzia','30 min sur place')}${demoHop('5 min')}${demoStep('eat','12:30','Déjeuner à Alfama','1 h sur place')}</div>`],
+ ['out','11:15','Miradouro de Santa Luzia','Pars à la bonne heure','Profite de la vue. Ton téléphone affiche la prochaine étape, l’heure du départ et le chemin.','jour',`${demoMap}<b class="t">Déjeuner à Alfama</b><b class="red">Pars dans 20 min</b><small>Prévu à 12:30, 1 h sur place</small>${demoGo('Y aller, 5 min à pied')}`],
+ ['eat','12:30','Déjeuner à Alfama','Trouve autour de toi','Un resto, un café, une pharmacie : cherche à deux pas, regarde les horaires, puis ajoute le lieu à ta journée.','carte',`${demoMap}<b class="t">Autour de moi</b><span class="chips_"><i class="sel">Restaurant</i><i>Café</i><i>Parc</i><i>Pharmacie</i></span><ul class="found_">${demoFound('food','eat','Cuisine portugaise','3 min à pied, ouvert jusqu’à 15:00')}${demoFound('food','eat','Table végétarienne','6 min à pied, options végétariennes')}</ul>`],
+ ['in','14:15','Museu do Aljube','Décidez ensemble','Invite tes proches avec un lien ou un QR code. Chacun voit et modifie le même programme.','voyage',`<b class="t">Depuis ta dernière visite</b><ul class="found_"><li><span class="who">L</span><span><b>Léa</b><small>a ajouté « Museu do Aljube »</small></span></li><li><span class="who">T</span><span><b>Tom</b><small>a rejoint le voyage</small></span></li></ul><span class="fake calm">${ic('people',20)} Inviter un membre</span>`],
+ ['out','16:00','Praça do Comércio','Monte dans le bon tram','Le nom de la ligne, sa couleur et sa direction, dans beaucoup de villes.','voyage',`<b class="t">La suite</b><div class="line">${demoStep('out','16:00','Praça do Comércio','45 min sur place')}${demoNow('16:40')}<div class="hop"><span class="ligne"><i>15E</i> direction Algés</span></div>${demoStep('out','17:20','Torre de Belém','45 min sur place')}${demoHop('12 min')}${demoStep('eat','18:20','Goûter à Belém','30 min sur place')}</div>`],
+ ['soir','20:00','Le soir, à l’hôtel','Fais les comptes en un regard','Chacun note ce qu’il a payé, dans la monnaie du pays. Mapstep dit qui doit combien à qui.','outils',`<b class="t">Dépenses</b><span class="ok">On te doit</span><b class="sum">104,60 €</b><ul class="bills">${bill('Inès te doit','75,70 €')}${bill('Tom te doit','28,90 €')}</ul>${demoAdd}`]];
+const demoNav=on=>`<span class="nav_">${[['jour','day'],['carte','map'],['voyage','trip'],['outils','coin']].map(([k,i])=>`<i class="${k===on?'sel':''}">${ic(i,22)}</i>`).join('')}</span>`;
+const EXTRAS=[['check','Une liste à préparer','Passeport, chargeur, réservations : coche au fur et à mesure.'],['sort','Un convertisseur','Le prix dans ta monnaie, avant de sortir ta carte.'],['save','Utile sans réseau','Ton programme et tes comptes restent sur ton téléphone.'],['lock','Des voyages chiffrés','Le contenu est chiffré avant l’envoi. Ajoute un mot de passe à un voyage si tu veux.']];
+function landing(){
+ const pin=(x,y,i)=>`<g class="pin ${TOUR[i][0]}" data-a="tourstep" data-v="${i}" role="button" tabindex="0" aria-label="Étape ${i+1} : ${TOUR[i][3]}"><circle class="touch" cx="${x}" cy="${y}" r="38"/><circle class="dot" cx="${x}" cy="${y}" r="21"/><text x="${x}" y="${y+7}">${i+1}</text></g>`;
+ V.innerHTML=`<div class="homepage landing"><header><b>${LOGO}Mapstep</b><button class="plain" data-a="signin">Se connecter</button></header>
+<section class="hero"><div class="welcome"><h1>Ton voyage, <span>étape par étape</span></h1><p>Range tes lieux par jour, suis ton programme sur la carte et partage les dépenses avec tes proches.</p><div class="cta"><button class="big" data-a="signup">Créer un compte</button>${tryButton()}</div><small>Gratuit et sans publicité. L’essai ouvre un voyage d’exemple à Lisbonne.</small></div>
+<div class="plan">${PLAN_IMG}<svg viewBox="0 0 760 680" preserveAspectRatio="xMidYMid slice" role="group" aria-label="Une journée à Lisbonne en cinq étapes"><path class="halo" pathLength="1" d="${TOUR_PATH}"/><path class="way" pathLength="1" d="${TOUR_PATH}"/>${TOUR_PINS.map(([x,y],i)=>pin(x,y,i)).join('')}</svg><small>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></small></div></section>
+<section class="tour"><h2 class="intro">Une journée à Lisbonne, avec Mapstep</h2><div class="journee"><ol>${TOUR.map(([c,h,where,t,p,,demo],i)=>`<li class="${c}" id="tour-${i}"><i class="num" aria-hidden="true">${c==='soir'?ic('bed',22):i+1}</i><div><small>${h}, ${where.replace(/^Le/,'le')}</small><h3 tabindex="-1">${t}</h3><p>${p}</p></div><figure aria-hidden="true">${demo}</figure></li>`).join('')}</ol>
+<div class="fil" aria-hidden="true"><i><b>09:30</b></i></div><div class="tel" aria-hidden="true"><div>${TOUR.map(([,h,,,,on,demo],i)=>`<div class="ecran_${i?'':' vu'}"><small class="heure">${h}</small><div>${demo}</div>${demoNav(on)}</div>`).join('')}</div></div></div></section>
+<section class="extras"><h2>Et dans ta poche</h2><ul>${EXTRAS.map(([i,t,p])=>`<li>${ic(i,26)}<h3>${t}</h3><p>${p}</p></li>`).join('')}</ul></section>
+${installSection()}
+<section class="last"><h2>Où pars-tu ?</h2><p>Crée ton premier voyage. Tu le retrouveras sur ton téléphone, ta tablette et ton ordinateur.</p><button class="big" data-a="signup">Créer un compte</button>${tryButton()}<small>${LEGAL}</small></section></div>`;
+ V.querySelectorAll('.plan .pin').forEach(g=>g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tourStep(g.dataset.v)}});tourMove();
+}
+/* en faisant défiler, l'heure avance le long de la journée et le téléphone change d'écran */
+function tourMove(){
+ const l=[...document.querySelectorAll('.tour .num')];if(!l.length)return;const y=$('.fil>i').getBoundingClientRect().top+8,at=l.map(e=>{const r=e.getBoundingClientRect();return r.top+r.height/2}),k=Math.max(0,at.findLastIndex?.(v=>v<=y+2)??0),n=Math.min(k+1,l.length-1);
+ const q=n>k?Math.min(1,Math.max(0,(y-at[k])/(at[n]-at[k]))):0,m=toMin(TOUR[k][1])+q*(toMin(TOUR[n][1])-toMin(TOUR[k][1]));$('.fil b').textContent=clock(q<.03?toMin(TOUR[k][1]):Math.round(m/5)*5);
+ const on=q>.55?n:k;document.querySelectorAll('.ecran_').forEach((e,i)=>e.classList.toggle('vu',i===on));
+}
+let tourWait=0;for(const e of['scroll','resize'])addEventListener(e,()=>{if(!tourWait&&$('.tour'))tourWait=requestAnimationFrame(()=>{tourWait=0;tourMove()})},{passive:true});
+function tourStep(i){const l=$('#tour-'+i);if(!l)return;l.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});l.querySelector('h3').focus({preventScroll:true})}
+function loginPage(){
+ if(newcomer())return landing();
+ V.innerHTML=`<div class="homepage login"><section class="welcome">${LOGO}<h1>Mapstep</h1><div id="invited"><p>${ls.get('invitation')?'Un voyage t’attend. Connecte-toi ou crée un compte pour le rejoindre.':'Connecte-toi pour retrouver tes voyages, sur tous tes appareils.'}</p></div><button class="big" data-a="signin">Se connecter</button><button class="wide" data-a="signup">Créer un compte</button>${ls.get('invitation')||Object.values(local()).some(x=>!x.sample)?'':tryButton().replace('wide','plain')}${joinNote()}${CONTACT?'<button class="plain" data-a="report">Un problème pour te connecter ?</button>':''}<small>${LEGAL}</small></section>${phone('carte',MAP_ALT)}</div>`;
+ peek();
+}
+/* une fois connecté : l'invitation reçue avant la connexion est suivie */
+const entered=text=>()=>{const h=ls.get('invitation');localStorage.removeItem('invitation');if(h)join(h).then(k=>k&&open_(k));else if(text||trialKept)toast([text,trialKept?'Ton essai est dans tes voyages.':''].filter(Boolean).join(' '));trialKept=0};
+const welcomeCard=()=>!askAccount()?'':`<section class="welcome"><h2>Reconnecte-toi</h2><p>Ta session a pris fin, par exemple après un changement de mot de passe.</p><button class="big" data-a="signin">Se connecter</button></section>`;
+const accountLine=()=>{if(!ACCOUNTS)return'';const c=account();return`<button class="info" data-a="account">${ic('people')}<span><b>${c?'Mon compte':'Se connecter ou créer un compte'}</b><small ${c?'id="comptestate"':''}>${c?c.out?'Reconnecte-toi':esc(vaultState||c.email):'Pour retrouver tes voyages sur tous tes appareils.'}</small></span>${ic('next',18)}</button>`};
+const pwField=(n,l,auto)=>`<label class="field"><span>${l}</span><input name="${n}" type="password" autocomplete="${auto}" required ${auto==='new-password'?`minlength="${PWMIN}"`:''}></label>`;
+const mailField=()=>`<label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="username" inputmode="email" autocapitalize="off" value="${esc(account()?.email||'')}" required></label>`;
+/* fenêtre qui reste ouverte en cas d'erreur, pour ne rien retaper */
+function secureForm(title,html,ok,run,extra=''){
+ S.innerHTML=`<form><h2 tabindex="-1" autofocus>${title}</h2>${html}<p class="warn" role="alert" hidden></p><div class="foot"><button class="big">${ok}</button></div>${extra}<button type="button" class="ghost" data-a="close">Annuler</button></form>`;S.staying=null;
+ const f=S.querySelector('form'),b=f.querySelector('.big'),w=f.querySelector('.warn');
+ f.onsubmit=async e=>{e.preventDefault();if(b.disabled)return;const v=Object.fromEntries(new FormData(f));b.disabled=true;b.textContent='Un instant…';w.hidden=true;
+  try{const next=await run({...v,email:v.email?.trim().toLowerCase()});if(f.isConnected){S.close();setTimeout(()=>{next?.();vaultSync(true)},60)}else vaultSync(true)}
+  catch(x){console.warn(x);w.textContent=whyNot(x);w.hidden=false;b.disabled=false;b.textContent=ok}};
+ if(!S.open)S.showModal();S.scrollTop=0;
+}
+const twice=v=>{if(v.pw!==v.pw2)throw refuse('Les deux mots de passe sont différents.');if(v.pw.length<PWMIN)throw refuse(`Le mot de passe doit faire au moins ${PWMIN} caractères.`)};
+const twoPw=pwField('pw',`Nouveau mot de passe (${PWMIN} caractères au moins)`,'new-password')+pwField('pw2','Le même, une deuxième fois','new-password');
+const redraw=()=>T?render():home();
+function signInForm(){secureForm('Se connecter',mailField()+pwField('pw','Mot de passe','current-password')+joinNote(),'Se connecter',async v=>{await signIn(v.email,v.pw);redraw();return entered()},'<button type="button" class="ghost" data-a="signup">Créer un compte</button><button type="button" class="ghost" data-a="forgot">Mot de passe oublié</button>')}
+function signUpForm(){secureForm('Créer un compte',mailField()+twoPw+joinNote()+`<p><small>Vérifie bien ton e-mail : c’est lui qui servira si tu oublies ton mot de passe. ${LEGAL}</small></p>`,'Créer mon compte',async v=>{twice(v);await signUp(v.email,v.pw);redraw();return entered(`Compte créé avec ${v.email}.`)},'<button type="button" class="ghost" data-a="signin">J’ai déjà un compte</button>')}
+function forgotForm(){secureForm('Mot de passe oublié','<p>Tu vas recevoir un e-mail avec un lien pour choisir un nouveau mot de passe. Tes voyages sont conservés.</p>'+mailField(),'Recevoir l’e-mail',async v=>{
+ try{await authCall('sendOobCode',{requestType:'PASSWORD_RESET',email:v.email})}catch(e){if(!/EMAIL_NOT_FOUND/.test(e.message))throw e}
+ return()=>sentSheet(v.email)},'<button type="button" class="ghost" data-a="signin">Retour à la connexion</button>')}
+/* même réponse que le compte existe ou non */
+function sentSheet(email){S.innerHTML=`<h2 tabindex="-1" autofocus>Regarde tes e-mails</h2><p>Si un compte existe avec ${esc(email)}, un e-mail vient de partir. Pense aux indésirables.</p><p>Choisis ton nouveau mot de passe avec le lien reçu, puis reviens te connecter ici.</p><button class="big" data-a="signin">Me connecter</button><button class="ghost" data-a="close">Fermer</button>`;if(!S.open)S.showModal();S.scrollTop=0}
+/* lien reçu par e-mail : l'adresse porte un code à usage unique, retiré dès qu'il a servi */
+const resetCode=()=>{const q=new URLSearchParams(location.search);return ACCOUNTS&&q.get('mode')==='resetPassword'&&q.get('oobCode')||''};
+const dropCode=()=>history.replaceState(null,'',location.pathname);
+function sheetWith(title,html){S.innerHTML=`<h2 tabindex="-1" autofocus>${title}</h2>${html}<button class="ghost" data-a="close">Fermer</button>`;S.staying=null;if(!S.open)S.showModal();S.scrollTop=0}
+async function followReset(){
+ const code=resetCode();if(!code)return;
+ const over=()=>{dropCode();sheetWith('Ce lien ne marche plus','<p>Il a expiré ou il a déjà servi. Demande un nouvel e-mail pour choisir ton mot de passe.</p><button class="big" data-a="forgot">Recevoir un nouvel e-mail</button>')};
+ const spent=e=>/OOB_CODE/.test(e.message);let email;
+ try{email=(await authCall('resetPassword',{oobCode:code})).email}catch(e){return spent(e)?over():sheetWith('Pas de réponse',`<p>${esc(whyNot(e))}</p><button class="big" data-a="retryreset">Réessayer</button>`)}
+ secureForm('Nouveau mot de passe',`<label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="username" value="${esc(email)}" readonly></label>`+twoPw,'Enregistrer',async v=>{
+  twice(v);try{await authCall('resetPassword',{oobCode:code,newPassword:v.pw})}catch(e){if(!spent(e))throw e;return over}
+  dropCode();return()=>sheetWith('Mot de passe changé','<p>Reviens dans l’app et connecte-toi avec ton nouveau mot de passe. Tes voyages t’attendent.</p><button class="big" data-a="signin">Me connecter ici</button>')});
+}
+function accountSheet(){
+ const c=account();if(!c||c.out)return signInForm();
+ S.innerHTML=`<h2 tabindex="-1" autofocus>Mon compte</h2><p>${esc(c.email)}<br><small>${esc(vaultState||'Tes voyages se synchronisent entre tes appareils.')}</small></p>${nameField()}${CONTACT?'<button class="ghost" data-a="report">Signaler un problème</button>':''}<button class="ghost" data-a="changepw">Changer le mot de passe</button><button class="ghost" data-a="signout">Se déconnecter</button><button class="ghost danger" data-a="delaccount">Supprimer mon compte</button><p><small>${LEGAL}</small></p><button class="ghost" data-a="close">Fermer</button>`;
+ if(!S.open)S.showModal();S.scrollTop=0;
+}
+async function signOut(b){
+ if(!confirm('Se déconnecter ? Tes voyages restent dans ton compte et sont retirés de cet appareil.'))return;
+ b.disabled=true;b.textContent='Un instant…';S.close();await new Promise(r=>setTimeout(r,80));
+ for(let i=0;i<20&&(vaultRun||Object.values(running).some(Boolean));i++)await new Promise(r=>setTimeout(r,250));
+ let ok=await vaultSync(true);for(let i=0;ok&&i<40&&Object.values(syncs()).some(s=>s.dirty);i++)await new Promise(r=>setTimeout(r,250));
+ ok&&=!Object.values(syncs()).some(s=>s.dirty);
+ if(!ok&&!confirm('Certaines modifications n’ont pas pu être envoyées. Si tu continues, elles seront perdues.'))return;
+ await guarding;clearDevice();home();toast('Tu es déconnecté.');
+}
+function deleteAccountForm(){secureForm('Supprimer mon compte','<p>Ton compte et ses voyages seront effacés de nos serveurs. Ils seront aussi retirés de cet appareil. Les voyages partagés restent chez les autres membres.</p><p>Pour en garder une copie, touche d’abord « Sauvegarder » sur « Mes voyages ».</p>'+pwField('pw','Mot de passe','current-password'),'Supprimer définitivement',async v=>{
+ await guarding;const c=account();await signIn(c.email,v.pw);const r=await must(data_(`users/${c.uid}/vault`)),all=r?await openBox(box_(c),r.d):c.base;
+ for(const x of Object.values(all.trips))if(x.solo)await call(x.id,null,'DELETE');
+ if(all.code)await modernise(c,all.code);await must(data_(`users/${c.uid}`,null,'DELETE'));await authCall('delete',{idToken:await token()});
+ clearDevice();home();return()=>toast('Compte supprimé.')})}
+const accountActions={
+ tourstep:(b,v)=>tourStep(v),account:accountSheet,signin:signInForm,signup:signUpForm,forgot:forgotForm,retryreset:followReset,signout:signOut,delaccount:deleteAccountForm,
+ changepw:()=>secureForm('Changer le mot de passe',pwField('old','Mot de passe actuel','current-password')+twoPw,'Changer le mot de passe',async v=>{twice(v);await changePassword(v.old,v.pw);return()=>toast('Mot de passe changé. Tes autres appareils devront se reconnecter.')})
+};

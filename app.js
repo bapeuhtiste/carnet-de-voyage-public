@@ -37,7 +37,7 @@ const changed=()=>JSON.stringify(local()[id])!==JSON.stringify(published[id]);
 async function open_(k){
  if(locked()&&!local()[k]?.sample)return home();
  ls.set('last',k);id=k;T=structuredClone(local()[k]||published[k]);secret=null;edit=false;tab='jour';mapAll=false;
- sim=iso(new Date());sel=(T.days.find(d=>d.date===sim)||T.days[0]).date;lastDay='';
+ sim=iso(new Date());sel=(T.days.find(d=>d.date===sim)||T.days[0]).date;backThere();lastDay='';
  const p=ls.get('pw-'+id);if(T.secret&&p)try{await unlock(p)}catch{}
  if(!ls.get('vu-'+k,0))upToDate(k);catching.add(k);syncState='';render();scrollTo(0,0);syncNow(id);openStream();
 }
