@@ -90,10 +90,10 @@ function renderTrip(d){
   return`<button class="dayrow${x.date===sim?' today':''}" data-a="openday" data-v="${esc(x.date)}"><span class="txt"><b>${fr(x.date,{weekday:'long',day:'numeric'})}</b><small>${x.title?esc(x.title)+', ':''}${x.city?esc(x.city)+', ':''}${x.steps.length?`${x.steps.length} étape${x.steps.length>1?'s':''}`:x.title||x.city?'journée libre':'Journée libre'}</small>${left?`<small class="red">${left} à réserver</small>`:''}</span>${dayStrip(x)}</button>`};
  V.innerHTML=`${sampleBar()}<div class="voyage">
  <section class="c-days"><div class="head"><small>${past?'Voyage terminé':n>0?n===1?'Départ demain':`Départ dans ${n} jours`:'En ce moment'}</small><button class="plain" data-a="${guest()?'tryleave':'home'}">${guest()?'Quitter l’essai':'Mes voyages'}</button></div>
-  <h1 class="${sized(T.name)}">${esc(T.name)}, ${key_('out',days_(T.days.length))}.</h1><p class="sub">${range(T)}</p>${newsBox()}<div class="dlist">${T.days.map(dayRow).join('')}</div>
+  <h1 class="${sized(T.name)}">${esc(T.name)}, ${key_('out',days_(T.days.length))}.</h1><p class="sub">${range(T)}</p>${newsBox()}<div id="movebox"></div><div class="dlist">${T.days.map(dayRow).join('')}</div>
   <div class="two pair"><button data-a="addday">Ajouter un jour</button>${T.days.some(x=>x.steps.some(placed))?`<button data-a="mapall">Tout sur la carte</button>`:''}</div>${ideaBox()}${wishBox()}</section>
  <section class="c-prep">${infosBox()}</section></div>`;
- for(const q of open){const e=$(q);if(e)e.open=true}if(kept)scrollTo(0,kept);
+ for(const q of open){const e=$(q);if(e)e.open=true}if(kept)scrollTo(0,kept);paintMoving();
 }
 const lineBtn=(a,i,t,s='',v='')=>`<button class="info" data-a="${a}" data-v="${v}">${ic(i)}<span><b>${t}</b>${s?`<small>${s}</small>`:''}</span>${ic('next',18)}</button>`;
 const movesText=()=>{const l=MOVES.filter(m=>moves().includes(m[0])).map(m=>m[1].toLowerCase());return`${l.length?l.join(', '):'marche seulement'}${l.length?`. À pied jusqu’à ${walkMax()} min`:''}${prefer()?'. '+PREFS.find(x=>x[0]===prefer())[1]:''}`.replace(/^./,x=>x.toUpperCase())};

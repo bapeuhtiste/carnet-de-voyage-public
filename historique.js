@@ -16,7 +16,7 @@ function describe(a,b,by=''){
  if(a.trip.days[0].date!==b.trip.days[0].date||a.trip.days.length!==b.trip.days.length)out.push(`dates : du ${short(a.trip.days[0].date)} au ${short(a.trip.days.at(-1).date)} → du ${short(b.trip.days[0].date)} au ${short(b.trip.days.at(-1).date)}`);
  for(const k in y)if(!x[k])out.push(`« ${y[k].s.name} » ajouté (${short(y[k].d.date)})`);
  for(const k in x)if(!y[k])out.push(`« ${x[k].s.name} » supprimé (${short(x[k].d.date)})`);
- for(const k in y)if(x[k]){if(x[k].d.uid!==y[k].d.uid)out.push(`« ${y[k].s.name} » déplacé ${y[k].d.date?'au '+short(y[k].d.date):'dans les envies'}`);if(!same(x[k].s,y[k].s))out.push(`« ${y[k].s.name} » modifié`)}
+ for(const k in y)if(x[k]){if(x[k].d.uid!==y[k].d.uid)out.push(`« ${y[k].s.name} » déplacé ${y[k].d.date?'au '+short(y[k].d.date):'dans les envies'}`);if(!same({...x[k].s,keep:0},{...y[k].s,keep:0}))out.push(`« ${y[k].s.name} » modifié`)}
  if(!out.length&&a.trip.days.some((d,i)=>b.trip.days[i]&&!same(d.steps.map(s=>s.uid),b.trip.days[i].steps.map(s=>s.uid))))out.push('ordre des étapes changé');
  const nom=r=>r.split('|')[2],moved=new Set(out.length?a.resas.map(nom):[]);
  for(const r of b.resas)if(!a.resas.includes(r)&&!moved.has(nom(r)))out.push(`réservation « ${nom(r)} » cochée`);
