@@ -107,7 +107,7 @@ function drawMap(d,cur=-1){
 
  if(towns.length){const l=towns.filter((x,i)=>!i||x.city!==towns[i-1].city);if(l.length>1)L.polyline(l.map(at),{color:homeColor(),weight:3,opacity:.55,dashArray:'2 8',interactive:false}).addTo(over);l.forEach(x=>L.marker(at(x),{interactive:false,icon:L.divIcon({className:'town',html:`<b>${esc(x.city)}</b>`,iconSize:[0,0]})}).addTo(over))}
  const pop={minWidth:230,maxWidth:280,autoPanPaddingTopLeft:room().paddingTopLeft,autoPanPaddingBottomRight:room().paddingBottomRight};
- for(const h of new Map(beds.map(x=>[near5(x),x])).values())L.marker(at(h),{title:h.name,icon:L.divIcon({className:'bedbox',html:`<span class="pin bed">${ic('bed',18)}</span>`,iconSize:[36,36],iconAnchor:[18,18]})}).bindPopup(()=>{const w=!mapAll&&homeOf(d);return`<b>${esc(h.name)}</b>${w&&near5(w.to)===near5(h)?returnRow(d):'<small>Départ de la journée</small>'}`},pop).addTo(over);
+ for(const h of new Map(beds.map(x=>[near5(x),x])).values())L.marker(at(h),{title:h.name,icon:L.divIcon({className:'bedbox',html:`<span class="pin bed">${ic('bed',18)}</span>`,iconSize:[36,36],iconAnchor:[18,18]})}).bindPopup(()=>{const w=!mapAll&&homeOf(d);return`<b>${esc(h.name)}</b>${w&&near5(w.to)===near5(h)?returnRow(d):`<small>Départ de la journée</small>${mapAll?'':'<button class="wide" data-a="aroundbed">Autour de l’hôtel</button>'}`}`},pop).addTo(over);
  for(const{day,c,di}of groups)day.steps.forEach((x,i)=>{if(!placed(x))return;const k=di+'-'+i;
   pins[k]=L.marker(at(x),{title:x.name,zIndexOffset:mapAll?0:i===pickOf(day)?1200:i===cur?900:0,icon:pinIcon(day,i,mapAll?c:'')})
    .addTo(over);popPin(pins[k],i);

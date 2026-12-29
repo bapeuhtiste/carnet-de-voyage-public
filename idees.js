@@ -73,3 +73,22 @@ const ideaActions={
 };
 function ideaDone(v){ideas.changed=true;save();const e=S.querySelector(`[data-idea="${v}"]`);e.innerHTML=ideaTools(ideas.l[+v],+v);e.querySelector('button,p')?.focus?.()}
 S.addEventListener('close',()=>{if(ideas?.changed&&T){ideas.changed=false;render()}});
+
+/* ---- recommandations dans « Ajouter une étape » : selon les thèmes du voyage, celles proches de la journée choisie d'abord ---- */
+let recoRun=0;
+async function recos(){
+ const box=$('#recos'),F=S.querySelector('form'),nm=F?.elements.name,geo=S.geo,me=++recoRun,trip=T;if(!box||!nm)return;
+ const day=()=>T.days.find(x=>fr(x.date)===S.querySelector('[name=day]:checked')?.value),alive=()=>me===recoRun&&box.isConnected&&S.open&&T===trip;
+ if(!box.dataset.on){box.dataset.on=1;F.addEventListener('change',e=>{if(e.target.name==='day')recos()});nm.addEventListener('input',()=>{/* un autre lieu est écrit : l'endroit de la recommandation ne vaut plus */const old=geo.idea;if(old&&norm(nm.value).includes(norm(old.n)))return;if(old){delete geo.idea;delete geo.address;$('#pick').hidden=true}box.hidden=nm.value.trim()!=='';box.querySelectorAll('[aria-pressed=true]').forEach(b=>b.setAttribute('aria-pressed',false))})}
+ const d=day()||S.current.d,base=baseOf(d);if(!base&&(T.country||!placed(T))){box.innerHTML='';return}
+ let l;try{const known=placed(base||T),p=await pointOf(d);if(!p||!alive())return;if(!known)save();const ks=likesOf();l=ks.length?await themed(p,ks,alive):await sights(p)}catch{if(alive())box.innerHTML='';return}
+ if(!alive())return;
+ const near=x=>{const s=d.steps.filter(s=>placed(s)&&typeOf(s)!=='move').map(s=>({s,k:km(s,x)})).sort((a,b)=>a.k-b.k)[0];return s&&s.k<1.2?s:null};
+ l=l.filter(x=>!T.days.some(y=>y.steps.some(s=>sameSpot(x,s)))).map((x,i)=>({x,i,n:near(x)})).sort((a,b)=>!a.n-!b.n||(a.n&&b.n?a.n.k-b.n.k:0)||a.i-b.i).slice(0,12);
+ const town=base?.name||T.city||'';if(!l.length){box.innerHTML='';return}
+ box.innerHTML=`<div class="field"><span>Recommandations${town?` : ${esc(town)}`:''}</span><div class="recos">${l.map(({x,n},i)=>`<button type="button" data-reco="${i}" aria-pressed="false"><span class="thumb ${typeOf(ideaStep(x))}" ${x.u?`data-p="${esc(x.u)}"`:''}>${ic(TYPES[typeOf(ideaStep(x))][2])}</span><b>${esc(x.n)}</b><small>${n?`Près de «\u00a0${esc(n.s.name)}\u00a0»`:x.k?LIKES[x.k][0]:esc(x.d||'')}</small></button>`).join('')}<button type="button" class="allreco" data-a="ideas"><span class="thumb">${ic('next',24)}</span><b>Tout voir</b><small>Et choisir des thèmes</small></button></div></div>`;
+ box.hidden=nm.value.trim()!=='';photos();
+ box.querySelectorAll('[data-reco]').forEach(b=>b.onclick=()=>{const x=l[+b.dataset.reco].x;delete geo.idea;const c=F.querySelector('[name=cat]').closest('.field');nm.value=x.n;
+  box.hidden=false;geo.address={lat:x.lat,lng:x.lng};geo.idea=x;F.elements.address.value='';box.querySelectorAll('[data-reco]').forEach(y=>y.setAttribute('aria-pressed',y===b));
+  if(!c.dataset.mine){const r=c.querySelector(`[value="${ideaStep(x).cat}"]`);if(r)r.checked=true}F.dispatchEvent(new Event('input'));pickMap(S.current.d,{name:x.n,...geo.address})});
+}

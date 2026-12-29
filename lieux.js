@@ -214,9 +214,16 @@ function foundStep(x,kind){
 const QUICK={wc:'5 min',argent:'5 min',pharma:'10 min',courses:'15 min'};
 const kept_=x=>wishes().find(w=>w.name===x.name&&placed(w)&&km(w,x)<.02);
 /* l'hôtel de la journée : celui du départ, sinon celui du soir */
-const bedPoint=d=>{const n=T.days.indexOf(d);return[origin(d),n>0&&nightOf(n-1),nightOf(n),homeOf(d)?.to].find(x=>x&&placed(x)&&(!x.step||sleeps(x.step)))};
+const bedPoint=(d,eve)=>{const n=T.days.indexOf(d),l=[origin(d),n>0&&nightOf(n-1),nightOf(n),homeOf(d)?.to];return(eve?l.reverse():l).find(x=>x&&placed(x)&&(!x.step||sleeps(x.step)))};
+/* hôtel touché, sur la ligne ou sur la carte : ce qu'on peut y faire */
+function bedSheet(eve){
+ const d=curDay(),h=bedPoint(d,eve);if(!h)return hotelForm();const n=T.days.indexOf(d),a=h.address||h.step?.address||(h.name===T.travel?.hotel?T.travel.hotelAddr:'');
+ S.innerHTML=`<div class="phead bedhead"><span class="thumb move">${ic('bed',28)}</span><div class="txt"><h2 tabindex="-1" autofocus>${esc(h.name)}</h2>${a?`<small>${esc(a)}</small>`:''}</div></div><button class="big" data-a="aroundbed" data-v="${eve?'soir':''}">${ic('near',20)} Autour de l’hôtel</button><a class="btn wide" target="_blank" rel="noopener" href="${goto_(h)}">Y aller ${ic('out',20)}</a>${eve&&n===T.days.length-1?'':`<button class="wide" data-a="bededit" data-v="${eve?T.days[n+1].date:d.date}">Modifier l’hôtel</button>`}<button class="ghost" data-a="close">Fermer</button>`;
+ if(!S.open)S.showModal();S.scrollTop=0;
+}
+const bedActions={bed:(b,v)=>bedSheet(v==='soir'),bededit:(b,v)=>{S.close();hotelForm(T.days.find(x=>x.date===v))}};
 const placeActions={
- aroundbed:()=>{const d=curDay(),h=bedPoint(d);if(!h)return;around={step:h,lat:h.lat,lng:h.lng,date:d.date};aroundSheet()},
+ aroundbed:(b,v)=>{const d=T.days.find(x=>x.date===b.closest('[data-day]')?.dataset.day)||curDay(),h=bedPoint(d,v==='soir');if(!h)return;around={step:h,lat:h.lat,lng:h.lng,date:d.date};aroundSheet()},
  /* sans endroit connu (hôtel noté par son nom…), on le cherche d'abord */
  around:async(b,v)=>{const d=T.days.find(x=>x.date===sel)||T.days[0],s=d.steps[+v],trip=T;if(!s)return;
   if(!placed(s)){b.disabled=true;b.textContent='Recherche…';busy++;try{await locate(s,d)}finally{busy--}if(T!==trip)return;if(b.isConnected){b.disabled=false;b.textContent='Autour'}if(!placed(s))return toast('Lieu introuvable. Ajoute son adresse avec « Modifier ».');save();if(!b.isConnected)return render()}

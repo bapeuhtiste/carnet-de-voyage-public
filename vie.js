@@ -25,3 +25,22 @@ function party(){
 }
 /* Safari n'applique l'état « appuyé » que si la page écoute le toucher */
 document.addEventListener('touchstart',()=>{},{passive:true});
+
+/* ---- jour touché : la pastille glisse jusqu'à lui, les autres dates s'écartent, et le jour se déplie ---- */
+let slideKey='';
+function daySlide(){
+ const b=$('.days'),k=id+'|'+T.days.length,now=(mapAll?'tout':sel),was=slideKey;slideKey=k+'|'+now;
+ if(!b||lessMotion.matches||was===slideKey||!was.startsWith(k+'|'))return()=>{};
+ const o=[...b.querySelectorAll('button')],q=o.map(e=>e.getBoundingClientRect()),i=o.findIndex(e=>e.classList.contains('on')),p0=b.querySelector('.pastille')?.getBoundingClientRect()||q[i];
+ return()=>{const n=$('.days'),l=n&&[...n.querySelectorAll('button')],on=n?.querySelector('.on');if(!on||l.length!==q.length||!p0?.width||!n.animate)return;
+  const base=n.getBoundingClientRect().left-n.scrollLeft+n.clientLeft,z=on.getBoundingClientRect(),dot=document.createElement('i'),ease='cubic-bezier(.3,1.35,.45,1)',time=440;
+  dot.className='pastille';dot.style.cssText=`left:${z.left-base}px;width:${z.width}px`;n.prepend(dot);n.classList.add('glisse');
+  const a=p0.left-z.left,go=z.left>=p0.left,mid=go?{left:p0.left-base+(z.left-p0.left)*.35,right:z.right-base}:{left:z.left-base,right:p0.right-base-(p0.right-z.right)*.35};
+  /* elle s'étire vers le jour choisi, puis se resserre dessus */
+  const run=dot.animate([{left:p0.left-base+'px',width:p0.width+'px'},{left:mid.left+'px',width:mid.right-mid.left+'px',offset:.42,easing:'cubic-bezier(.3,1.5,.5,1)'},{left:z.left-base+'px',width:z.width+'px'}],{duration:time,easing:'cubic-bezier(.5,0,.6,1)'});
+  l.forEach((e,j)=>{const dx=q[j].left+q[j].width/2-(e.getBoundingClientRect().left+e.offsetWidth/2);if(e!==on&&Math.abs(dx)>.5)e.animate([{translate:dx+'px 0'},{translate:'0 0'}],{duration:time*.8,easing:'cubic-bezier(.2,.85,.25,1)'})});
+  on.animate([{color:'var(--ink)'},{color:'var(--ink)',offset:.25},{color:'var(--on)',offset:.5},{color:'var(--on)'}],{duration:time});
+  on.querySelector('b')?.animate([{scale:.7},{scale:1.18,offset:.55},{scale:1}],{duration:time,easing:ease});
+  if(l[i]&&l[i]!==on)l[i].animate([{color:'var(--on)'},{color:'var(--ink)'}],{duration:160});
+  const end=()=>{dot.remove();n.classList.remove('glisse')};run.onfinish=end;run.oncancel=end};
+}

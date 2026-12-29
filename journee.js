@@ -128,7 +128,8 @@ function renderDay(d){
  const view=[id,sel,mapAll,line,edit].join(),fresh=view!==lastDay||!$('.dayview'),kept=fresh?0:$('.pane').scrollTop;lastDay=view;
  if(!$('.dayview'))V.innerHTML=`<div class="dayview"><div class="mapbox"><div id="map"></div></div><div class="dock"><div class="mapfoot"><small><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">©&nbsp;OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">©&nbsp;OpenStreetMap</a></small><button class="round" data-a="fit" aria-label="Tout voir">${ic('full')}</button><button class="round" data-a="me" aria-label="Ma position">${ic('me')}</button></div><section class="panel"></section><div class="picks" role="region" aria-label="Étapes de la journée"></div></div><div class="topbar"></div><div id="mapnote" role="status" hidden></div></div>`;
  const D=$('.dayview');D.classList.toggle('up',up&&!wide);D.classList.toggle('sorting',edit);
- $('.topbar').innerHTML=`${sampleBar()}<div class="tops">${strip(d)}${wide?'':switcher()}</div>`;notice(placing?noted:noTiles?NO_TILES:'');
+ /* rangée inchangée : on la laisse, son animation continue */
+ const slid=daySlide(),bar=$('.topbar'),tops=`${sampleBar()}<div class="tops">${strip(d)}${wide?'':switcher()}</div>`;if(bar.was!==tops){bar.innerHTML=tops;bar.was=tops}notice(placing?noted:noTiles?NO_TILES:'');
  D.style.setProperty('--tops',$('.topbar').offsetHeight+'px');
  const l=leadOf(d),next=l.al!=null,y=lastNight();
  /* sous la phrase, seulement ce qui sert à ce moment-là : retour à l'hôtel, comptes, album, idées */
@@ -137,7 +138,7 @@ function renderDay(d){
  const lead=`<div class="lead${line&&(next||edit)?' sr':''}" id="lead" data-i="${d.date===sim?nextIndex(d):-1}" data-c="${d.date===sim?nowIndex(d):-1}"><div><div id="eyebrow"></div><h1 id="phrase"></h1><p id="where"></p><p class="livebox" data-i="${d.date===sim&&nextIndex(d)>=0?nextIndex(d):-9}" hidden></p></div><div id="goround"></div></div>`;
  $('.panel').innerHTML=`<div class="pane">${lead}${edit?'<h1 id="title">Organiser la journée</h1>':`${!line&&next?alertLine(l.al):''}<div id="go"></div>${extra}`}${line?`${edit?'':newsBox()}${program(d)}`:''}</div>`;
  paintLead(d);paintPicks(d);
- const on=$('.days .on');if(on)on.parentNode.scrollLeft=on.offsetLeft-on.parentNode.clientWidth/2+on.offsetWidth/2;edgeDays();
+ const on=$('.days .on');if(on)on.parentNode.scrollLeft=on.offsetLeft-on.parentNode.clientWidth/2+on.offsetWidth/2;edgeDays();slid();
  try{drawMap(d,nextIndex(d))}catch(e){console.error(e);closeMap();notice('La carte n’a pas pu s’afficher. <button data-a="mapretry">Réessayer</button>')}
  const p=$('.pane');p.scrollTop=kept;
  /* la ligne s'ouvre là où en est la journée, avec l'étape d'avant pour repère */

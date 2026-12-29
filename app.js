@@ -195,7 +195,7 @@ function form(title,fields,done,extra='',ok='Enregistrer'){
  S.querySelector('form').onsubmit=e=>{e.preventDefault();S.close();done(Object.fromEntries(new FormData(e.target)),geo)};
  /* chaque champ porte son nom pour les lecteurs d'écran */
  S.querySelectorAll('.field').forEach(f=>{const n=f.querySelector('span')?.textContent,c=f.querySelector('input:not([type=radio]):not([type=checkbox]),textarea');if(c&&!c.getAttribute('aria-label')&&!c.labels?.length)c.setAttribute('aria-label',n);const g=f.querySelector('.chips');if(g){g.setAttribute('role','group');g.setAttribute('aria-label',n)}});
- S.staying=null;const geo={};S.querySelectorAll('[data-addr]').forEach(i=>suggest(i,geo));
+ S.staying=null;const geo=S.geo={};S.querySelectorAll('[data-addr]').forEach(i=>suggest(i,geo));
  S.showModal();
 }
 function newTrip(){form('Nouveau voyage',[...whereFields(),['start','Date de départ',add(sim,30),'date'],['end','Date de retour',add(sim,33),'date'],likeField(),{more:'Vol, hôtel et autres options'},['tname','Nom du voyage (facultatif)'],['cur','Monnaie (remplie automatiquement)'],...travelFields()],async(v,geo)=>{
@@ -268,18 +268,19 @@ const guessCat=n=>CAT_WORDS.find(([,r])=>r.test(norm(n)))?.[0]||'Visite';
 /* pour ajouter, le lieu et le jour suffisent : le type se devine et le reste est replié */
 function stepForm(d,s,wish=false){
  const when_=['time','À quel moment ?',s?.time||'','when'],stay_=['duration','Combien de temps sur place ?',s||{name:'',cat:'Visite'},'stay'];
- form(s?wish?'Modifier l’envie':'Modifier l’étape':wish?'Ajouter une envie':'Ajouter une étape',[['name','Quel lieu ?',s?.name,'place'],{html:'<div id="pick" hidden></div>'},['cat',s?'Quel type ?':'Type',s?.cat||'Visite','cats'],['day','Quel jour ?',wish?'envie':fr(d.date),'days'],...(s?[when_,stay_,{more:'Ajouter une note, une réservation…',open:!!(s.tip||s.booking)}]:[{more:'Plus d’options'},when_,stay_]),['tip','Note',s?.tip,'area'],['booking','Billet ou réservation à préparer',s?.booking],['address','Adresse',s?.address,'addr'],['lieu','Intérieur ou extérieur',s?.lieu||'Automatique',['Automatique','Intérieur','Extérieur']]],async(v,geo)=>{
+ form(s?wish?'Modifier l’envie':'Modifier l’étape':wish?'Ajouter une envie':'Ajouter une étape',[['name','Quel lieu ?',s?.name,'place'],...(s?[]:[{html:'<div id="recos"></div>'}]),{html:'<div id="pick" hidden></div>'},['cat',s?'Quel type ?':'Type',s?.cat||'Visite','cats'],['day','Quel jour ?',wish?'envie':fr(d.date),'days'],...(s?[when_,stay_,{more:'Ajouter une note, une réservation…',open:!!(s.tip||s.booking)}]:[{more:'Plus d’options'},when_,stay_]),['tip','Note',s?.tip,'area'],['booking','Billet ou réservation à préparer',s?.booking],['address','Adresse',s?.address,'addr'],['lieu','Intérieur ou extérieur',s?.lieu||'Automatique',['Automatique','Intérieur','Extérieur']]],async(v,geo)=>{
   const was=s?.time||'';if(s&&!wish)relabel(d);const later_=v.day==='envie',to=T.days.find(x=>fr(x.date)===v.day)||d,from=wish?T.wishes??=[]:d.steps,into=later_?T.wishes??=[]:to.steps;delete v.day;
   v.time=v.when==='heure'?cleanTime(v.time):v.when||'';delete v.when;if(s&&v.time===was)v.time=s.time||'';const old=s&&!wish&&resa(d,s),retime=s&&s.time!==v.time&&!!moment(v);
   const moved=!s||s.name!==v.name||(s.address||'')!==v.address,renamed=s&&s.name!==v.name,o=s||{};Object.assign(o,v);if(o.lieu==='Automatique')delete o.lieu;
   delete o.auto;if(renamed){delete o.eat;delete o.about;delete o.photo}if(moved||geo.address){delete o.lat;delete o.lng;Object.assign(o,geo.address)}
+  const reco=geo.idea;if(reco&&geo.address){const{desc,photo}=ideaStep(reco);Object.assign(o,{...(desc?{desc}:{}),...(photo?{photo}:{})})}
   if(s&&(from!==into||!later_&&retime&&misplaced(from,o)))from.splice(from.indexOf(s),1);
   if(!into.includes(o)){if(later_)into.push(o);else{relabel(to);insert(into,o)}}if(later_)wishFields(o);else{if(!s||retime)askWhen(to,o);relabel(to)}
   if(old&&!later_&&checks().includes(old))recheck(k=>k===old?resa(to,o):k);
   if(!later_)sel=to.date;save();render();if(later_&&!wish)toast(`« ${o.name} » est dans tes envies.`);
   if(moved&&!geo.address){const k=id;busy++;try{await locate(o,to)}finally{busy--}if(k!==id)return;save();render()}
  },s&&!wish?'<button type="button" class="ghost danger" data-a="del">Supprimer l’étape</button>':'');
- S.current={d,s};if(s&&placed(s))pickMap(d,s);
+ S.current={d,s};if(s&&placed(s))pickMap(d,s);if(!s)recos();
  if(!s){const f=S.querySelector('[name=cat]').closest('.field'),nm=S.querySelector('[name=name]'),set=c=>{const x=f.querySelector(`[value="${c}"]`);if(x)x.checked=true};f.classList.add('guess');
   f.insertAdjacentHTML('beforeend','<button type="button" class="plain" data-more-types>Changer</button>');f.querySelector('[data-more-types]').onclick=()=>{f.classList.remove('guess');f.dataset.mine=1;f.querySelector(':checked').focus()};
   nm.addEventListener('input',()=>{if(!f.dataset.mine)set(guessCat(nm.value))})}
@@ -410,7 +411,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  share,amt:()=>{$('#g').value=v;V.ge()},
  export:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(T,null,1)],{type:'application/json'}));a.download=(published[id]?id:'voyage-'+T.days[0].date)+'.json';a.click()},
  remove:()=>{const l=local(),k=id,t=l[k],y=syncs()[k];if(!confirm(`Supprimer « ${t.name} » ${account()?'de tous tes appareils':'de cet appareil'} ?${shared(k)?' Les autres membres le gardent.':''}`))return;delete l[k];ls.set('trips',l);setSync(k);forget(k);keepCopies();home();vaultSoon();toast('Voyage supprimé.',()=>{const m=local();m[k]=t;ls.set('trips',m);if(y)setSync(k,y);home();vaultSoon()})}})[a]?.();
- mapActions[a]?.(b,v);routeActions[a]?.(b,v);wayActions[a]?.(b,v);tradeActions[a]?.(b,v);movingActions[a]?.(b,v);dayBoxActions[a]?.(b,v);groupActions[a]?.(b,v);accountActions[a]?.(b,v);historyActions[a]?.(b,v);placeActions[a]?.(b,v);nearActions[a]?.(b,v);wishActions[a]?.(b,v);ideaActions[a]?.(b,v);cityActions[a]?.(b,v);dayActions[a]?.(b,v);orderActions[a]?.(b,v);viewActions[a]?.(b,v);toolActions[a]?.(b,v);
+ mapActions[a]?.(b,v);routeActions[a]?.(b,v);wayActions[a]?.(b,v);tradeActions[a]?.(b,v);movingActions[a]?.(b,v);dayBoxActions[a]?.(b,v);groupActions[a]?.(b,v);accountActions[a]?.(b,v);historyActions[a]?.(b,v);placeActions[a]?.(b,v);bedActions[a]?.(b,v);nearActions[a]?.(b,v);wishActions[a]?.(b,v);ideaActions[a]?.(b,v);cityActions[a]?.(b,v);dayActions[a]?.(b,v);orderActions[a]?.(b,v);viewActions[a]?.(b,v);toolActions[a]?.(b,v);
 });
 document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.k&&T){const k=t.dataset.k,l=checks().filter(x=>x!==k);if(t.checked)l.push(k);ls.set('check-'+id,l);count();touched();if(t.checked&&todos().filter(x=>!x.past).length>1&&todos().every(x=>x.past||l.includes(x.k)))party();if(k.startsWith('resa|')||tab==='outils'&&(!tool||wideScreen.matches)){const y=scrollY;render();scrollTo(0,y)}}});
