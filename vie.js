@@ -26,21 +26,18 @@ function party(){
 /* Safari n'applique l'état « appuyé » que si la page écoute le toucher */
 document.addEventListener('touchstart',()=>{},{passive:true});
 
-/* ---- jour touché : la pastille glisse jusqu'à lui, les autres dates s'écartent, et le jour se déplie ---- */
-let slideKey='';
+/* ---- jour touché : il gonfle depuis son centre et pousse les autres dates, comme de la gelée ---- */
+let slideKey='';const JELLY=950;
+/* n images d'un mouvement calculé ; t en secondes */
+const jelly=(e,f,n=38)=>e.animate(Array.from({length:n+1},(_,k)=>k===n?{translate:'0 0',scale:'1 1'}:f(k/n*JELLY/1000)),{duration:JELLY});
 function daySlide(){
  const b=$('.days'),k=id+'|'+T.days.length,now=(mapAll?'tout':sel),was=slideKey;slideKey=k+'|'+now;
  if(!b||lessMotion.matches||was===slideKey||!was.startsWith(k+'|'))return()=>{};
- const o=[...b.querySelectorAll('button')],q=o.map(e=>e.getBoundingClientRect()),i=o.findIndex(e=>e.classList.contains('on')),p0=b.querySelector('.pastille')?.getBoundingClientRect()||q[i];
- return()=>{const n=$('.days'),l=n&&[...n.querySelectorAll('button')],on=n?.querySelector('.on');if(!on||l.length!==q.length||!p0?.width||!n.animate)return;
-  const base=n.getBoundingClientRect().left-n.scrollLeft+n.clientLeft,z=on.getBoundingClientRect(),dot=document.createElement('i'),ease='cubic-bezier(.3,1.35,.45,1)',time=440;
-  dot.className='pastille';dot.style.cssText=`left:${z.left-base}px;width:${z.width}px`;n.prepend(dot);n.classList.add('glisse');
-  const a=p0.left-z.left,go=z.left>=p0.left,mid=go?{left:p0.left-base+(z.left-p0.left)*.35,right:z.right-base}:{left:z.left-base,right:p0.right-base-(p0.right-z.right)*.35};
-  /* elle s'étire vers le jour choisi, puis se resserre dessus */
-  const run=dot.animate([{left:p0.left-base+'px',width:p0.width+'px'},{left:mid.left+'px',width:mid.right-mid.left+'px',offset:.42,easing:'cubic-bezier(.3,1.5,.5,1)'},{left:z.left-base+'px',width:z.width+'px'}],{duration:time,easing:'cubic-bezier(.5,0,.6,1)'});
-  l.forEach((e,j)=>{const dx=q[j].left+q[j].width/2-(e.getBoundingClientRect().left+e.offsetWidth/2);if(e!==on&&Math.abs(dx)>.5)e.animate([{translate:dx+'px 0'},{translate:'0 0'}],{duration:time*.8,easing:'cubic-bezier(.2,.85,.25,1)'})});
-  on.animate([{color:'var(--ink)'},{color:'var(--ink)',offset:.25},{color:'var(--on)',offset:.5},{color:'var(--on)'}],{duration:time});
-  on.querySelector('b')?.animate([{scale:.7},{scale:1.18,offset:.55},{scale:1}],{duration:time,easing:ease});
-  if(l[i]&&l[i]!==on)l[i].animate([{color:'var(--on)'},{color:'var(--ink)'}],{duration:160});
-  const end=()=>{dot.remove();n.classList.remove('glisse')};run.onfinish=end;run.oncancel=end};
+ const o=[...b.querySelectorAll('button')],q=o.map(e=>{const r=e.getBoundingClientRect();return r.left+r.width/2}),i=o.findIndex(e=>e.classList.contains('on'));
+ return()=>{const n=$('.days'),l=n?[...n.querySelectorAll('button')]:[],on=l.findIndex(e=>e.classList.contains('on'));if(on<0||l.length!==q.length||!n.animate)return;
+  l.forEach((e,j)=>{const r=e.getBoundingClientRect(),dx=q[j]-r.left-r.width/2,far=Math.abs(j-on),side=Math.sign(j-on);
+   if(!far)return jelly(e,t=>{const g=1-.55*Math.exp(-7*t)*Math.cos(14*t),w=.13*Math.exp(-4.5*t)*Math.sin(21*t);return{translate:dx*Math.exp(-9*t)*Math.cos(9*t)+'px 0',scale:`${g+w} ${g-w*.7}`}});
+   /* les voisines partent un peu plus tard et s'écrasent d'autant moins qu'elles sont loin */
+   jelly(e,t=>{const u=Math.max(0,t-.028*far),p=Math.exp(-5.5*u)*Math.sin(17*u)/far**.7;return{translate:dx*Math.exp(-9*u)*Math.cos(12*u)+side*11*p+'px 0',scale:`${1-.24*p} ${1+.16*p}`}})});
+  if(l[i]&&i!==on)l[i].animate([{background:'var(--ink)',color:'var(--on)'},{background:'transparent',color:'var(--ink)'}],{duration:200,easing:'ease-out'})};
 }
