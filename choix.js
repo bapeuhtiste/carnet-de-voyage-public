@@ -5,7 +5,7 @@ const routeKey=(a,b)=>near5(a)+'>'+near5(b);
 let trying=null;
 /* le voyage peut venir d'un autre membre : on ne reprend que des valeurs vérifiées */
 const cleanRide=l=>{const t=x=>String(x??'').slice(0,80),n=x=>Math.max(0,Math.min(1440,Math.round(+x)||0));
- return{mode:t(l.mode),min:n(l.min),...(l.mode==='walking'?{}:{name:t(l.name),id:t(l.id),color:hexColor(String(l.color||'').slice(1)),dir:t(l.dir),from:t(l.from),to:t(l.to),stops:n(l.stops)}),
+ return{mode:t(l.mode),min:n(l.min),...(l.mode==='walking'?{}:{name:t(l.name),id:t(l.id),sid:t(l.sid),io:t(l.io),color:hexColor(String(l.color||'').slice(1)),dir:t(l.dir),from:t(l.from),to:t(l.to),stops:n(l.stops)}),
   way:Array.isArray(l.way)&&l.way.length>1&&l.way.length<200&&l.way.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))?l.way:undefined}};
 const seenWays=new WeakMap();
 const allowedRide=l=>l.mode==='walking'||transitModes().includes(l.mode)||l.mode==='funicular'&&moves().includes('cable');
@@ -38,7 +38,7 @@ async function otherWays(a,b,date){
 }
 /* le choix de l'app d'abord, puis deux autres trajets en transports au plus (dont un en bus), puis la marche, le vélo, la voiture */
 function listWays(a,b,more){
- const auto=autoLeg(a,b),mine=myWay(a,b),r=trips_[legKey(a,b)],out=[],has=new Set(),put=l=>{const k=l&&wayId(l);if(l&&!has.has(k)){has.add(k);out.push(l)}},cost=x=>x.min+4*ridesOf(x).length;
+ const auto=autoLeg(a,b),mine=myWay(a,b),r=trips_[legKey(a,b)],out=[],has=new Set(),put=l=>{const k=l&&wayId(l);if(l&&!has.has(k)){has.add(k);out.push(l)}},cost=wayCost;
  if(auto.sure)put(auto);
  const l=more.filter(x=>!has.has(wayId(x))).sort((x,y)=>cost(x)-cost(y)),top=Math.min(...[...out,...l].map(x=>x.min),1440)*1.6+10,ok=l.filter(x=>x.min<=top),bus=ok.find(x=>ridesOf(x).every(y=>y.mode==='bus'));
  const n=out.length;if(bus&&!out.some(x=>x.mode==='transit'&&ridesOf(x).every(y=>y.mode==='bus')))put(bus);for(const x of ok)if(out.length<n+2)put(x);
@@ -69,7 +69,7 @@ function routeSheet(d,a,b,i,on=-1){
 }
 const wayOpen=me=>wayView===me&&S.open&&!!$('#wayview');
 async function loadWays(me){
- const{a,b,d}=me,stop=s=>{if(!wayOpen(me))return;me.list=listWays(a,b,me.more||[]);me.state=s;paintWay()};me.state='wait';
+ const{a,b,d}=me,stop=s=>{if(!wayOpen(me))return;me.list=listWays(a,b,me.more||[]);me.state=s;paintWay();livePass()};me.state='wait';
  if(!navigator.onLine)return stop('off');
  try{
   if(!trips_[legKey(a,b)]||!autoLeg(a,b).sure){const v=await measure(a,b,d.date);if(!T?.days.includes(d))return;keepLeg(legKey(a,b),v);refreshAlerts(d);drawLegs()}
@@ -84,8 +84,8 @@ function paintWay(){
  $('#wayview').innerHTML=`<h2 tabindex="-1" autofocus>${esc(b.name)}</h2><p class="rsum"><b>${l.sure?'':'Environ '}${l.sure?cap(travelText(l)):travelText(l).replace(/^environ /i,'')}</b>${changes(l)?', '+changes(l):''}<small>Depuis « ${esc(a.name)} ». ${i>=0?routeTimes(d,i,l):''}</small></p>
  ${pick}${note?`<p><small>${note}</small></p>`:''}${state==='bad'?'<button data-a="moreways">Réessayer</button>':''}
  ${l.legs?.length?`<ol class="route">${l.legs.map((x,k)=>routeRow(x,k,l.legs,b.name,same_&&!me.sel?me.on:-1)).join('')}</ol>`:''}
- ${same_?`<a class="btn big" target="_blank" rel="noopener" href="${goto_(b,GMODE[l.mode])}"><span>Y aller</span>${ic('out',20)}</a>`:'<button class="big" data-a="keepway">Garder ce trajet</button>'}<button class="ghost" data-a="close">Fermer</button>`;
- if(focus)S.querySelector('[data-a=tryway][aria-pressed=true]')?.focus({preventScroll:true});
+ ${same_?`<a class="btn big" target="_blank" rel="noopener" href="${goto_(b,GMODE[l.mode])}"><span>Y aller</span>${ic('out',20)}</a>`:'<button class="big" data-a="keepway">Garder ce trajet</button>'}${T.city||T.country?`<button class="plain" data-a="moves">${ic('sort',18)} ${prefer()?PREFS.find(x=>x[0]===prefer())[1]:'Mes préférences de trajet'}</button>`:''}<button class="ghost" data-a="close">Fermer</button>`;
+ paintPassing();if(focus)S.querySelector('[data-a=tryway][aria-pressed=true]')?.focus({preventScroll:true});
 }
 /* enregistre le choix ; reprendre celui de l'app efface l'entrée */
 function keepWay(){

@@ -56,7 +56,8 @@ function openText(d,s){const l=slots(hoursOf(s)?.h,d.date,s);return!l?'':!l.leng
 /* heure de début à côté de chaque étape : choisie, ou estimée d'après les trajets et le temps sur place */
 const startAt=(d,i,t=schedule(d))=>{const f=fixedTime(d,i);return f?`<b>${f}</b>`:`<small>vers</small> ${clock(Math.round(t[i]/5)*5%1440)}`};
 const subText=(d,s)=>[hour(s)?'':s.time,stayText(s),openText(d,s)].filter(Boolean).map((x,i)=>i?x[0].toLowerCase()+x.slice(1):x[0].toUpperCase()+x.slice(1)).join(', ');
-const goLink=(d,i,c='',short)=>{const s=d.steps[i],l=leg(before_(d,i),s);return`<a class="btn ${c||'big'}" target="_blank" rel="noopener" href="${goto_(s,GMODE[l?.mode]||'transit')}"><span>Y aller${l&&!short?', '+travelText(l):''}</span>${ic('out',20)}</a>`};
+const goText=(d,i)=>{const l=leg(before_(d,i),d.steps[i]);return`Y aller${l?', '+travelText(l):''}`};
+const goLink=(d,i,c='',short)=>{const s=d.steps[i],l=leg(before_(d,i),s);return`<a class="btn ${c||'big'}" target="_blank" rel="noopener" href="${goto_(s,GMODE[l?.mode]||'transit')}"><span ${short?'':`data-goto="${i}"`}>${short?'Y aller':goText(d,i)}</span>${ic('out',20)}</a>`};
 const alertLine=i=>`<p class="warn" data-al="${i}" hidden></p>`;
 const bookLine=(d,s,done)=>s.booking&&(done.includes(resa(d,s))||d.date>=today_())?`<span class="todo${done.includes(resa(d,s))?' ok':''}">${ic(done.includes(resa(d,s))?'check':'ticket',16)} ${esc(s.booking)}</span>`:'';
 
@@ -95,13 +96,13 @@ function renderTrip(d){
  for(const q of open){const e=$(q);if(e)e.open=true}if(kept)scrollTo(0,kept);
 }
 const lineBtn=(a,i,t,s='',v='')=>`<button class="info" data-a="${a}" data-v="${v}">${ic(i)}<span><b>${t}</b>${s?`<small>${s}</small>`:''}</span>${ic('next',18)}</button>`;
-const movesText=()=>{const l=MOVES.filter(m=>moves().includes(m[0])).map(m=>m[1].toLowerCase());return`${l.length?l.join(', '):'marche seulement'}${l.length?`. À pied jusqu’à ${walkMax()} min`:''}`.replace(/^./,x=>x.toUpperCase())};
+const movesText=()=>{const l=MOVES.filter(m=>moves().includes(m[0])).map(m=>m[1].toLowerCase());return`${l.length?l.join(', '):'marche seulement'}${l.length?`. À pied jusqu’à ${walkMax()} min`:''}${prefer()?'. '+PREFS.find(x=>x[0]===prefer())[1]:''}`.replace(/^./,x=>x.toUpperCase())};
 /* choix des transports utilisés pour les temps de trajet et les propositions d'ordre */
 function movesForm(){
  const london=norm(T.city)==='londres'||T.days.some(d=>norm(d.city)==='londres'||d.steps.some(x=>placed(x)&&inLondon(x)));
- form('Moyens de transport',[{html:`<p>Coche ce que tu veux utiliser. Le reste est exclu des trajets proposés.</p><div class="moves">${MOVES.map(([k,l,t,i])=>`<label>${ic(i)}<span><b>${l}</b>${t&&(london||!/Londres/.test(t))?`<small>${t}</small>`:''}</span><input type="checkbox" name="m_${k}" ${moves().includes(k)?'checked':''}></label>`).join('')}</div>`},['walk','Marcher jusqu’à','','walk'],{html:'<p><small>En dessous de cette durée, le trajet est proposé à pied. Au-dessus, c’est le plus rapide des moyens cochés. Les lignes et horaires sont connus dans beaucoup de villes ; ailleurs, la durée est estimée et marquée « environ ».</small></p>'}],v=>{
+ form('Moyens de transport',[{html:`<p>Coche ce que tu veux utiliser. Le reste est exclu des trajets proposés.</p><div class="moves">${MOVES.map(([k,l,t,i])=>`<label>${ic(i)}<span><b>${l}</b>${t&&(london||!/Londres/.test(t))?`<small>${t}</small>`:''}</span><input type="checkbox" name="m_${k}" ${moves().includes(k)?'checked':''}></label>`).join('')}</div>`},['walk','Marcher jusqu’à','','walk'],{html:`<div class="field"><span>Je préfère</span>${chips('prefer',PREFS.map(([k,t])=>[k||'vite',t]),prefer()||'vite')}</div>`},{html:'<p><small>En dessous de cette durée, le trajet est proposé à pied. Au-dessus, l’app choisit parmi les moyens cochés selon ta préférence. Les trajets que tu as choisis toi-même ne changent pas. Les lignes et horaires sont connus dans beaucoup de villes ; ailleurs, la durée est estimée et marquée « environ ».</small></p>'}],v=>{
   const l=MOVES.map(m=>m[0]).filter(k=>v['m_'+k]),w=+v.walk;
-  if(l.join()===MOVES0.join())delete T.moves;else T.moves=l;if(w===25)delete T.walk;else T.walk=w;
+  if(l.join()===MOVES0.join())delete T.moves;else T.moves=l;if(w===25)delete T.walk;else T.walk=w;if(v.prefer==='vite'||!v.prefer)delete T.prefer;else T.prefer=v.prefer;
   save();render();toast('Les trajets vont être recalculés.');
  });
 }
@@ -165,6 +166,6 @@ function hotelForm(){
 }
 const viewActions={
  openday:(b,v)=>{sel=v;edit=false;tab='prog';mapAll=false;lastDay='';render();scrollTo(0,0)},
- hotel:hotelForm,moves:movesForm,stay:changeStay,organize:()=>{tab='prog';edit=true;mapAll=false;render();scrollTo(0,0)},
+ hotel:hotelForm,moves:()=>{if(S.open)S.close();movesForm()},stay:changeStay,organize:()=>{tab='prog';edit=true;mapAll=false;render();scrollTo(0,0)},
  toprep:()=>{tab='outils';tool='liste';render();scrollTo(0,0)},...dayScreen
 };

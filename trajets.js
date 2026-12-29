@@ -9,7 +9,12 @@ const MOVES0=['tube','bus','train','tram','boat','cable'],WALKS=[10,15,25,40,60]
 const moves=()=>Array.isArray(T?.moves)?T.moves:MOVES0,walkMax=()=>WALKS.includes(+T?.walk)?+T.walk:25;
 const transitModes=()=>MOVES.filter(m=>m[4]&&moves().includes(m[0])).flatMap(m=>m[4]);
 /* les durées gardées dépendent des choix ; rien n'est ajouté avec les choix de départ */
-const moveKey=()=>{const l=MOVES.map(m=>m[0]).filter(k=>moves().includes(k)).join(),w=walkMax();return l===MOVES0.join()&&w===25?'':`|${l}|${w}`};
+const moveKey=()=>{const l=MOVES.map(m=>m[0]).filter(k=>moves().includes(k)).join(),w=walkMax();return(l===MOVES0.join()&&w===25?'':`|${l}|${w}`)+(prefer()?'|'+prefer():'')};
+/* façon de se déplacer : le plus rapide (par défaut), le moins de changements ou le moins de marche */
+const PREFS=[['','Le plus rapide'],['direct','Le moins de changements'],['peu','Le moins de marche']],prefer=()=>['direct','peu'].includes(T?.prefer)?T.prefer:'';
+const walkIn=l=>l.mode==='walk'?l.min:(l.legs||[]).reduce((n,x)=>n+(x.mode==='walking'?x.min:0),0);
+/* durée « ressentie » d'un trajet, pour choisir et classer */
+const wayCost=l=>{const n=ridesOf(l).length;return l.min+(prefer()==='direct'?20*Math.max(0,n-1):4*n)+(prefer()==='peu'?2*walkIn(l):0)};
 const HOW={walk:'à pied',transit:'en transports',bike:'à vélo',car:'en taxi ou voiture'},HOWIC={walk:'walk',transit:'tube',bike:'bike',car:'car'},GMODE={walk:'walking',transit:'transit',bike:'bicycling',car:'driving'};
 const linked=(a,b)=>!!a&&!!b&&placed(a)&&placed(b)&&km(a,b)<80;
 const mins=m=>m<60?`${m} min`:`${Math.floor(m/60)} h ${m%60?String(m%60).padStart(2,'0'):''}`.trim();
@@ -26,8 +31,8 @@ function autoLeg(a,b){
  else if(transitModes().length&&!r?.none)l.push(est(12+d*3,'transit'));
  if(use.includes('bike'))l.push(r?.bike?{min:r.bike.min,geo:r.bike.geo,mode:'bike',walk:r.walk,sure:true}:est(5+d*4,'bike'));
  if(use.includes('car'))l.push(r?.car?{min:r.car.min,geo:r.car.geo,mode:'car',walk:r.walk,sure:true}:est(8+d*3,'car'));
- const best=l.sort((x,y)=>x.min-y.min)[0];
- return!best||r?.walk!=null&&r.walk<=best.min?foot:best;
+ const cost=x=>prefer()?wayCost(x):x.min,best=l.sort((x,y)=>cost(x)-cost(y))[0];
+ return!best||r?.walk!=null&&cost(foot)<=cost(best)?foot:best;
 }
 /* trajet d'un lieu à l'autre : celui que l'utilisateur a gardé, sinon celui de l'app */
 function leg(a,b){if(!linked(a,b))return null;return trying?.k===routeKey(a,b)?trying.l:myWay(a,b)||autoLeg(a,b)}
@@ -60,12 +65,12 @@ async function road(kind,a,b){
 }
 /* itinéraires de TfL ; only : seulement ces moyens de transport */
 async function tflWays(a,b,day,time,only){
- const r=await json(`https://api.tfl.gov.uk/Journey/JourneyResults/${+a.lat},${+a.lng}/to/${+b.lat},${+b.lng}?date=${day.replace(/-/g,'')}&time=${time.replace(':','')}&timeIs=Departing&journeyPreference=LeastTime${only?'&mode='+only.join():''}`).catch(e=>{if(e.message==='404')return{};throw e});
+ const r=await json(`https://api.tfl.gov.uk/Journey/JourneyResults/${+a.lat},${+a.lng}/to/${+b.lat},${+b.lng}?date=${day.replace(/-/g,'')}&time=${time.replace(':','')}&timeIs=Departing&journeyPreference=${{direct:'LeastInterchange',peu:'LeastWalking'}[prefer()]||'LeastTime'}${only?'&mode='+only.join():''}`).catch(e=>{if(e.message==='404')return{};throw e});
  return(r.journeys||[]).filter(x=>x.legs.some(l=>l.mode.id!=='walking')&&(!only||x.legs.every(l=>l.mode.id==='walking'||only.includes(l.mode.id)))).map(x=>({mode:'transit',min:x.duration,legs:x.legs.map(l=>{const o=l.routeOptions?.[0]||{};let way;try{way=thin(JSON.parse(l.path.lineString))}catch{}
-  return l.mode.id==='walking'?{mode:'walking',min:l.duration,way}:{mode:l.mode.id,min:l.duration,name:o.name||'',id:o.lineIdentifier?.id||'',dir:(o.directions||[]).filter(Boolean).slice(0,2).map(stopName).join(' ou '),from:stopName(l.departurePoint.commonName),to:stopName(l.arrivalPoint.commonName),stops:l.path.stopPoints?.length||0,way}})}));
+  return l.mode.id==='walking'?{mode:'walking',min:l.duration,way}:{mode:l.mode.id,min:l.duration,name:o.name||'',id:o.lineIdentifier?.id||'',sid:(/bus/.test(l.mode.id)&&l.departurePoint.individualStopId)||l.departurePoint.naptanId||'',io:/^(in|out)bound$/i.test(o.direction||'')?o.direction.toLowerCase():'',dir:(o.directions||[]).filter(Boolean).slice(0,2).map(stopName).join(' ou '),from:stopName(l.departurePoint.commonName),to:stopName(l.arrivalPoint.commonName),stops:l.path.stopPoints?.length||0,way}})}));
 }
 async function measure(a,b,date){
- const far=km(a,b),max=walkMax(),use=moves(),modes=transitModes(),out={at:Date.now(),walk:null,transit:null},pause=()=>new Promise(r=>setTimeout(r,1000)),cost=x=>x.min+4*ridesOf(x).length;
+ const far=km(a,b),max=walkMax(),use=moves(),modes=transitModes(),out={at:Date.now(),walk:null,transit:null},pause=()=>new Promise(r=>setTimeout(r,1000));
  if(far<6){const r=await road('foot',a,b);if(r){out.walk=r.min;out.geo=r.geo}}
  if(out.walk!=null&&out.walk<=max)return out;
  for(const k of['bike','car'])if(use.includes(k)){await pause();const r=await road(k,a,b);
@@ -73,7 +78,7 @@ async function measure(a,b,date){
   if(r)out[k]={min:k==='car'?Math.round(r.min*1.5)+5:r.min+3,geo:r.geo}}
  if(modes.length&&inLondon(a)&&inLondon(b)){
   out.day=serviceDay(date);
-  const best=(await tflWays(a,b,out.day,moment(b)||'11:00',MOVES0.some(k=>!use.includes(k))?modes:null)).sort((x,y)=>cost(x)-cost(y))[0];
+  const best=(await tflWays(a,b,out.day,moment(b)||'11:00',MOVES0.some(k=>!use.includes(k))?modes:null)).sort((x,y)=>wayCost(x)-wayCost(y))[0];
   if(!best)out.none=true;else{out.transit=best.min;out.legs=best.legs}
  }else if(modes.length)try{
   out.day=serviceDay(date);out.world=true;
@@ -84,7 +89,7 @@ async function measure(a,b,date){
 /* chaque journée part de l'hôtel, sauf la première (on arrive) : dernier hôtel placé des jours d'avant, sinon l'adresse du voyage */
 const sleeps=x=>['Hôtel','Logement'].includes(x.cat);
 function hotel(d){
- const n=T?.days.indexOf(d);if(!(n>0)||!d.steps.length||sleeps(d.steps[0]))return null;
+ const n=T?.days.indexOf(d._of||d);if(!(n>0)||!d.steps.length||sleeps(d.steps[0]))return null;
  return nightOf(n-1);
 }
 const origin=d=>{const h=hotel(d);return h&&placed(h)?h:null};
@@ -175,7 +180,7 @@ function refreshAlerts(d){
  {const t=schedule(d);V.querySelectorAll('[data-at]').forEach(x=>{if(d.steps[+x.dataset.at])x.innerHTML=startAt(d,+x.dataset.at,t)})}
  V.querySelectorAll('[data-sub]').forEach(x=>{const s=d.steps[+x.dataset.sub];if(s)x.textContent=rowText(d,s)});
  V.querySelectorAll('.days [data-a=day],.dlist [data-a=openday]').forEach(b=>{const x=T.days.find(y=>y.date===b.dataset.v),e=b.querySelector('em');if(!x)return;const bad=alertsOf(x).length>0;if(bad&&!e)b.insertAdjacentHTML('beforeend','<em title="Alerte ce jour"></em>');else if(!bad&&e)e.remove()});
- if(onDay())tick();
+ if(onDay()){const x=curDay();V.querySelectorAll('[data-goto]').forEach(e=>{if(x.steps[+e.dataset.goto])e.textContent=goText(x,+e.dataset.goto)});tick()}
 }
 function alertBox(d,l){
  const now=d.date===iso(new Date())&&lineNews.at>Date.now()-18e5?lineNews.list:[],all=[...now,...l.filter(x=>x.i==null).map(x=>x.t)];

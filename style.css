@@ -333,3 +333,10 @@ dialog::backdrop{opacity:0;transition:opacity .25s,display .25s allow-discrete,o
 .waypick button{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:2px;padding:12px 11px;border-radius:20px;text-align:left;min-height:86px}.waypick span{font-size:.92rem;line-height:1.25;overflow-wrap:anywhere}.waypick span .ic{vertical-align:-3px}.waypick b{font-size:1.25rem;line-height:1.2;font-weight:700}.waypick small{font-size:.84rem;color:inherit;opacity:.82}
 .waypick [aria-pressed=true]{background:var(--ink);color:var(--on)}.waywait{min-height:86px;margin:14px 0 20px;display:grid;place-items:center;border-radius:20px;background:var(--soft)}
 .hop .topath{color:inherit;font-weight:inherit;gap:5px;flex-wrap:wrap}.minepath u{color:var(--ink);text-underline-offset:3px}
+/* prochains passages */
+.livebox{display:flex;align-items:flex-start;gap:9px;margin:8px 0 0;color:var(--ink);font-size:1rem;line-height:1.35}.livebox[hidden]{display:none}.livebox>span{min-width:0}.livebox small{display:block;margin:0}.livebox .ln{min-width:0;margin-right:4px}.livebox b{font-weight:700;display:inline}.route .livebox{margin:0 0 12px}
+.beacon{flex:none;width:10px;height:10px;margin-top:.4em;border-radius:50%;border:2px solid var(--mute)}.beacon.on{background:#1fa971;border-color:#1fa971;animation:beacon 2s ease-out infinite}@keyframes beacon{0%{box-shadow:0 0 0 0 #1fa97188}70%,to{box-shadow:0 0 0 9px #1fa97100}}
+@media(prefers-reduced-motion:reduce){.beacon.on{animation:none}}
+/* échanger deux jours */
+.staylist label{display:flex;align-items:center;gap:12px;min-height:56px;border-top:1px solid var(--line)}.staylist label:first-child{border:0}.staylist span{flex:1;min-width:0}.staylist b,.staylist small{display:block}
+.tradeday em{flex:none;font-style:normal;font-weight:600;font-size:.92rem;color:var(--in-k)}.tradeday small{overflow-wrap:anywhere}#trade>h2{margin-top:0}#trade>h3{margin:18px 0 0}#meteo .plain{margin-left:8px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}

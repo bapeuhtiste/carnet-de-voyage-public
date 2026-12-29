@@ -25,7 +25,7 @@ function describe(a,b,by=''){
  else{const town=t=>Object.fromEntries(t.days.map(d=>[d.uid,d.city])),p=town(a.trip),l=b.trip.days.filter(d=>d.city&&d.uid in p&&p[d.uid]!==d.city);if(l.length)out.push(`ville : ${[...new Set(l.map(d=>d.city))].join(', ')} (${l.length>1?`${l.length} jours`:short(l[0].date)})`)}
  if(!same(a.trip.hotels,b.trip.hotels))out.push('hôtels modifiés');
  if(!same(a.trip.travel,b.trip.travel))out.push('vol et hôtel modifiés');
- if(!same(a.trip.moves,b.trip.moves)||a.trip.walk!==b.trip.walk)out.push('moyens de transport modifiés');
+ if(!same(a.trip.moves,b.trip.moves)||a.trip.walk!==b.trip.walk||a.trip.prefer!==b.trip.prefer)out.push('moyens de transport modifiés');
  if(!same(a.trip.routes||{},b.trip.routes||{}))out.push('trajet choisi modifié');
  if(!same(a.trip.info,b.trip.info))out.push('infos pratiques modifiées');
  if(!same(a.trip.checklist,b.trip.checklist))out.push('liste à préparer modifiée');

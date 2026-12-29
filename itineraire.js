@@ -8,7 +8,7 @@ function routeTimes(d,i,l){
 function routeRow(l,k,all,end,on){
  if(l.mode==='walking'){const next=all[k+1];return`<li class="rfoot${k===on?' here':''}"><i>${ic('walk',18)}</i><div><b>${mins(Math.max(1,l.min))} à pied</b><small>jusqu’à ${next?`${next.mode==='bus'?'l’arrêt':'la station'} ${esc(next.from)}`.replace(/(l’arrêt|la station) $/,'l’arrêt suivant'):`« ${esc(end)} »`}</small></div></li>`}
  const c=lineShade(l);
- return`<li class="rline${k===on?' here':''}" style="--l:${c}"><div><b class="rstop">${esc(l.from)||'Départ'}</b><span class="rtag"><span class="ln" style="background:${c};color:${ink(c)}">${esc(lineName(l))}</span>${l.dir?`<span>direction <b>${esc(l.dir)}</b></span>`:''}</span><small>${[arrets(l.stops),mins(Math.max(1,l.min))].filter(Boolean).join(', ')}</small><b class="rstop">${esc(l.to)||'Arrivée'}</b></div></li>`;
+ return`<li class="rline${k===on?' here':''}" style="--l:${c}"><div><b class="rstop">${esc(l.from)||'Départ'}</b><span class="rtag"><span class="ln" style="background:${c};color:${ink(c)}">${esc(lineName(l))}</span>${l.dir?`<span>direction <b>${esc(l.dir)}</b></span>`:''}</span><small>${[arrets(l.stops),mins(Math.max(1,l.min))].filter(Boolean).join(', ')}</small><p class="livebox" data-ride="${all.slice(0,k).filter(x=>x.mode!=='walking').length}" hidden></p><b class="rstop">${esc(l.to)||'Arrivée'}</b></div></li>`;
 }
 /* « Midi » placé après une étape de l'après-midi : le moment noté ne suit plus l'ordre de la journée */
 function oddWhens(d){

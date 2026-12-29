@@ -55,7 +55,7 @@ function row(d,i,done){
  return`<div class="item st ${x==='done'?'gone ':''}${x} a-${top?'none':seg(d,i)} b-${seg(d,i+1)}"><i class="dot"></i><button class="stop" data-a="step" data-v="${i}"><span class="txt"><b>${esc(s.name)}</b><span class="when">${timeChip(d,i)}<small data-sub="${i}">${esc(rowText(d,s))}</small></span>${s.tip?`<small class="tip">${esc(s.tip)}</small>`:''}${bookLine(d,s,done)}</span>${thumb(s,'rond')}</button>${go?goLink(d,i):''}${unplaced(d,s,i)}${alertLine(i)}</div>`;
 }
 /* entre deux stations : le trajet, et le marcheur sur celui qui vient */
-const way=(d,i)=>{const h=hop(prior(d,i),d.steps[i]),go=legState(d,i)==='go',top=!i&&!leaving(d);return h||go||!top?`<div class="way a-${seg(d,i)}${top?' top':''}${go?' now':''}">${go?`<i class="walker">${ic(HOWIC[leg(before_(d,i),d.steps[i])?.mode]||'walk',20)}</i><b class="leave" data-go="${i}">${leaveText(d,i)}</b>`:''}${h}</div>`:''};
+const way=(d,i)=>{const h=hop(prior(d,i),d.steps[i]),go=legState(d,i)==='go',top=!i&&!leaving(d);return h||go||!top?`<div class="way a-${seg(d,i)}${top?' top':''}${go?' now':''}">${go?`<i class="walker">${ic(HOWIC[leg(before_(d,i),d.steps[i])?.mode]||'walk',20)}</i><b class="leave" data-go="${i}">${leaveText(d,i)}</b><p class="livebox" data-i="${i}" hidden></p>`:''}${h}</div>`:''};
 const sortRow=(d,i)=>{const s=d.steps[i];return`<div class="item"><button class="stop" data-a="step" data-v="${i}"><span class="txt"><b>${esc(s.name)}</b><small data-sub="${i}">${esc(subText(d,s))}</small></span>${timeChip(d,i)}</button><div class="tools"><button data-a="up" data-v="${i}" aria-label="Monter" ${i?'':'disabled'}>↑</button><button data-a="down" data-v="${i}" aria-label="Descendre" ${i<d.steps.length-1?'':'disabled'}>↓</button><button class="grip" data-h="${i}" aria-label="Glisser pour déplacer ${esc(s.name)}">⠿</button></div></div>`};
 function program(d){
  const done=checks(),gap=lunchGap(d),first=(s=d.steps[0])=>s.tip||s.booking?`<div class="way startnote a-${seg(d,1)}">${s.tip?`<small class="tip">${esc(s.tip)}</small>`:''}${bookLine(d,s,done)}</div>`:'';
@@ -64,7 +64,7 @@ function program(d){
  const facts=`<div class="facthead"><div class="facts">${d.title?`<p>${esc(d.title)}</p>`:''}${cityLine(d)}<p id="total"></p><p id="meteo"></p></div>${top}</div><div id="alerts"></div>`;
  if(edit)return`${facts}<div class="organize">${movable(d).length>1?`<button class="wide" data-a="opt">${ic('sort',20)} Me proposer d’autres ordres</button>`:''}${d.steps.length?'<p><small>Fais glisser ⠿ pour déplacer une étape, même vers un autre jour. Touche-la pour la modifier.</small></p>':''}</div>
   <div class="line compact">${d.steps.map((s,i)=>sortRow(d,i)).join('')||'<p>Journée libre pour l’instant.</p>'}</div>
-  <button class="big" data-a="mode">Terminé</button><div class="actions_"><button class="ghost" data-a="quick">Coller une liste de lieux</button><button class="ghost" data-a="title">Titre de la journée</button><button class="ghost" data-a="daycity">Ville de la journée</button></div>${dayButton(d)}`;
+  <button class="big" data-a="mode">Terminé</button><div class="actions_">${canTrade(d)?'<button class="ghost" data-a="trade">Échanger avec un autre jour</button>':''}<button class="ghost" data-a="quick">Coller une liste de lieux</button><button class="ghost" data-a="title">Titre de la journée</button><button class="ghost" data-a="daycity">Ville de la journée</button></div>${dayButton(d)}`;
  return`${facts}${moveRow(d)}<div class="line">${d.steps.length?startRow(d):''}${d.steps.map((s,i)=>(!i&&bedFirst(d)?first():way(d,i)+row(d,i,done))+(gap?.i===i?`<div class="way a-${seg(d,i+1)}">${lunchBox(d)}</div>`:'')).join('')}</div>${returnRow(d)}
   ${d.steps.length?`<button class="plain addstep" data-a="add">${ic('more',20)} Ajouter une étape</button>`:`${wideScreen.matches?'<button class="big" data-a="add">Ajouter une étape</button>':''}${ideaBox()}<button class="wide" data-a="quick">${ic('paste',20)} Coller une liste de lieux</button>`}
   <div class="two"><button data-a="aroundme">${ic('near',20)} Autour de moi</button></div>${dayWishes(d)}${d.steps.some((x,i)=>linked(prior(d,i),x))||townMove(d)?credits():''}`;
@@ -118,7 +118,7 @@ function renderDay(d){
  /* sous la phrase, seulement ce qui sert à ce moment-là : retour à l'hôtel, comptes, album, idées */
  const extra=mapAll?dayKeys():(line?'':lostHint(d))+(y&&d.date===sim?returnRow(y):'')+(l.home&&!line?returnRow(d):'')+(l.end?lastBills()+albumEnd():'')+(l.empty&&!line?`${ideaBox()}${T.days.some(x=>x.steps.length)?'':`<button class="wide" data-a="pastelist">${ic('paste',20)} Coller une liste de lieux</button>`}`:'');
  /* la ligne dit déjà quand partir : la phrase n'y est lue que par les lecteurs d'écran */
- const lead=`<div class="lead${line&&(next||edit)?' sr':''}" id="lead" data-i="${d.date===sim?nextIndex(d):-1}" data-c="${d.date===sim?nowIndex(d):-1}"><div><div id="eyebrow"></div><h1 id="phrase"></h1><p id="where"></p></div><div id="goround"></div></div>`;
+ const lead=`<div class="lead${line&&(next||edit)?' sr':''}" id="lead" data-i="${d.date===sim?nextIndex(d):-1}" data-c="${d.date===sim?nowIndex(d):-1}"><div><div id="eyebrow"></div><h1 id="phrase"></h1><p id="where"></p><p class="livebox" data-i="${d.date===sim&&nextIndex(d)>=0?nextIndex(d):-9}" hidden></p></div><div id="goround"></div></div>`;
  $('.panel').innerHTML=`<div class="pane">${lead}${edit?'<h1 id="title">Organiser la journée</h1>':`${!line&&next?alertLine(l.al):''}<div id="go"></div>${extra}`}${line?`${edit?'':newsBox()}${program(d)}`:''}</div>`;
  paintLead(d);paintPicks(d);
  const on=$('.days .on');if(on)on.parentNode.scrollLeft=on.offsetLeft-on.parentNode.clientWidth/2+on.offsetWidth/2;edgeDays();
@@ -126,7 +126,7 @@ function renderDay(d){
  const p=$('.pane');p.scrollTop=kept;
  /* la ligne s'ouvre là où en est la journée, avec l'étape d'avant pour repère */
  if(fresh&&line&&!edit){const w=$('.walker,.here .dot'),b=p.getBoundingClientRect();if(w){const r=w.getBoundingClientRect().top-b.top,top=parseFloat(getComputedStyle(p).paddingTop);if(r>p.clientHeight*.45)p.scrollTop=r-top-90}}
- if(line&&!edit)traceLine();
+ if(line&&!edit)traceLine();livePass();
 }
 /* l'heure avance : met à jour la phrase, ou tout l'écran si l'étape a changé */
 function tick(){

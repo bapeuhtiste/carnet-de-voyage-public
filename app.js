@@ -167,7 +167,8 @@ async function weather(d){
  if(n>15)return;
  try{const p=await pointOf(d);if(trip!==T||!p||T.country&&!baseOf(d))return;
   const w=(await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${+p.lat}&longitude=${+p.lng}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&start_date=${d.date}&end_date=${d.date}`)).json()).daily;
-  box.textContent=`${Math.round(w.temperature_2m_min[0])}° à ${Math.round(w.temperature_2m_max[0])}°, risque de pluie ${w.precipitation_probability_max[0]} %`}catch{box.textContent=''}
+  box.textContent=`${Math.round(w.temperature_2m_min[0])}° à ${Math.round(w.temperature_2m_max[0])}°, risque de pluie ${w.precipitation_probability_max[0]} %`;
+  if(w.precipitation_probability_max[0]>=60&&canTrade(d)&&tab==='prog')box.insertAdjacentHTML('beforeend','<button class="plain" data-a="trade">Échanger ce jour</button>')}catch{box.textContent=''}
 }
 async function locate(s,d=curDay()){
  try{const r=await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(s.address||`${s.name}, ${whereOf(d)}`))).json();
@@ -330,7 +331,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  share,amt:()=>{$('#g').value=v;V.ge()},
  export:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(T,null,1)],{type:'application/json'}));a.download=(published[id]?id:'voyage-'+T.days[0].date)+'.json';a.click()},
  remove:()=>{const l=local(),k=id,t=l[k],y=syncs()[k];if(!confirm(`Supprimer « ${t.name} » ${account()?'de tous tes appareils':'de cet appareil'} ?${shared(k)?' Les autres membres le gardent.':''}`))return;delete l[k];ls.set('trips',l);setSync(k);forget(k);keepCopies();home();vaultSoon();toast('Voyage supprimé.',()=>{const m=local();m[k]=t;ls.set('trips',m);if(y)setSync(k,y);home();vaultSoon()})}})[a]?.();
- mapActions[a]?.(b,v);routeActions[a]?.(b,v);wayActions[a]?.(b,v);groupActions[a]?.(b,v);accountActions[a]?.(b,v);historyActions[a]?.(b,v);placeActions[a]?.(b,v);wishActions[a]?.(b,v);ideaActions[a]?.(b,v);cityActions[a]?.(b,v);dayActions[a]?.(b,v);orderActions[a]?.(b,v);viewActions[a]?.(b,v);toolActions[a]?.(b,v);
+ mapActions[a]?.(b,v);routeActions[a]?.(b,v);wayActions[a]?.(b,v);tradeActions[a]?.(b,v);groupActions[a]?.(b,v);accountActions[a]?.(b,v);historyActions[a]?.(b,v);placeActions[a]?.(b,v);wishActions[a]?.(b,v);ideaActions[a]?.(b,v);cityActions[a]?.(b,v);dayActions[a]?.(b,v);orderActions[a]?.(b,v);viewActions[a]?.(b,v);toolActions[a]?.(b,v);
 });
 document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.k&&T){const k=t.dataset.k,l=checks().filter(x=>x!==k);if(t.checked)l.push(k);ls.set('check-'+id,l);count();touched();if(t.checked&&todos().filter(x=>!x.past).length>1&&todos().every(x=>x.past||l.includes(x.k)))party();if(k.startsWith('resa|')||tab==='outils'&&(!tool||wideScreen.matches)){const y=scrollY;render();scrollTo(0,y)}}});

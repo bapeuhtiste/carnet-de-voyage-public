@@ -38,7 +38,7 @@ const leaveBy=v=>Math.floor((v.last.start-10)/5)*5;
 function returnText(d,w=wayHome(d)){
  if(!w)return'';const l=w.leg,v=l.mode==='transit'?known(d,w):null,t=schedule(d),end=t[w.k]+stay(d.steps[w.k]),r=v?.last?.rides[0];
  const line=r&&`<span class="ln" style="background:${lineColor(r)};color:${ink(lineColor(r))}">${esc(lineName(r))}</span>`;
- return`<b>${w.listed?'Pour rentrer':'Retour à l’hôtel'}</b><small>Depuis « ${esc(w.from.name)} », ${travelText(l)}</small><button class="plain" data-a="homeway">Voir le trajet</button>${v?.night?`<small class="last"><b>Métro toute la nuit</b> sur ce trajet</small>`
+ return`<b>${w.listed?'Pour rentrer':'Retour à l’hôtel'}</b><small>Depuis « ${esc(w.from.name)} », ${travelText(l)}</small><button class="plain" data-a="homeway">Voir le trajet</button><span class="livebox" data-i="-1" hidden></span>${v?.night?`<small class="last"><b>Métro toute la nuit</b> sur ce trajet</small>`
   :v?.last?`<small class="last${end>leaveBy(v)?' red':''}"><b>Dernier ${{tube:'métro',dlr:'métro',tram:'tram','river-bus':'bateau','cable-car':'départ',funicular:'départ'}[r.mode]||'train'} : pars avant ${clock(leaveBy(v)%1440)}</b></small><small>${line} à ${clock(r.at%1440)}${r.from?`, ${esc(r.from)}`:''}</small>${end>leaveBy(v)?'<small class="red">Ta journée risque de finir après.</small>':''}${v.bus?`<small>Ensuite : bus ${esc(v.bus.rides.map(x=>x.name).join(' puis '))}, ${mins(v.bus.min)}</small>`:''}`
   :l.mode==='transit'&&isWorld(w.from,w.to)?'<small>Vérifie l’heure du dernier départ sur place.</small>':''}`;
 }
@@ -47,6 +47,6 @@ function returnRow(d){
  const w=homeOf(d);if(!w)return'';
  return`<div class="return">${ic('bed',22)}<div><span class="rettxt" data-day="${d.date}">${returnText(d,w)}</span><a class="btn" target="_blank" rel="noopener" href="${goto_(w.to,GMODE[w.leg.mode])}">${ic('go',18)} Rentrer</a></div></div>`;
 }
-function paintReturn(d){document.querySelectorAll('.rettxt').forEach(e=>{if(e.dataset.day===d.date)e.innerHTML=returnText(d)})}
+function paintReturn(d){document.querySelectorAll('.rettxt').forEach(e=>{if(e.dataset.day===d.date)e.innerHTML=returnText(d)});paintPassing()}
 /* entre minuit et 4 h, on rentre encore de la veille */
 const lastNight=()=>{const d=nowMin()<240&&T.days.find(x=>x.date===add(sim,-1));return d&&wayHome(d)?d:null};

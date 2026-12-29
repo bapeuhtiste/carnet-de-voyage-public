@@ -26,20 +26,22 @@ function unpack(g){
 const hexColor=c=>/^[0-9a-f]{6}$/i.test(c||'')&&!/^f[0-9a-f]f[0-9a-f]f[0-9a-f]$/i.test(c)?'#'+c.toLowerCase():'';
 /* texte foncé sur les couleurs claires */
 const ink=c=>{if(LIGHT.includes(c))return'#111';if(Object.values(LINES).includes(c)||Object.values(MODES).some(m=>m[1]===c))return'#fff';const[r,g,b]=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));return r*.299+g*.587+b*.114>150?'#111':'#fff'};
+const worldName=l=>String(l.displayName||l.routeShortName||l.routeLongName||'').trim().slice(0,26);
+const worldDir=l=>/^[A-Z]{4}$/.test(l.headsign||'')&&/RER|Transilien|SNCF/i.test(l.agencyName||'')?''/* code de mission, pas une destination */:calmCaps(String(l.headsign||'').replace(/^\([^)]*\)\s*/,'').trim().slice(0,60));
 function worldLeg(l,names){
  const min=Math.max(1,Math.round(l.duration/60)),w=unpack(l.legGeometry),way=w.length>1?thin(w):undefined;if(l.mode==='WALK')return{mode:'walking',min,way};
- const name=String(l.displayName||l.routeShortName||l.routeLongName||'').trim().slice(0,26);
- return{mode:names[l.mode],min,name,id:'',color:hexColor(l.routeColor),dir:/^[A-Z]{4}$/.test(l.headsign||'')&&/RER|Transilien|SNCF/i.test(l.agencyName||'')?''/* code de mission, pas une destination */:calmCaps(String(l.headsign||'').replace(/^\([^)]*\)\s*/,'').trim().slice(0,60)),from:calmCaps(stopName(l.from.name)),to:calmCaps(stopName(l.to.name)),stops:(l.intermediateStops?.length||0)+1,at:l.startTime,way};
+ const name=worldName(l);
+ return{mode:names[l.mode],min,name,id:'',color:hexColor(l.routeColor),sid:l.from.stopId||'',dir:worldDir(l),from:calmCaps(stopName(l.from.name)),to:calmCaps(stopName(l.to.name)),stops:(l.intermediateStops?.length||0)+1,at:l.startTime,way};
 }
 /* itinéraires possibles, seulement avec les moyens choisis */
 async function tripPlan(a,b,{date,time,arrive=false,modes=worldModes()}){
- const ask=()=>json(PLAN+new URLSearchParams({fromPlace:`${+a.lat},${+a.lng}`,toPlace:`${+b.lat},${+b.lng}`,time:toUtc(date,time,arrive?b:a).toISOString(),arriveBy:arrive,numItineraries:3,transitModes:Object.keys(modes).join()}),20000);
+ const ask=()=>json(PLAN+new URLSearchParams({fromPlace:`${+a.lat},${+a.lng}`,toPlace:`${+b.lat},${+b.lng}`,time:toUtc(date,time,arrive?b:a).toISOString(),arriveBy:arrive,numItineraries:prefer()?5:3,transitModes:Object.keys(modes).join()}),20000);
  const p=arrive?b:a,k=tzKey(p),before=toUtc(date,time,p).getTime();let r=await ask();
  const tz=(r.itineraries||[]).flatMap(i=>i.legs).flatMap(l=>[l.from.tz,l.to.tz]).find(Boolean);
  if(tz&&!tzones[k]){tzones[k]=tz;quiet('fuseaux',tzones);if(Math.abs(toUtc(date,time,p)-before)>=36e5){await new Promise(x=>setTimeout(x,1000));r=await ask()}}
  return(r.itineraries||[]).filter(i=>i.legs.some(l=>l.mode!=='WALK')&&i.legs.every(l=>l.mode==='WALK'||modes[l.mode])&&!i.legs.some(l=>l.cancelled)).map(i=>({min:Math.max(1,Math.round(i.duration/60)),start:i.startTime,rides:i.legs.filter(l=>l.mode!=='WALK').length,legs:i.legs.filter(l=>l.mode!=='WALK'||l.duration>=60).map(l=>worldLeg(l,modes))}));
 }
-const quickest=l=>l.sort((x,y)=>x.min+4*x.rides-y.min-4*y.rides)[0];
+const quickest=l=>l.sort((x,y)=>wayCost(x)-wayCost(y))[0];
 /* ---- d'une ville à la suivante ---- */
 const townKey=(a,b)=>near5(a)+'>'+near5(b)+'@villes'+moveKey();
 function townMove(d){
