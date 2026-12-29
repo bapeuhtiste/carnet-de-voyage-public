@@ -167,8 +167,7 @@ async function weather(d){
  if(n>15)return;
  try{const p=await pointOf(d);if(trip!==T||!p||T.country&&!baseOf(d))return;
   const w=(await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${+p.lat}&longitude=${+p.lng}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&start_date=${d.date}&end_date=${d.date}`)).json()).daily;
-  box.textContent=`${Math.round(w.temperature_2m_min[0])}° à ${Math.round(w.temperature_2m_max[0])}°, risque de pluie ${w.precipitation_probability_max[0]} %`;
-  if(w.precipitation_probability_max[0]>=60&&canTrade(d)&&tab==='prog')box.insertAdjacentHTML('beforeend','<button class="plain" data-a="trade">Échanger ce jour</button>')}catch{box.textContent=''}
+  box.textContent=`${Math.round(w.temperature_2m_min[0])}° à ${Math.round(w.temperature_2m_max[0])}°, risque de pluie ${w.precipitation_probability_max[0]} %`}catch{box.textContent=''}
 }
 async function locate(s,d=curDay()){
  try{const r=await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(s.address||`${s.name}, ${whereOf(d)}`))).json();

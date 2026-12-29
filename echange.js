@@ -12,24 +12,27 @@ function traded(host,guest,stay_){
  for(const s of host.steps)if(stay_.has(s))insert(steps,s);
  const travels=x=>x.steps.some(s=>s.cat==='Transport'),out={...host,_of:host,steps,title:guest.title||''};delete out.start;const start=travels(host)?host.start:travels(guest)?'':guest.start;if(start)out.start=start;return out;
 }
-async function tradeSheet(d){
- const me=trade={d,trip:T,to:null,stay:new Set(),was:JSON.stringify(T.days)};paintTrade();if(!S.open)S.showModal();S.scrollTop=0;
- if(T.days.some(x=>x.steps.some(s=>hoursOf(s)?.h)))await loadHours().catch(()=>{});
- try{const p=await pointOf(d),l=[d,...tradeDays(d)].map(x=>x.date).filter(x=>Math.round((day_(x)-day_(sim))/864e5)<=15).sort();
-  if(p&&l.length){const w=(await json(`https://api.open-meteo.com/v1/forecast?latitude=${+p.lat}&longitude=${+p.lng}&daily=precipitation_probability_max&timezone=auto&start_date=${l[0]}&end_date=${l.at(-1)}`)).daily;me.rain=Object.fromEntries(w.time.map((x,i)=>[x,w.precipitation_probability_max[i]]))}}catch{}
- if(trade===me&&S.open&&$('#trade'))paintTrade();
+/* depuis l'onglet Voyage : on touche un jour, puis celui avec lequel l'échanger */
+async function tradeSheet(){
+ const me=trade={d:null,trip:T,to:null,stay:new Set(),rain:{},was:JSON.stringify(T.days)};paintTrade();if(!S.open)S.showModal();S.scrollTop=0;
+ const again=()=>{if(trade===me&&S.open&&$('#trade'))paintTrade()};
+ if(T.days.some(x=>x.steps.some(s=>hoursOf(s)?.h))){await loadHours().catch(()=>{});again()}
+ const soon=T.days.filter(x=>canTrade(x)&&Math.round((day_(x.date)-day_(today_()))/864e5)<=15),towns=new Map();for(const x of soon){const k=norm(baseOf(x)?.name||'');towns.set(k,[...(towns.get(k)||[]),x])}
+ for(const l of[...towns.values()].slice(0,4))try{const p=await pointOf(l[0]);if(trade!==me||!p)return;
+  const w=(await json(`https://api.open-meteo.com/v1/forecast?latitude=${+p.lat}&longitude=${+p.lng}&daily=precipitation_probability_max&timezone=auto&start_date=${l[0].date}&end_date=${l.at(-1).date}`)).daily;for(const x of l){const i=w.time.indexOf(x.date);if(i>=0)me.rain[x.date]=w.precipitation_probability_max[i]}again()}catch{}
 }
 const rainOf=x=>{const r=trade.rain?.[x.date];return r==null?'':`pluie ${Math.round(r)} %`};
 const dayName=x=>fr(x.date,{weekday:'long',day:'numeric'});
 function paintTrade(){
  const{d,to}=trade,names=x=>x.steps.filter(s=>typeOf(s)!=='move').map(s=>esc(s.name)),y=S.scrollTop;
- if(!to){const l=tradeDays(d),other=T.days.some(x=>x!==d&&tradable(x)&&!l.includes(x)&&x.city&&norm(x.city)!==norm(baseOf(d)?.name||''));
-  S.innerHTML=`<div id="trade"><h2 tabindex="-1" autofocus>Échanger le ${dayName(d)}</h2><p>Avec quel jour ?${rainOf(d)?` <small>Le ${dayName(d)} : ${rainOf(d)}.</small>`:''}</p>${l.map(x=>`<button class="info tradeday" data-a="tradeto" data-v="${x.date}"><span><b>${cap(dayName(x))}</b><small>${names(x).join(', ')||'Journée libre'}</small></span>${rainOf(x)?`<em>${rainOf(x)}</em>`:ic('next',18)}</button>`).join('')}${other?'<p><small>Les jours passés dans une autre ville ne sont pas proposés.</small></p>':''}<button class="ghost" data-a="close">Annuler</button></div>`;S.scrollTop=y;return}
+ if(!to){const focus=S.contains(document.activeElement)&&document.activeElement.dataset?.v,ok=d?[d,...tradeDays(d)]:T.days.filter(canTrade),l=T.days.filter(canTrade);
+  S.innerHTML=`<div id="trade"><h2 tabindex="-1" autofocus>Échanger deux jours</h2><p role="status">${d?`Avec quel jour échanger le ${dayName(d)} ?`:'Touche le premier jour à échanger.'}</p><div class="tradelist">${l.map(x=>`<button data-a="tradeto" data-v="${x.date}" aria-pressed="${x===d}" ${ok.includes(x)?'':'disabled'}><span><b>${cap(dayName(x))}</b><small>${names(x).join(', ')||'Journée libre'}</small></span>${rainOf(x)?`<em>${rainOf(x)}</em>`:''}</button>`).join('')}</div>${ok.length<l.length?'<p><small>Les jours passés dans une autre ville ne peuvent pas être échangés avec celui-ci.</small></p>':''}<button class="ghost" data-a="close">Annuler</button></div>`;
+  S.scrollTop=y;if(focus)S.querySelector(`[data-v="${focus}"]`)?.focus({preventScroll:true});return}
  const pair=[traded(d,to,trade.stay),traded(to,d,trade.stay)],fixed=[d,to].flatMap(x=>x.steps.filter(dated).map(s=>({x,s})));
  const card=x=>{const t=schedule(x),al=hoursAlerts(x);return`<div class="choice"><h3>${cap(dayName(x))}${rainOf(x)?`, ${rainOf(x)}`:''}</h3>${x.steps.length?`<ol class="order">${x.steps.map((s,i)=>`<li><small>${fixedTime(x,i)||about5(t[i])}</small><b>${esc(s.name)}</b>${x._of.steps.includes(s)?'':'<em>déplacé</em>'}</li>`).join('')}</ol>`:'<p>Journée libre</p>'}${al.map(a=>`<p class="warn">${esc(a.t)}</p>`).join('')}</div>`};
  S.innerHTML=`<div id="trade"><h2 tabindex="-1" autofocus>Voilà ce que ça donne</h2>${pair.sort((a,b)=>a.date<b.date?-1:1).map(card).join('')}
  ${fixed.length?`<h3>À heure fixe ou à réserver</h3><p><small>Coche ce qui doit rester à sa date.</small></p><div class="staylist">${fixed.map(({x,s},i)=>`<label><span><b>${esc(s.name)}</b><small>${cap(dayName(x))}${hour(s)?` à ${hour(s)}`:''}${checks().includes(resa(x,s))?', réservé':s.booking?`, ${esc(s.booking)}`:''}</small></span><input type="checkbox" data-trade="${i}" ${trade.stay.has(s)?'checked':''}></label>`).join('')}</div>`:''}
- <button class="big" data-a="tradeok">Échanger ces deux journées</button><button class="ghost" data-a="tradeback">Choisir un autre jour</button></div>`;
+ <button class="big" data-a="tradeok">Échanger ces deux journées</button><button class="ghost" data-a="tradeback">Choisir d’autres jours</button></div>`;
  trade.fixed=fixed;trade.pair=pair;S.scrollTop=y;
 }
 S.addEventListener('change',e=>{const k=e.target.dataset?.trade;if(k==null||!trade?.fixed)return;const s=trade.fixed[+k].s;e.target.checked?trade.stay.add(s):trade.stay.delete(s);paintTrade();S.querySelector(`[data-trade="${k}"]`)?.focus({preventScroll:true})});
@@ -40,7 +43,8 @@ function doTrade(){
  if(swap.size)recheck(k=>swap.get(k)||k);edit=false;save();render();toast(`${cap(dayName(d))} et ${dayName(to)} échangés.${swap.size?' Pense à changer tes réservations.':''}`,undo);
 }
 const tradeActions={
- trade:()=>{const d=curDay();if(!canTrade(d))return toast('Aucun autre jour à échanger avec celui-ci.');tradeSheet(d)},
- tradeto:(b,v)=>{const x=T.days.find(y=>y.date===v),done=checks();trade.to=x;trade.stay=new Set([trade.d,x].flatMap(y=>y.steps.filter(s=>s.booking&&done.includes(resa(y,s)))));paintTrade();S.scrollTop=0;S.querySelector('h2').focus({preventScroll:true})},
- tradeback:()=>{trade.to=null;paintTrade();S.scrollTop=0},tradeok:doTrade,
+ trade:tradeSheet,
+ tradeto:(b,v)=>{const x=T.days.find(y=>y.date===v);if(!trade||!x)return;if(!trade.d||trade.d===x){trade.d=trade.d?null:x;return paintTrade()}
+  const done=checks();trade.to=x;trade.stay=new Set([trade.d,x].flatMap(y=>y.steps.filter(s=>s.booking&&done.includes(resa(y,s)))));paintTrade();S.scrollTop=0;S.querySelector('h2').focus({preventScroll:true})},
+ tradeback:()=>{trade.to=trade.d=null;paintTrade();S.scrollTop=0},tradeok:doTrade,
 };
