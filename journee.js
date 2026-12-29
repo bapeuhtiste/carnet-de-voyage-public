@@ -126,6 +126,7 @@ function renderDay(d){
  const p=$('.pane');p.scrollTop=kept;
  /* la ligne s'ouvre là où en est la journée, avec l'étape d'avant pour repère */
  if(fresh&&line&&!edit){const w=$('.walker,.here .dot'),b=p.getBoundingClientRect();if(w){const r=w.getBoundingClientRect().top-b.top,top=parseFloat(getComputedStyle(p).paddingTop);if(r>p.clientHeight*.45)p.scrollTop=r-top-90}}
+ if(line&&!edit)traceLine();
 }
 /* l'heure avance : met à jour la phrase, ou tout l'écran si l'étape a changé */
 function tick(){

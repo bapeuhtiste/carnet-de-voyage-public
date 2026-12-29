@@ -333,7 +333,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  mapActions[a]?.(b,v);groupActions[a]?.(b,v);accountActions[a]?.(b,v);historyActions[a]?.(b,v);placeActions[a]?.(b,v);wishActions[a]?.(b,v);ideaActions[a]?.(b,v);cityActions[a]?.(b,v);dayActions[a]?.(b,v);orderActions[a]?.(b,v);viewActions[a]?.(b,v);toolActions[a]?.(b,v);
 });
 document.addEventListener('change',e=>{const t=e.target;
- if(t.dataset.k&&T){const k=t.dataset.k,l=checks().filter(x=>x!==k);if(t.checked)l.push(k);ls.set('check-'+id,l);count();touched();if(k.startsWith('resa|')||tab==='outils'&&(!tool||wideScreen.matches)){const y=scrollY;render();scrollTo(0,y)}}});
+ if(t.dataset.k&&T){const k=t.dataset.k,l=checks().filter(x=>x!==k);if(t.checked)l.push(k);ls.set('check-'+id,l);count();touched();if(t.checked&&todos().filter(x=>!x.past).length>1&&todos().every(x=>x.past||l.includes(x.k)))party();if(k.startsWith('resa|')||tab==='outils'&&(!tool||wideScreen.matches)){const y=scrollY;render();scrollTo(0,y)}}});
 (async()=>{
  if(document.readyState==='loading')await new Promise(r=>document.addEventListener('DOMContentLoaded',r,{once:true}));
  try{const list=await (await fetch('voyages.json',{cache:'no-cache'})).json();

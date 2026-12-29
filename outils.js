@@ -235,7 +235,7 @@ const toolActions={
  tool:(b,v)=>{tool=v;render();scrollTo(0,0)},
  costnew:()=>costForm(),spendkind:(b,v)=>kindSheet(v),cost:(b,v)=>{const c=bills().find(x=>x.uid===v);if(S.open)S.close();if(c)(c.kind==='remb'?repayForm:costForm)(c)},
  delcost:(b,v)=>{S.close();dropBill(v)},
- paid:(b,v)=>{const[from,to,n]=v.split('|'),c=refund(from,to,+n);putBill(c);toast(`Remboursement de ${cash(+n)} noté.`,()=>{T.costs=T.costs.filter(x=>x.uid!==c.uid);save();render()})},
+ paid:(b,v)=>{const[from,to,n]=v.split('|'),c=refund(from,to,+n);putBill(c);if(!settle(balances()).length)party();toast(`Remboursement de ${cash(+n)} noté.`,()=>{T.costs=T.costs.filter(x=>x.uid!==c.uid);save();render()})},
  repay:()=>repayForm(),folk:folkSheet,addfolk:()=>{S.close();folkForm()},person:(b,v)=>personForm(v),whoami:(b,v)=>{ls.set('moi-'+id,v);render()},
  delperson:(b,v)=>{S.close();if(usedIn(v))return;const p=T.people.find(x=>x.uid===v);T.people=T.people.filter(x=>x!==p);save();render();toast(`${p.name} ne participe plus.`,()=>{T.people.push(p);save();render()})}
 };

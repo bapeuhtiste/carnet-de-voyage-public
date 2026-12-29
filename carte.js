@@ -79,7 +79,7 @@ function drawMap(d,cur=-1){
  const wide=l=>l.length>1?Math.max(...l.map(a=>km(a,l[0]))):0,main=nearby(groups.flatMap(g=>g.day.steps).filter(placed)),first=main.length>2&&wide(target)>wide(main)*1.5?main:target;
  fit=(l=target)=>{if(l.length)m.fitBounds(l.map(at),{...room(),maxZoom:16,animate:false});else m.setView(...(()=>{const b=!mapAll&&baseOf(d);return b&&placed(b)?[at(b),12]:placed(T)?[at(T),T.country?5:12]:[[48.85,2.35],4]})(),{animate:false})};
  /* même jour, mêmes lieux : la carte garde la vue choisie par la personne */
- const key=[id,mapAll||d.date,tab==='prog'&&!wideScreen.matches,...target.map(near5),T.lat,d.city].join();if(key!==mapKey){mapKey=key;fit(first)}
+ const key=[id,mapAll||d.date,tab==='prog'&&!wideScreen.matches,...target.map(near5),T.lat,d.city].join();if(key!==mapKey){mapKey=key;mapBorn=performance.now();fit(first)}
  if(!target.length&&!placed(baseOf(d)||T))pointOf(d).then(c=>{if(c&&map===m){save();fit();document.querySelector('.lost:is([data-a=where],[data-a=daycity])')?.remove()}}).catch(()=>{});
  over.addTo(m);
 
@@ -90,20 +90,20 @@ function drawMap(d,cur=-1){
  /* rues réelles à pied quand elles sont connues, lignes de transport à leur couleur, sinon pointillés.
     Les lignes de transport passent toujours sous les autres tracés, quel que soit l'ordre de la journée. */
  const legs=L.layerGroup().addTo(over);
- drawLegs=()=>{if(map!==m)return;legs.clearLayers();ways=[];const under=[],upper=[],put_=(l,p,o)=>l.push(L.polyline(p,o));for(const{day,c:c0}of groups){const l=nearby([origin(day),...day.steps].filter(x=>x&&placed(x)));l.slice(1).forEach((b,i)=>{const a=l[i],x=leg(a,b),g=x?.geo,k=mapAll?'':legState(day,day.steps.indexOf(b)),c=k==='done'?doneColor():k==='go'?'#1fa971':c0,pk=mapAll?-1:pickOf(day),dim=pk>=0&&day.steps.indexOf(b)!==pk?.28:1;
-  if(x?.legs?.every(y=>y.way?.length>1)){ways.push(...x.legs.map(y=>y.way));for(const y of x.legs){const foot=y.mode==='walking';if(!foot)put_(under,y.way,{color:haloColor(),weight:8,opacity:.95*dim,interactive:false});put_(foot?upper:under,y.way,foot?{color:c,weight:4,opacity:dim,dashArray:'1 8',interactive:false}:{color:k==='done'?c:lineColor(y),weight:4.5,opacity:dim})}return}
+ drawLegs=()=>{if(map!==m)return;legs.clearLayers();ways=[];let nth=0;const under=[],upper=[],put_=(l,p,o)=>l.push([L.polyline(p,o),nth]),flow=(l,p,o)=>{if(!lessMotion.matches)put_(l,p,{color:'#fff',weight:2.5,opacity:.85,dashArray:'1 14',interactive:false,className:'flow',...o})};for(const{day,c:c0}of groups){const l=nearby([origin(day),...day.steps].filter(x=>x&&placed(x)));l.slice(1).forEach((b,i)=>{nth=i;const a=l[i],x=leg(a,b),g=x?.geo,k=mapAll?'':legState(day,day.steps.indexOf(b)),c=k==='done'?doneColor():k==='go'?'#1fa971':c0,pk=mapAll?-1:pickOf(day),dim=pk>=0&&day.steps.indexOf(b)!==pk?.28:1;
+  if(x?.legs?.every(y=>y.way?.length>1)){ways.push(...x.legs.map(y=>y.way));for(const y of x.legs){const foot=y.mode==='walking';if(!foot)put_(under,y.way,{color:haloColor(),weight:8,opacity:.95*dim,interactive:false});put_(foot?upper:under,y.way,foot?{color:c,weight:4,opacity:dim,dashArray:'1 8',interactive:false,className:k==='go'?'flow':''}:{color:k==='done'?c:lineColor(y),weight:4.5,opacity:dim});if(!foot&&k==='go')flow(under,y.way,{opacity:.85*dim})}return}
   const way=g?[at(a),...g,at(b)]:[at(a),at(b)];ways.push(way);
-  put_(upper,way,{color:haloColor(),weight:g?9:8,opacity:(g?.95:.7)*dim,interactive:false});put_(upper,way,{color:c,weight:g?5:4,opacity:dim,dashArray:g?null:'1 9',interactive:false})});
+  put_(upper,way,{color:haloColor(),weight:g?9:8,opacity:(g?.95:.7)*dim,interactive:false});put_(upper,way,{color:c,weight:g?5:4,opacity:dim,dashArray:g?null:'1 9',interactive:false,className:!g&&k==='go'?'flow':''});if(g&&k==='go')flow(upper,way,{opacity:.85*dim})});nth=l.length-1;
   /* retour à l'hôtel : même tracé, en tirets et plus léger */
   const w=!mapAll&&homeOf(day);if(!w||w.listed)continue;const x=w.leg,line=(p,color,l=upper)=>put_(l,p,{color,weight:4,opacity:.8,dashArray:'9 9',interactive:false,className:'homeway'});
-  if(x.legs?.every(y=>y.way?.length>1))for(const y of x.legs)y.mode==='walking'?line(y.way,homeColor()):line(y.way,lineColor(y),under);else line([at(w.from),...(x.geo||[]),at(w.to)],homeColor())}[...under,...upper].forEach(l=>l.addTo(legs));placePics()};
+  if(x.legs?.every(y=>y.way?.length>1))for(const y of x.legs)y.mode==='walking'?line(y.way,homeColor()):line(y.way,lineColor(y),under);else line([at(w.from),...(x.geo||[]),at(w.to)],homeColor())}[...under,...upper].forEach(([l,i])=>{l.addTo(legs);drawIn(l,i)});placePics()};
 
  if(towns.length){const l=towns.filter((x,i)=>!i||x.city!==towns[i-1].city);if(l.length>1)L.polyline(l.map(at),{color:homeColor(),weight:3,opacity:.55,dashArray:'2 8',interactive:false}).addTo(over);l.forEach(x=>L.marker(at(x),{interactive:false,icon:L.divIcon({className:'town',html:`<b>${esc(x.city)}</b>`,iconSize:[0,0]})}).addTo(over))}
  const pop={minWidth:230,maxWidth:280,autoPanPaddingTopLeft:room().paddingTopLeft,autoPanPaddingBottomRight:room().paddingBottomRight};
  for(const h of new Map(beds.map(x=>[near5(x),x])).values())L.marker(at(h),{title:h.name,icon:L.divIcon({className:'bedbox',html:`<span class="pin bed">${ic('bed',18)}</span>`,iconSize:[36,36],iconAnchor:[18,18]})}).bindPopup(()=>{const w=!mapAll&&homeOf(d);return`<b>${esc(h.name)}</b>${w&&near5(w.to)===near5(h)?returnRow(d):'<small>Départ de la journée</small>'}`},pop).addTo(over);
  for(const{day,c,di}of groups)day.steps.forEach((x,i)=>{if(!placed(x))return;const k=di+'-'+i;
   pins[k]=L.marker(at(x),{title:x.name,zIndexOffset:mapAll?0:i===pickOf(day)?1200:i===cur?900:0,icon:pinIcon(day,i,mapAll?c:'')})
-   .addTo(over);
+   .addTo(over);popPin(pins[k],i);
   /* « Tout » : une bulle ; sur une journée, la carte de l'étape */
   if(!mapAll){const go=e=>{if(!placing)pick(i,{focus:e.type==='keypress'})};pins[k].on('click',go).on('keypress',e=>e.originalEvent.key==='Enter'&&go(e));return}
   pins[k].bindPopup(`<b>${esc(x.name)}</b>${x.time?`<small>${esc(x.time)}</small>`:''}<div class="row"><a class="btn" target="_blank" rel="noopener" href="${goto_(x,GMODE[leg(before_(day,i),x)?.mode]||'transit')}">Y aller</a><button data-a="mapstep" data-v="${k}">La fiche</button></div>`,pop)});
