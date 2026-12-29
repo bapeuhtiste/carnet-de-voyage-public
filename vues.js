@@ -135,6 +135,7 @@ function unfold(date){
  const was=openDay();shown=was===date?'':date;
  for(const e of V.querySelectorAll('.day_')){const on=e.dataset.day===shown,box=e.querySelector('.in_>div');if(on&&!box.firstChild){box.innerHTML=dayInside(T.days.find(d=>d.date===shown));box.querySelectorAll('[data-p],[data-w]').forEach(portray);box.offsetHeight}
   e.classList.toggle('deplie',on);if(on||e.dataset.day===was&&!on&&!shown)e.querySelector(on?'.fold_':'.dayhead')?.focus({preventScroll:true})}
+ if(shown)pushDays();
  /* le jour ouvert reste entier à l'écran */
  if(shown)setTimeout(()=>{const e=V.querySelector('.day_.deplie'),q=e?.getBoundingClientRect();if(!q)return;const top=$('.topbar')?.getBoundingClientRect().bottom||0,low=innerHeight-150,d=q.top<top+10?q.top-top-10:q.bottom>low?Math.min(q.bottom-low,q.top-top-10):0;if(Math.abs(d)>4)scrollBy({top:d,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})},380);
 }

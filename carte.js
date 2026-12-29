@@ -61,7 +61,7 @@ function placePics(){
 }
 /* étape choisie : sa photo grandit, et la carte se décale si elle est cachée */
 function showPin(d,i){
- if(!map)return;const n=T.days.indexOf(d),go=d.date===sim?nextIndex(d):-1;for(const[k,p]of Object.entries(pins)){const j=+k.split('-')[1],on=k===n+'-'+i;p.getElement()?.querySelector('.st')?.classList.toggle('sel',on);p.setZIndexOffset(on?1200:j===go?900:0)}
+ if(!map)return;const n=T.days.indexOf(d),go=d.date===sim?nextIndex(d):-1;for(const[k,p]of Object.entries(pins)){const j=+k.split('-')[1],on=k===n+'-'+i;p.getElement()?.querySelector('.st')?.classList.toggle('sel',on);if(on)pokePin(p.getElement());p.setZIndexOffset(on?1200:j===go?900:0)}
  drawLegs();const p=pins[n+'-'+i];if(p){
   /* tout le trajet qui mène à l'étape tient dans la partie visible ; un trajet entre deux villes ne montre que l'arrivée */
   const z=map.getSize(),wide=wideScreen.matches,x0=wide?$('.panel').getBoundingClientRect().right:0,y0=wide?0:$('.topbar').getBoundingClientRect().bottom,x1=z.x,y1=wide?$('.picks').getBoundingClientRect().top:lowBox().top-54,here_=p.getLatLng();

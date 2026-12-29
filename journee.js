@@ -136,14 +136,14 @@ function renderDay(d){
  const extra=mapAll?dayKeys():(line?'':lostHint(d))+(y&&d.date===sim?returnRow(y,true):'')+(l.home&&!line?returnRow(d):'')+(l.end?lastBills()+albumEnd():'')+(l.empty&&!line?`${ideaBox()}${T.days.some(x=>x.steps.length)?'':`<button class="wide" data-a="pastelist">${ic('paste',20)} Coller une liste de lieux</button>`}`:'');
  /* la ligne dit déjà quand partir : la phrase n'y est lue que par les lecteurs d'écran */
  const lead=`<div class="lead${line&&(next||edit)?' sr':''}" id="lead" data-i="${d.date===sim?nextIndex(d):-1}" data-c="${d.date===sim?nowIndex(d):-1}"><div><div id="eyebrow"></div><h1 id="phrase"></h1><p id="where"></p><p class="livebox" data-i="${d.date===sim&&nextIndex(d)>=0?nextIndex(d):-9}" hidden></p></div><div id="goround"></div></div>`;
- $('.panel').innerHTML=`<div class="pane">${lead}${edit?'<h1 id="title">Organiser la journée</h1>':`${!line&&next?alertLine(l.al):''}<div id="go"></div>${extra}`}${line?`${edit?'':newsBox()}${program(d)}`:''}</div>`;
+ const elastic=!edit&&!fresh?lineBefore(d):null;$('.panel').innerHTML=`<div class="pane">${lead}${edit?'<h1 id="title">Organiser la journée</h1>':`${!line&&next?alertLine(l.al):''}<div id="go"></div>${extra}`}${line?`${edit?'':newsBox()}${program(d)}`:''}</div>`;
  paintLead(d);paintPicks(d);
  const on=$('.days .on');if(on)on.parentNode.scrollLeft=on.offsetLeft-on.parentNode.clientWidth/2+on.offsetWidth/2;edgeDays();slid();
  try{drawMap(d,nextIndex(d))}catch(e){console.error(e);closeMap();notice('La carte n’a pas pu s’afficher. <button data-a="mapretry">Réessayer</button>')}
  const p=$('.pane');p.scrollTop=kept;
  /* la ligne s'ouvre là où en est la journée, avec l'étape d'avant pour repère */
  if(fresh&&line&&!edit){const w=$('.walker,.here .dot,.homestop.go'),b=p.getBoundingClientRect();if(w){const r=w.getBoundingClientRect().top-b.top,top=parseFloat(getComputedStyle(p).paddingTop);if(r>p.clientHeight*.45)p.scrollTop=r-top-90}}
- if(line&&!edit)traceLine();livePass();if(!mapAll&&!edit)stepOn(d);
+ if(line&&!edit)traceLine();if(line&&!edit)lineAfter(d,elastic);else wasLine=null;livePass();if(!mapAll&&!edit)stepOn(d);
 }
 /* l'heure avance : met à jour la phrase, ou tout l'écran si l'étape a changé */
 function tick(){
