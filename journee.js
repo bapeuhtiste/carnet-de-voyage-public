@@ -98,7 +98,7 @@ let picked=null;
 const pickOf=d=>!mapAll&&!edit&&(tab==='jour'||wideScreen.matches)&&picked?.k===id+d.date&&picked.i<d.steps.length?picked.i:-1;
 function pickCard(d,i){
  const s=d.steps[i],l=leg(before_(d,i),s),go=stepState(d,i)==='go',way_=l?travelText(l):'';
- return`<article class="pick"><div class="phead">${thumb(s)}<div class="txt"><h2 tabindex="-1">${esc(s.name)}</h2><span class="when">${timeChip(d,i)}<small data-sub="${i}">${esc(rowText(d,s))}</small></span>${go?`<small><b class="k eat" data-go="${i}">${leaveText(d,i)}</b>${way_?', '+way_:''}</small>`:way_&&!l.legs?`<small>${cap(way_)}</small>`:''}${l?.legs?`<button class="plain topath" data-a="route" data-v="${i}">${go?'Voir le trajet':cap(way_)}${ic('next',16)}</button>`:''}</div><button class="x_" data-a="unpick" aria-label="Fermer">${ic('close',20)}</button></div>${alertLine(i)}<div class="row">${placed(s)?goLink(d,i,'big',true):`<button class="big" data-a="place" data-v="${T.days.indexOf(d)}-${i}">Placer sur la carte</button>`}<button data-a="step" data-v="${i}">La fiche</button></div></article>`;
+ return`<article class="pick"><div class="phead">${thumb(s)}<div class="txt"><h2 tabindex="-1">${esc(s.name)}</h2><span class="when">${timeChip(d,i)}<small data-sub="${i}">${esc(rowText(d,s))}</small></span>${go?`<small><b class="k eat" data-go="${i}">${leaveText(d,i)}</b>${way_?', '+way_:''}</small>`:way_&&!l.legs?`<small>${cap(way_)}</small>`:''}${l?.legs?`<button class="plain topath" data-a="route" data-v="${i}">${go?'Voir le trajet':cap(way_)}${ic('next',16)}</button>`:''}</div><button class="x_" data-a="unpick" aria-label="Fermer">${ic('close',20)}</button></div>${alertLine(i)}<div class="row">${placed(s)?goLink(d,i,'big'):`<button class="big" data-a="place" data-v="${T.days.indexOf(d)}-${i}">Placer sur la carte</button>`}<button data-a="step" data-v="${i}">La fiche</button></div></article>`;
 }
 /* centre la carte de l'étape i dans la rangée */
 function aimPick(i,smooth){const b=$('.picks'),e=b?.children[i];if(e)b.scrollTo({left:e.offsetLeft-(b.clientWidth-e.offsetWidth)/2,behavior:smooth&&!lessMotion.matches?'smooth':'instant'})}
@@ -132,7 +132,7 @@ function renderDay(d){
  D.style.setProperty('--tops',$('.topbar').offsetHeight+'px');
  const l=leadOf(d),next=l.al!=null,y=lastNight();
  /* sous la phrase, seulement ce qui sert à ce moment-là : retour à l'hôtel, comptes, album, idées */
- const extra=mapAll?dayKeys():(line?'':lostHint(d))+(y&&d.date===sim?returnRow(y):'')+(l.home&&!line?returnRow(d):'')+(l.end?lastBills()+albumEnd():'')+(l.empty&&!line?`${ideaBox()}${T.days.some(x=>x.steps.length)?'':`<button class="wide" data-a="pastelist">${ic('paste',20)} Coller une liste de lieux</button>`}`:'');
+ const extra=mapAll?dayKeys():(line?'':lostHint(d))+(y&&d.date===sim?returnRow(y,true):'')+(l.home&&!line?returnRow(d):'')+(l.end?lastBills()+albumEnd():'')+(l.empty&&!line?`${ideaBox()}${T.days.some(x=>x.steps.length)?'':`<button class="wide" data-a="pastelist">${ic('paste',20)} Coller une liste de lieux</button>`}`:'');
  /* la ligne dit déjà quand partir : la phrase n'y est lue que par les lecteurs d'écran */
  const lead=`<div class="lead${line&&(next||edit)?' sr':''}" id="lead" data-i="${d.date===sim?nextIndex(d):-1}" data-c="${d.date===sim?nowIndex(d):-1}"><div><div id="eyebrow"></div><h1 id="phrase"></h1><p id="where"></p><p class="livebox" data-i="${d.date===sim&&nextIndex(d)>=0?nextIndex(d):-9}" hidden></p></div><div id="goround"></div></div>`;
  $('.panel').innerHTML=`<div class="pane">${lead}${edit?'<h1 id="title">Organiser la journée</h1>':`${!line&&next?alertLine(l.al):''}<div id="go"></div>${extra}`}${line?`${edit?'':newsBox()}${program(d)}`:''}</div>`;
@@ -150,7 +150,7 @@ function tick(){
  if(sim!==today_()){if(sel===sim&&T.days.some(x=>x.date===today_()))sel=today_();return render()}
  const d=curDay();if(d.date!==sim||mapAll)return;const e=$('#lead');
  if(e){if(+e.dataset.i!==nextIndex(d)||+e.dataset.c!==nowIndex(d))return render();paintLead(d)}
- V.querySelectorAll('[data-sub]').forEach(x=>{const s=d.steps[+x.dataset.sub];if(s)x.textContent=rowText(d,s)});V.querySelectorAll('[data-go]').forEach(x=>x.textContent=leaveText(d,+x.dataset.go));
+ V.querySelectorAll('[data-sub]').forEach(x=>{const s=d.steps[+x.dataset.sub];if(s)x.textContent=rowText(d,s)});V.querySelectorAll('[data-go]').forEach(x=>x.textContent=leaveText(d,+x.dataset.go));paintHome();
 }
 setInterval(tick,20000);
 

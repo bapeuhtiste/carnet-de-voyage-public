@@ -44,7 +44,7 @@ function departNote(d){
  const h=leaving(d),s=d.steps[firstOf(d.steps)];if(!h||!s)return'';
  return!placed(h)?'Touche ici pour indiquer son adresse et calculer l’heure de départ':departAt(d)!=null?ahead(s)?'Pour y être 2 h avant':'':placed(s)?`Vers « ${esc(s.name)} », dans une autre ville`:`Trajet inconnu : place « ${esc(s.name)} » sur la carte`;
 }
-const departChip=d=>{const f=fixedTime(d,firstOf(d.steps)),t=departAt(d);return`<span class="at">${t==null?f?`Début à ${hm(f)}`:'Heure de début':`${f?'':'<small>vers</small> '}<b>${hm(f?t:Math.round(t/5)*5%1440)}</b>`} ${ic('edit',15)}</span>`};
+const departChip=d=>{const f=fixedTime(d,firstOf(d.steps)),t=departAt(d);return`<span class="at">${t==null?f?`Début à ${hm(f)}`:'Heure de début':`${f?'':'<span class="sr">vers </span>'}<b>${hm(f?t:Math.round(t/5)*5%1440)}</b>`} ${ic('edit',15)}</span>`};
 function paintStart(d){const e=$('#depnote'),c=$('#depat');if(e)put(e,departNote(d));if(c)put(c,departChip(d))}
 /* journée dont la première étape est déjà le départ de l'hôtel */
 const bedFirst=d=>!!d.steps[1]&&sleeps(d.steps[0])&&!!leaving(d);
@@ -69,10 +69,10 @@ function leaveText(d,i){
 const travelText=l=>l?`${l.sure?'':'environ '}${mins(l.min)} ${HOW[l.mode]}`:'';
 function openText(d,s){const l=slots(hoursOf(s)?.h,d.date,s);return!l?'':!l.length?'Semble fermé ce jour-là':slotText(l).startsWith('ouvert')?'Ouvert 24 h/24':`Ouvert jusqu’à ${l.at(-1)[1]>=2880?'tard':hm(l.at(-1)[1])}`}
 /* heure de début à côté de chaque étape : choisie, ou estimée d'après les trajets et le temps sur place */
-const startAt=(d,i,t=schedule(d))=>{const f=fixedTime(d,i);return f?`<b>${hm(f)}</b>`:`<small>vers</small> ${hm(Math.round(t[i]/5)*5%1440)}`};
+const startAt=(d,i,t=schedule(d))=>{const f=fixedTime(d,i);return f?`<b>${hm(f)}</b>${ic('lock',13)}<span class="sr"> heure fixée</span>`:`<span class="sr">vers </span>${hm(Math.round(t[i]/5)*5%1440)}`};
 const subText=(d,s)=>[hour(s)?'':s.time,stayText(s),openText(d,s)].filter(Boolean).map((x,i)=>i?x[0].toLowerCase()+x.slice(1):x[0].toUpperCase()+x.slice(1)).join(', ');
-const goText=(d,i)=>{const l=leg(before_(d,i),d.steps[i]);return`Y aller${l?', '+travelText(l):''}`};
-const goLink=(d,i,c='',short)=>{const s=d.steps[i],l=leg(before_(d,i),s);return`<a class="btn ${c||'big'}" target="_blank" rel="noopener" href="${goto_(s,GMODE[l?.mode]||'transit')}"><span ${short?'':`data-goto="${i}"`}>${short?'Y aller':goText(d,i)}</span>${ic('out',20)}</a>`};
+/* « long » : dans la fiche, où la durée du trajet n'est écrite nulle part ailleurs */
+const goLink=(d,i,c='',long)=>{const s=d.steps[i],l=leg(before_(d,i),s);return`<a class="btn ${c||'big'}" target="_blank" rel="noopener" href="${goto_(s,GMODE[l?.mode]||'transit')}"><span>Y aller${long&&l?', '+travelText(l):''}</span>${ic('out',20)}</a>`};
 const alertLine=i=>`<p class="warn" data-al="${i}" hidden></p>`;
 const bookLine=(d,s,done)=>s.booking&&(done.includes(resa(d,s))||d.date>=today_())?`<span class="todo${done.includes(resa(d,s))?' ok':''}">${ic(done.includes(resa(d,s))?'check':'ticket',16)} ${esc(s.booking)}</span>`:'';
 
@@ -158,7 +158,7 @@ function sheet(d,i){
  const s=d.steps[i],p=before_(d,i),q=d.steps.slice(i+1).find(placed),a=leg(p,s),b=q&&leg(s,q);
  const rows=[['Avant',a&&`${esc(p.name)}, ${travelText(a)}`],['Après',b&&`${esc(q.name)}, ${travelText(b)}`],['Réserver',esc(s.booking)],['Notes',esc(s.tip)],['Horaires notés',esc(s.hours)],['Prix',esc(s.price)],['Prix et options',esc(s.eat)],['Adresse',esc(s.address)],['Code',esc(secret?.[s.ref])],['Description',esc(s.desc)],['Histoire',esc(s.story)]].filter(x=>x[1]);
  const t=typeOf(s),from=schedule(d)[i],f=fixedTime(d,i),m=stay(s),h=hm(f||Math.round(from/5)*5%1440);
- S.innerHTML=`<div class="cover ${t}" ${s.photo?`data-p="${esc(s.photo.u)}"`:pic(s)?`data-w="${esc(s.name)}" data-big`:''}>${ic(stepIcon(s),64)}</div><button class="round" data-a="close" aria-label="Fermer">${ic('back')}</button><div class="inner"><section class="card glass"><small>${cap(fr(d.date))}${m?`, de ${h} à ${hm(Math.round((from+m)/5)*5%1440)}`:''}</small><h1 tabindex="-1" autofocus class="${sized(s.name)}">${esc(s.name)}, ${key_(t,`${f?'à':'vers'} ${h}`)}.</h1><p class="warn" hidden id="ficheal"></p><div id="wk">${s.about?`<p>${esc(s.about)}</p>`:''}${s.photo?`<span class="by">Photo : ${credit(s.photo)}</span>`:''}</div>${goLink(d,i)}
+ S.innerHTML=`<div class="cover ${t}" ${s.photo?`data-p="${esc(s.photo.u)}"`:pic(s)?`data-w="${esc(s.name)}" data-big`:''}>${ic(stepIcon(s),64)}</div><button class="round" data-a="close" aria-label="Fermer">${ic('back')}</button><div class="inner"><section class="card glass"><small>${cap(fr(d.date))}${m?`, de ${h} à ${hm(Math.round((from+m)/5)*5%1440)}`:''}</small><h1 tabindex="-1" autofocus class="${sized(s.name)}">${esc(s.name)}, ${key_(t,`${f?'à':'vers'} ${h}`)}.</h1><p class="warn" hidden id="ficheal"></p><div id="wk">${s.about?`<p>${esc(s.about)}</p>`:''}${s.photo?`<span class="by">Photo : ${credit(s.photo)}</span>`:''}</div>${goLink(d,i,'big',true)}
   ${placed(s)?'':`<button class="wide" data-a="place" data-v="${T.days.indexOf(d)}-${i}">Placer sur la carte</button>`}${guessStay(s)||s.duration?`<div class="field"><span>Temps sur place</span>${stepper(s)}</div>`:''}${hoursLine(d,s)}<dl>${rows.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${placed(s)?`<button class="plain" data-a="place" data-v="${T.days.indexOf(d)}-${i}">${ic('map',20)} Corriger l’endroit sur la carte</button>`:''}<details class="more"><summary>Autres itinéraires</summary><b>Depuis ma position</b>${routes(s)}${p?`<b>Depuis « ${esc(p.name)} »</b>${routes(s,p)}`:''}</details></section></div>
   <div class="tiles glass">${placed(s)?`<button data-a="around" data-v="${i}">Autour</button>`:''}<button data-a="edit" data-v="${i}">Modifier</button>${folk().length?`<button data-a="stepcost">Dépense</button>`:''}</div>`;
  const w=alertsOf(d).filter(x=>x.i===i).map(x=>x.t);if(w.length){const e=$('#ficheal');e.hidden=false;e.innerHTML=ic('alert',16)+' '+w.map(esc).join('<br>')}

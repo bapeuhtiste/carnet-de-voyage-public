@@ -35,29 +35,31 @@ async function lastRide(d){
 }
 /* 10 minutes de marge, arrondi aux 5 minutes d'avant */
 const leaveBy=v=>Math.floor((v.last.start-10)/5)*5;
-/* brief : sur la ligne de la journée, le nom, l'heure et le trajet sont déjà là ; le détail du dernier départ n'y vient que le jour même ou si la journée finit tard */
-function returnText(d,w=wayHome(d),brief=false){
+/* dernier départ du soir ; la ligne à prendre et le bus de nuit n'y sont que le soir même ou si la journée finit tard, jamais avec « short » */
+function returnText(d,w=wayHome(d),short=false){
  if(!w)return'';const l=w.leg,v=l.mode==='transit'?known(d,w):null,t=schedule(d),end=t[w.k]+stay(d.steps[w.k]),r=v?.last?.rides[0];
- const line=r&&`<span class="ln" style="background:${lineColor(r)};color:${ink(lineColor(r))}">${esc(lineName(r))}</span>`;
- const full=!brief||d.date<=today_()||v?.last&&end>leaveBy(v)-90;
- return(brief?'':`<b>${w.listed?'Pour rentrer':'Retour à l’hôtel'}</b><small>Depuis « ${esc(w.from.name)} », ${travelText(l)}</small><button class="plain" data-a="homeway">Voir le trajet</button><span class="livebox" data-i="-1" hidden></span>`)+`${v?.night?`<small class="last"><b>Métro toute la nuit</b> sur ce trajet</small>`
-  :v?.last?`<small class="last${end>leaveBy(v)?' red':''}"><b>Dernier ${{tube:'métro',dlr:'métro',tram:'tram','river-bus':'bateau','cable-car':'départ',funicular:'départ'}[r.mode]||'train'} : pars avant ${hm(leaveBy(v)%1440)}</b></small>${!full?'':`<small>${line} à ${hm(r.at%1440)}${r.from?`, ${esc(r.from)}`:''}</small>${end>leaveBy(v)?'<small class="red">Ta journée risque de finir après.</small>':''}${v.bus?`<small>Ensuite : bus ${esc(v.bus.rides.map(x=>x.name).join(' puis '))}, ${mins(v.bus.min)}</small>`:''}`}`
-  :l.mode==='transit'&&isWorld(w.from,w.to)?'<small>Vérifie l’heure du dernier départ sur place.</small>':''}`;
+ const line=r&&`<span class="ln" style="background:${lineColor(r)};color:${ink(lineColor(r))}">${esc(lineName(r))}</span>`,full=!short&&(d.date<=today_()||v?.last&&end>leaveBy(v)-90);
+ return v?.night?`<small class="last"><b>Métro toute la nuit</b> sur ce trajet</small>`
+  :v?.last?`<small class="last${end>leaveBy(v)?' red':''}"><b>Dernier ${{tube:'métro',dlr:'métro',tram:'tram','river-bus':'bateau','cable-car':'départ',funicular:'départ'}[r.mode]||'train'} : pars avant ${hm(leaveBy(v)%1440)}</b></small>${full?`<small>${line} à ${hm(r.at%1440)}${r.from?`, ${esc(r.from)}`:''}</small>`:''}${end>leaveBy(v)?'<small class="red">Ta journée risque de finir après.</small>':''}${full&&v.bus?`<small>Ensuite : bus ${esc(v.bus.rides.map(x=>x.name).join(' puis '))}, ${mins(v.bus.min)}</small>`:''}`
+  :l.mode==='transit'&&isWorld(w.from,w.to)?'<small>Vérifie l’heure du dernier départ sur place.</small>':'';
 }
 const homeOf=d=>d.date<add(sim,-1)?null:wayHome(d);
-function returnRow(d){
+/* le retour en carte, comme celles des étapes ; « more » : avec la ligne du dernier départ */
+function returnRow(d,more){
  const w=homeOf(d);if(!w)return'';
- return`<div class="return">${ic('bed',22)}<div><span class="rettxt" data-day="${d.date}">${returnText(d,w)}</span><a class="btn" target="_blank" rel="noopener" href="${goto_(w.to,GMODE[w.leg.mode])}">${ic('go',18)} Rentrer</a></div></div>`;
+ return`<div class="return" data-day="${d.date}"><div class="phead"><span class="thumb move">${ic('bed',26)}</span><div class="txt"><b>${w.listed?'Pour rentrer':'Retour à l’hôtel'}</b><span class="when"><span class="at" data-hometime="${d.date}">${homeTime(d,w)}</span><small>${travelText(w.leg)}</small></span><span class="rettxt" data-day="${d.date}" ${more?'':'data-short'}>${returnText(d,w,!more)}</span></div></div><span class="livebox" data-i="-1" hidden></span><div class="row"><a class="btn big" target="_blank" rel="noopener" href="${goto_(w.to,GMODE[w.leg.mode])}">Rentrer ${ic('out',20)}</a><button data-a="homeway">Le trajet</button></div></div>`;
 }
 /* le retour, dernière station de la ligne ; si l'hôtel est déjà noté comme étape, seul le dernier départ s'ajoute */
 const homeSeg=d=>d.date===today_()&&timed(d)&&nextIndex(d)<0&&nowIndex(d)<0?'go':'rest';
-const homeTime=(d,w)=>{const t=Math.round((endOf(d)+w.leg.min)/5)*5%1440;return`<small>vers</small> <b>${hm(t)}</b>`};
+/* arrivée à l'hôtel : après la dernière étape, ou en partant maintenant si elle est déjà finie */
+const homeTime=(d,w)=>{const now=nowMin(),t=d.date===today_()?Math.max(endOf(d),now):d.date===add(today_(),-1)&&now<360?now:endOf(d);return`<span class="sr">vers </span><b>${hm(Math.round((t+w.leg.min)/5)*5%1440)}</b>`};
+const paintHome=()=>V.querySelectorAll('[data-hometime]').forEach(e=>{const d=T.days.find(x=>x.date===e.dataset.hometime),w=d&&wayHome(d);if(w)put(e,homeTime(d,w))});
 function homeStop(d){
- const w=homeOf(d);if(!w)return'';const s=homeSeg(d),txt=`<span class="rettxt" data-day="${d.date}" data-brief>${returnText(d,w,true)}</span>`;
+ const w=homeOf(d);if(!w)return'';const s=homeSeg(d),txt=`<span class="rettxt" data-day="${d.date}">${returnText(d,w)}</span>`;
  if(w.listed)return`<div class="way a-none homenote">${txt}</div>`;
  return`<div class="way a-${s}"><div class="hop" data-leg="${legKey(w.from,w.to)}" data-home data-day="${d.date}">${legText(w.from,w.to)}</div><span class="livebox" data-i="-1" hidden></span></div>
- <div class="item st homestop ${s==='go'?'go':''} a-${s} b-none"><i class="dot"></i><div class="stop"><span class="txt"><b>Retour à l’hôtel</b><span class="when"><span class="at" data-hometime="${d.date}">${homeTime(d,w)}</span></span>${txt}</span><span class="thumb move rond">${ic('bed',24)}</span></div>${s==='go'?`<a class="btn big" target="_blank" rel="noopener" href="${goto_(w.to,GMODE[w.leg.mode])}">Rentrer, ${travelText(w.leg)} ${ic('out',20)}</a>`:''}</div>`;
+ <div class="item st homestop ${s==='go'?'go':''} a-${s} b-none"><i class="dot"></i><div class="stop"><span class="txt"><b>Retour à l’hôtel</b><span class="when"><span class="at" data-hometime="${d.date}">${homeTime(d,w)}</span></span>${txt}</span><span class="thumb move rond">${ic('bed',24)}</span></div>${s==='go'?`<a class="btn big" target="_blank" rel="noopener" href="${goto_(w.to,GMODE[w.leg.mode])}">Rentrer ${ic('out',20)}</a>`:''}</div>`;
 }
-function paintReturn(d){document.querySelectorAll('.rettxt').forEach(e=>{if(e.dataset.day===d.date)e.innerHTML=returnText(d,wayHome(d),'brief'in e.dataset)});const c=V.querySelector(`[data-hometime="${d.date}"]`),w=c&&wayHome(d);if(w)c.innerHTML=homeTime(d,w);paintPassing()}
+function paintReturn(d){document.querySelectorAll('.rettxt').forEach(e=>{if(e.dataset.day===d.date)e.innerHTML=returnText(d,wayHome(d),'short'in e.dataset)});paintHome();paintPassing()}
 /* entre minuit et 4 h, on rentre encore de la veille */
 const lastNight=()=>{const d=nowMin()<240&&T.days.find(x=>x.date===add(sim,-1));return d&&wayHome(d)?d:null};
