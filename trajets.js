@@ -18,8 +18,7 @@ function keepLeg(k,v){
  try{localStorage.setItem('trajets2',JSON.stringify(trips_))}catch{}
 }
 /* à pied si c'est assez court, sinon le plus rapide des moyens choisis ; estimation à vol d'oiseau tant que rien n'est mesuré */
-function leg(a,b){
- if(!linked(a,b))return null;
+function autoLeg(a,b){
  const d=km(a,b)*1.3,r=trips_[legKey(a,b)],max=walkMax(),use=moves(),est=(m,mode)=>({min:Math.max(5,Math.round(m/5)*5),mode,walk:r?.walk}),l=[];
  const foot=r?.walk!=null?{min:r.walk,mode:'walk',geo:r.geo,sure:true}:est(d*13,'walk');
  if(r?.walk!=null?r.walk<=max:d*13<=max+1)return foot;
@@ -30,6 +29,8 @@ function leg(a,b){
  const best=l.sort((x,y)=>x.min-y.min)[0];
  return!best||r?.walk!=null&&r.walk<=best.min?foot:best;
 }
+/* trajet d'un lieu à l'autre : celui que l'utilisateur a gardé, sinon celui de l'app */
+function leg(a,b){if(!linked(a,b))return null;return trying?.k===routeKey(a,b)?trying.l:myWay(a,b)||autoLeg(a,b)}
 /* couleurs officielles des lignes TfL ; les claires prennent un texte foncé */
 const LINES={bakerloo:'#b26300',central:'#dc241f',circle:'#ffc80a',district:'#007d32','hammersmith-city':'#f589a6',jubilee:'#838d93',metropolitan:'#9b0058',northern:'#000000',piccadilly:'#0019a8',victoria:'#039be5','waterloo-city':'#76d0bd',elizabeth:'#60399e',dlr:'#00afad',tram:'#5fb526',lioness:'#faa61a',mildmay:'#0077ad',windrush:'#ed1b00',weaver:'#823a62',suffragette:'#5bb972',liberty:'#5d6061'};
 const MODES={bus:['Bus','#dc241f'],tube:['Métro','#0019a8'],dlr:['DLR','#00afad'],overground:['Overground','#ee7623'],'elizabeth-line':['Elizabeth line','#60399e'],'national-rail':['Train','#1c3f94'],tram:['Tram','#5fb526'],'river-bus':['Bateau','#039be5'],'cable-car':['Téléphérique','#734fa0'],coach:['Car','#5d6061'],funicular:['Funiculaire','#734fa0'],'replacement-bus':['Bus de remplacement','#dc241f']};
@@ -43,7 +44,7 @@ function legRow(l){
  return`<span class="ride"><span class="ln" style="background:${c};color:${ink(c)}">${esc(name)}</span><span>${l.dir?`<b>Direction ${esc(l.dir)}</b>`:''}<small>${esc(l.from)} → ${esc(l.to)}</small><small>${l.stops?`${l.stops} arrêt${l.stops>1?'s':''} · `:''}${mins(l.min)}</small></span></span>`;
 }
 function legText(a,b){const l=leg(a,b);if(!l)return'';
- return`${ic(HOWIC[l.mode],18)} ${l.sure?'':'environ '}${mins(l.min)}${['bike','car'].includes(l.mode)?' '+HOW[l.mode]:''}${l.mode!=='walk'&&l.walk!=null&&l.walk<=60?` (à pied : ${mins(l.walk)})`:''}${l.legs?`<span class="rides">${l.legs.map(legRow).join('')}</span>`:''}`}
+ return`<button class="plain topath" data-a="openhop">${ic(HOWIC[l.mode],18)} ${l.sure?'':'environ '}${mins(l.min)}${['bike','car'].includes(l.mode)?' '+HOW[l.mode]:''}${l.mode!=='walk'&&l.walk!=null&&l.walk<=60?` (à pied : ${mins(l.walk)})`:''} ${ic('next',15)}</button>${l.legs?`<span class="rides">${l.legs.map(legRow).join('')}</span>`:''}${l.mine?'<button class="plain minepath" data-a="openhop">Choisi par toi. <u>Changer</u></button>':''}`}
 const hop=(a,b)=>linked(a,b)?`<div class="hop" data-leg="${legKey(a,b)}">${legText(a,b)}</div>`:'';
 /* les horaires publiés s'arrêtent à quelques semaines : au-delà, on prend le même jour d'une semaine proche, hors fêtes */
 function serviceDay(date){
@@ -57,8 +58,14 @@ async function road(kind,a,b){
  const r=(await json(`https://routing.openstreetmap.de/routed-${kind}/route/v1/${kind}/${+a.lng},${+a.lat};${+b.lng},${+b.lat}?overview=simplified&geometries=geojson`)).routes?.[0];
  return r&&{min:Math.max(1,Math.round(r.duration/60)),geo:thin(r.geometry.coordinates.map(([x,y])=>[y,x]))};
 }
+/* itinéraires de TfL ; only : seulement ces moyens de transport */
+async function tflWays(a,b,day,time,only){
+ const r=await json(`https://api.tfl.gov.uk/Journey/JourneyResults/${+a.lat},${+a.lng}/to/${+b.lat},${+b.lng}?date=${day.replace(/-/g,'')}&time=${time.replace(':','')}&timeIs=Departing&journeyPreference=LeastTime${only?'&mode='+only.join():''}`).catch(e=>{if(e.message==='404')return{};throw e});
+ return(r.journeys||[]).filter(x=>x.legs.some(l=>l.mode.id!=='walking')&&(!only||x.legs.every(l=>l.mode.id==='walking'||only.includes(l.mode.id)))).map(x=>({mode:'transit',min:x.duration,legs:x.legs.map(l=>{const o=l.routeOptions?.[0]||{};let way;try{way=thin(JSON.parse(l.path.lineString))}catch{}
+  return l.mode.id==='walking'?{mode:'walking',min:l.duration,way}:{mode:l.mode.id,min:l.duration,name:o.name||'',id:o.lineIdentifier?.id||'',dir:(o.directions||[]).filter(Boolean).slice(0,2).map(stopName).join(' ou '),from:stopName(l.departurePoint.commonName),to:stopName(l.arrivalPoint.commonName),stops:l.path.stopPoints?.length||0,way}})}));
+}
 async function measure(a,b,date){
- const far=km(a,b),max=walkMax(),use=moves(),modes=transitModes(),out={at:Date.now(),walk:null,transit:null},pause=()=>new Promise(r=>setTimeout(r,1000));
+ const far=km(a,b),max=walkMax(),use=moves(),modes=transitModes(),out={at:Date.now(),walk:null,transit:null},pause=()=>new Promise(r=>setTimeout(r,1000)),cost=x=>x.min+4*ridesOf(x).length;
  if(far<6){const r=await road('foot',a,b);if(r){out.walk=r.min;out.geo=r.geo}}
  if(out.walk!=null&&out.walk<=max)return out;
  for(const k of['bike','car'])if(use.includes(k)){await pause();const r=await road(k,a,b);
@@ -66,13 +73,8 @@ async function measure(a,b,date){
   if(r)out[k]={min:k==='car'?Math.round(r.min*1.5)+5:r.min+3,geo:r.geo}}
  if(modes.length&&inLondon(a)&&inLondon(b)){
   out.day=serviceDay(date);
-  const some=MOVES0.some(k=>!use.includes(k))?'&mode='+modes.join():'';
-  const r=await json(`https://api.tfl.gov.uk/Journey/JourneyResults/${+a.lat},${+a.lng}/to/${+b.lat},${+b.lng}?date=${out.day.replace(/-/g,'')}&time=${(moment(b)||'11:00').replace(':','')}&timeIs=Departing&journeyPreference=LeastTime${some}`).catch(e=>{if(e.message==='404')return{};throw e});
-  const rides=x=>x.legs.filter(l=>l.mode.id!=='walking').length,cost=x=>x.duration+4*rides(x);
-  const best=(r.journeys||[]).filter(x=>rides(x)&&(!some||x.legs.every(l=>l.mode.id==='walking'||modes.includes(l.mode.id)))).sort((x,y)=>cost(x)-cost(y))[0];
-  if(!best)out.none=true;
-  else{out.transit=best.duration;out.legs=best.legs.map(l=>{const o=l.routeOptions?.[0]||{};let way;try{way=thin(JSON.parse(l.path.lineString))}catch{}
-   return l.mode.id==='walking'?{mode:'walking',min:l.duration,way}:{mode:l.mode.id,min:l.duration,name:o.name||'',id:o.lineIdentifier?.id||'',dir:(o.directions||[]).filter(Boolean).slice(0,2).map(stopName).join(' ou '),from:stopName(l.departurePoint.commonName),to:stopName(l.arrivalPoint.commonName),stops:l.path.stopPoints?.length||0,way}})}
+  const best=(await tflWays(a,b,out.day,moment(b)||'11:00',MOVES0.some(k=>!use.includes(k))?modes:null)).sort((x,y)=>cost(x)-cost(y))[0];
+  if(!best)out.none=true;else{out.transit=best.min;out.legs=best.legs}
  }else if(modes.length)try{
   out.day=serviceDay(date);out.world=true;
   const x=quickest(await tripPlan(a,b,{date:out.day,time:moment(b)||'11:00'}));if(x){out.transit=x.min;out.legs=x.legs}

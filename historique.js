@@ -26,6 +26,7 @@ function describe(a,b,by=''){
  if(!same(a.trip.hotels,b.trip.hotels))out.push('hôtels modifiés');
  if(!same(a.trip.travel,b.trip.travel))out.push('vol et hôtel modifiés');
  if(!same(a.trip.moves,b.trip.moves)||a.trip.walk!==b.trip.walk)out.push('moyens de transport modifiés');
+ if(!same(a.trip.routes||{},b.trip.routes||{}))out.push('trajet choisi modifié');
  if(!same(a.trip.info,b.trip.info))out.push('infos pratiques modifiées');
  if(!same(a.trip.checklist,b.trip.checklist))out.push('liste à préparer modifiée');
  const cost=t=>Object.fromEntries((t.costs||[]).map(c=>[c.uid,c])),p=cost(a.trip),q=cost(b.trip),call_=c=>`${c.kind==='remb'?'remboursement':`dépense « ${c.what||'sans nom'} »`}${goodSum(c.sum)?` (${cash(c.sum.eur)})`:''}`;

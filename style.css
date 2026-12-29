@@ -327,3 +327,9 @@ dialog::backdrop{opacity:0;transition:opacity .25s,display .25s allow-discrete,o
 .topath{min-height:44px;margin:-9px 0;padding:4px 10px 4px 0;gap:4px;justify-self:start;justify-content:flex-start;text-align:left}
 .whenfix{display:flex;gap:12px;border-radius:24px;padding:13px 15px;margin:10px 0;background:var(--sun-t)}.whenfix>.ic{flex:none}.whenfix b,.whenfix small{display:block}.whenfix button{margin-top:8px;background:var(--panel);padding:8px 14px}
 .linetag{cursor:pointer}.linetag:after{content:'';position:absolute;width:88px;height:44px;transform:translate(-50%,-50%)}
+/* choisir son trajet : une case par option */
+#wayview>h2{margin-top:0}
+.waypick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 20px}.waypick.n2,.waypick.n4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.waypick button{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:2px;padding:12px 11px;border-radius:20px;text-align:left;min-height:86px}.waypick span{font-size:.92rem;line-height:1.25;overflow-wrap:anywhere}.waypick span .ic{vertical-align:-3px}.waypick b{font-size:1.25rem;line-height:1.2;font-weight:700}.waypick small{font-size:.84rem;color:inherit;opacity:.82}
+.waypick [aria-pressed=true]{background:var(--ink);color:var(--on)}.waywait{min-height:86px;margin:14px 0 20px;display:grid;place-items:center;border-radius:20px;background:var(--soft)}
+.hop .topath{color:inherit;font-weight:inherit;gap:5px;flex-wrap:wrap}.minepath u{color:var(--ink);text-underline-offset:3px}
