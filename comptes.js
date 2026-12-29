@@ -191,21 +191,54 @@ const TOUR=[
  ['soir','20:00','Le soir, à l’hôtel','Fais les comptes en un regard','Chacun note ce qu’il a payé, dans la monnaie du pays. Mapstep dit qui doit combien à qui.','outils',`<b class="t">On te doit <em class="k eat">104,60 €</em>.</b><ul class="bills">${bill('Inès te doit','75,70 €')}${bill('Tom te doit','28,90 €')}</ul>${demoAdd}`]];
 const demoNav=on=>`<span class="nav_">${TABS.map(([k,i,l])=>`<i class="${k===on?'sel':''}">${ic(i,20)}${l}</i>`).join('')}</span>`;
 const EXTRAS=[['check','Une liste à préparer','Passeport, chargeur, réservations : coche au fur et à mesure.'],['sort','Un convertisseur','Le prix dans ta monnaie, avant de sortir ta carte.'],['save','Utile sans réseau','Ton programme et tes comptes restent sur ton téléphone.'],['lock','Des voyages chiffrés','Le contenu est chiffré avant l’envoi. Ajoute un mot de passe à un voyage si tu veux.']];
+/* les cinq points du M sont les cinq étapes de la journée : abscisse et ordonnée sur la grille du logo, type, heure, photo */
+const HALTES=[[5,18,'out','09:30','castelo'],[5,5,'out','11:15','luzia'],[12,12,'eat','12:30','alfama'],[19,5,'in','14:15',''],[19,18,'out','16:00','']],DAY_STOPS=['Castelo','Santa Luzia','Déjeuner à Alfama','Museu do Aljube','Praça do Comércio','Hôtel'];
 function landing(){
- V.innerHTML=`<div class="homepage landing"><section class="hero"><div class="vue"></div><header><b>${LOGO}Mapstep</b><button class="plain" data-a="signin">Se connecter</button></header>
-<div class="welcome"><h1>Tu voyages, <em class="k eat">Mapstep</em> te dit quand partir.</h1><p>Ta journée sur une carte, heure par heure, partagée avec tes amis.</p>${demoLine}<div class="cta"><button class="big" data-a="signup">Créer mon voyage</button>${tryButton()}</div><small>Gratuit et sans publicité. L’essai ouvre un voyage d’exemple à Lisbonne.</small></div></section>
-<section class="tour"><h2 class="intro">Une journée à Lisbonne, avec Mapstep</h2><div class="journee"><ol>${TOUR.map(([c,h,where,t,p,,demo],i)=>`<li class="${c}" id="tour-${i}"><i class="num" aria-hidden="true">${c==='soir'?ic('bed',22):i+1}</i><div><small>${hm(h)}, ${where.replace(/^Le/,'le')}</small><h3 tabindex="-1">${t}</h3><p>${p}</p></div><figure aria-hidden="true">${demo}</figure></li>`).join('')}</ol>
+ V.innerHTML=`<div class="homepage landing"><svg class="trait" aria-hidden="true"></svg><section class="hero"><header><b>${LOGO}Mapstep</b><button class="plain" data-a="signin">Se connecter</button></header>
+<div class="welcome"><h1>Ton voyage, <span>étape par étape.</span></h1><p>Mapstep range ta journée sur une carte et te dit quand partir.</p><div class="cta"><button class="big" data-a="signup">Créer mon voyage</button>${tryButton()}</div><small>Gratuit et sans publicité. L’essai ouvre un voyage d’exemple à Lisbonne.</small></div>
+<div class="signe" role="img" aria-label="Une journée de cinq étapes, reliées par un trait qui dessine le M de Mapstep.">${HALTES.map(([x,y,c,h,p])=>`<span class="halte bub" style="left:${(x-2.5)/19*100}%;top:${(y-2.5)/18*100}%">${shot(c+' rond',p)}<b class="${c}">${hm(h)}</b></span>`).join('')}</div></section>
+<section class="tour"><div class="vue"><h2 class="intro">Une journée à Lisbonne, avec Mapstep</h2></div><div class="journee"><ol>${TOUR.map(([c,h,where,t,p,,demo],i)=>`<li class="${c}" id="tour-${i}"><i class="num" aria-hidden="true">${c==='soir'?ic('bed',22):i+1}</i><div><small>${hm(h)}, ${where.replace(/^Le/,'le')}</small><h3 tabindex="-1">${t}</h3><p>${p}</p></div><figure aria-hidden="true">${demo}</figure></li>`).join('')}</ol>
 <div class="fil" aria-hidden="true"><i><b>9 h 30</b></i></div><div class="tel" aria-hidden="true"><div>${TOUR.map(([,h,,,,on,demo],i)=>`<div class="ecran_${i?'':' vu'}"><small class="heure">${hm(h)}</small><div>${demo}</div>${demoNav(on)}</div>`).join('')}</div></div></div></section>
 <section class="extras"><h2>Et dans ta poche</h2><ul>${EXTRAS.map(([i,t,p])=>`<li>${ic(i,26)}<h3>${t}</h3><p>${p}</p></li>`).join('')}</ul></section>
 ${installSection()}
-<section class="last"><h2>Où pars-tu ?</h2><p>Crée ton premier voyage. Tu le retrouveras sur ton téléphone, ta tablette et ton ordinateur.</p><button class="big" data-a="signup">Créer mon voyage</button>${tryButton()}<small>Photos de Lisbonne : <a href="https://commons.wikimedia.org/wiki/File:Alfama-CCBY.jpg" target="_blank" rel="noopener">Alfama</a> par Miguel Vieira (<a href="https://creativecommons.org/licenses/by/2.0/deed.fr" target="_blank" rel="noopener">CC BY 2.0</a>), <a href="https://commons.wikimedia.org/wiki/File:CastleSaintGeorge.jpg" target="_blank" rel="noopener">le château</a> par Massimo Catarinella (<a href="https://creativecommons.org/licenses/by/3.0/deed.fr" target="_blank" rel="noopener">CC BY 3.0</a>), <a href="https://commons.wikimedia.org/wiki/File:Lisbao-Miradouro_Santa_Luzia.jpg" target="_blank" rel="noopener">Santa Luzia</a> par Hansfotos (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noopener">CC BY-SA 4.0</a>), recadrées.</small><small>${LEGAL} · <a href="v53/">Ancienne version</a></small></section></div>`;
- tourMove();
+<section class="last"><svg class="pli" viewBox="0 0 360 350" aria-hidden="true"></svg><h2>Où pars-tu ?</h2><p>Crée ton premier voyage. Tu le retrouveras sur ton téléphone, ta tablette et ton ordinateur.</p><button class="big" data-a="signup">Créer mon voyage</button>${tryButton()}<small>Photos de Lisbonne : <a href="https://commons.wikimedia.org/wiki/File:Alfama-CCBY.jpg" target="_blank" rel="noopener">Alfama</a> par Miguel Vieira (<a href="https://creativecommons.org/licenses/by/2.0/deed.fr" target="_blank" rel="noopener">CC BY 2.0</a>), <a href="https://commons.wikimedia.org/wiki/File:CastleSaintGeorge.jpg" target="_blank" rel="noopener">le château</a> par Massimo Catarinella (<a href="https://creativecommons.org/licenses/by/3.0/deed.fr" target="_blank" rel="noopener">CC BY 3.0</a>), <a href="https://commons.wikimedia.org/wiki/File:Lisbao-Miradouro_Santa_Luzia.jpg" target="_blank" rel="noopener">Santa Luzia</a> par Hansfotos (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noopener">CC BY-SA 4.0</a>), recadrées.</small><small>${LEGAL}</small></section></div>`;
+ drawTrait();
+}
+/* un seul trait pour toute la page : il dessine le M en haut, passe derrière la photo, puis relie les étapes. Le défilement le fait avancer, sa traîne prend la couleur de l'étape qui vient */
+let trait=null;
+function drawTrait(){
+ const box=$('.landing'),svg=$('.trait'),me=trait={box,svg,intro:geste.calm.matches?1:0,glow:geste.calm.matches?0:1},last=$('.pli'),fold=folding(last,DAY_STOPS),END=2900;
+ const shape=()=>{
+  const o=box.getBoundingClientRect(),mid=e=>{const r=e.getBoundingClientRect();return[r.left-o.left+r.width/2,r.top-o.top+r.height/2]},sig=$('.signe').getBoundingClientRect();
+  const m=HALTES.map(([x,y])=>[sig.left-o.left+(x-2.5)/19*sig.width,sig.top-o.top+(y-2.5)/18*sig.height]),at=[...box.querySelectorAll('.num')].map(mid),[fx,fy]=m[4],[nx]=at[0],yb=(sig.bottom+$('.tour').getBoundingClientRect().top)/2-o.top,r=30,end=at.at(-1)[1],half=Math.abs(fx-nx)/2;
+  const dM=m.slice(1).reduce((n,p,i)=>n+Math.hypot(p[0]-m[i][0],p[1]-m[i][1]),0),d=`M${m.map(p=>p.join(' ')).join('L')}V${yb-r}Q${fx} ${yb} ${fx-r} ${yb}H${nx+r}Q${nx} ${yb} ${nx} ${yb+r}V${end}`;
+  svg.innerHTML=`<path class="fond_" d="${d}"/><path class="fait_" d="${d}"/>${`<path class="feu_" d="${d}"/>`.repeat(36)}`;
+  const L=svg.children[0].getTotalLength();Object.assign(me,{m,at,dM,L,fy,yb,end,run:L-(end-yb)-(yb-fy)-dM,parts:[...svg.querySelectorAll('.feu_')]});svg.children[0].style.strokeDasharray=`0 ${dM} ${L}`;tourMove();
+ };
+ /* longueur parcourue quand le milieu de l'écran est à la hauteur y ; le passage à l'horizontale s'étale sur 260 px */
+ me.len=y=>me.dM+(y<me.yb-130?Math.max(0,y-me.fy):y<me.yb+130?(me.yb-130-me.fy)+(260+me.run)*(y-me.yb+130)/260:me.L-me.dM-(me.end-Math.min(y,me.end)));
+ new ResizeObserver(()=>{if(svg.isConnected)shape()}).observe(box);shape();
+ const halts=[...box.querySelectorAll('.halte')];
+ if(me.intro){halts.forEach(e=>e.classList.add('vu'));fold(END)}else{
+  let t0=0;const f=now=>{if(!svg.isConnected)return;t0||=now;const t=now-t0;me.intro=geste.ease(geste.lin(t,250,1750));me.glow=1-geste.lin(t,1900,2600);
+   const h=me.intro*me.dM;let n=0;halts.forEach((e,i)=>{if(i)n+=Math.hypot(me.m[i][0]-me.m[i-1][0],me.m[i][1]-me.m[i-1][1]);if(h>=n-30&&t>120)e.classList.add('vu')});tourMove();if(t<2600)requestAnimationFrame(f)};requestAnimationFrame(f);
+  /* en bas de page, la même journée se plie et redevient le M, une fois */
+  fold(0);const seen=new IntersectionObserver(l=>{if(!l.some(e=>e.isIntersecting))return;seen.disconnect();let t1=0;const g=now=>{if(!last.isConnected)return;t1||=now;const t=Math.min(END,now-t1);fold(t);last.style.translate=`0 ${geste.ease(geste.lin(t,1500,2300))*13}%`;if(t<END)requestAnimationFrame(g)};requestAnimationFrame(g)},{threshold:.6});seen.observe(last);
+ }
+ if(geste.calm.matches)last.style.translate='0 13%';
 }
 /* en faisant défiler, l'heure avance le long de la journée et le téléphone change d'écran */
 function tourMove(){
  const l=[...document.querySelectorAll('.tour .num')];if(!l.length)return;const y=$('.fil>i').getBoundingClientRect().top+8,at=l.map(e=>{const r=e.getBoundingClientRect();return r.top+r.height/2}),k=Math.max(0,at.findLastIndex?.(v=>v<=y+2)??0),n=Math.min(k+1,l.length-1);
  const q=n>k?Math.min(1,Math.max(0,(y-at[k])/(at[n]-at[k]))):0,m=toMin(TOUR[k][1])+q*(toMin(TOUR[n][1])-toMin(TOUR[k][1]));$('.fil b').textContent=hm(q<.03?toMin(TOUR[k][1]):Math.round(m/5)*5);
  const on=q>.55?n:k;document.querySelectorAll('.ecran_').forEach((e,i)=>e.classList.toggle('vu',i===on));
+ const me=trait;if(!me?.parts||!me.svg.isConnected)return;
+ const eye=innerHeight/2+11,here=eye-me.box.getBoundingClientRect().top,h=me.intro<1?me.intro*me.dM:Math.max(me.dM,me.len(here)),reach=at.filter(v=>v<=eye+16).length;
+ l.forEach((e,i)=>e.classList.toggle('vu',i<reach));$('.fil').classList.toggle('vu',reach>0&&eye<at.at(-1)+60);
+ /* traîne : la couleur de l'étape vers laquelle on va */
+ let c='out';if(me.intro<1){let s=0;const w=me.m.slice(1).findIndex((p,i)=>(s+=Math.hypot(p[0]-me.m[i][0],p[1]-me.m[i][1]))>=h);c=HALTES[w<0?4:w+1][2]}else c=TOUR[Math.min(reach,TOUR.length-1)][0];
+ const hue=`var(--${c==='soir'?'eat':c})`,tail=Math.min(260,h),near=me.intro<1?1:Math.max(me.glow,geste.lin(h-me.dM,0,200))*(1-geste.lin(here,me.end+120,me.end+420)),N_=me.parts.length;
+ me.svg.children[0].style.opacity=geste.lin(me.intro,.94,1);me.svg.children[1].style.strokeDasharray=`${h} ${me.L+50}`;me.parts.forEach((p,i)=>{p.style.strokeDasharray=`0 ${h-tail*(1-i/N_)} ${tail/N_+(i<N_-1?1:0)} ${me.L}`;p.style.stroke=`color-mix(in oklab,${hue} ${(near*100*((i+1)/N_)**1.4).toFixed(0)}%,var(--ink))`});$('.fil').style.setProperty('--pin',hue);
 }
 let tourWait=0;for(const e of['scroll','resize'])addEventListener(e,()=>{if(!tourWait&&$('.tour'))tourWait=requestAnimationFrame(()=>{tourWait=0;tourMove()})},{passive:true});
 function loginPage(){

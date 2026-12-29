@@ -71,14 +71,10 @@ function walked(d){
  const on=l=>!l?0:l.mode==='walk'?l.min:(l.legs||[]).reduce((n,x)=>n+(x.mode==='walking'?x.min:0),0),w=hasHome(d)&&wayHome(d);
  return(d.steps.reduce((n,s,i)=>n+on(leg(before_(d,i),s)),0)+(w?on(leg(w.from,w.to)):0))*4.5/60;
 }
-function goodDay(d){
- const l=d.steps.filter(s=>typeOf(s)!=='move'),g=geste;if(!l.length||ls.get('belle','')===d.date||document.hidden||S.open||edit||$('#belle')||!T||curDay()!==d||!$('.dayview'))return;ls.set('belle',d.date);
- const cutName=s=>s.length>24?s.slice(0,23).trim()+'…':s,all=[...(leaving(d)?['Hôtel']:[]),...l.map(s=>cutName(s.name)),...(hasHome(d)?['Hôtel']:[])];
- /* neuf arrêts au plus : au-delà, un échantillon régulier */
- const names=all.length>9?Array.from({length:9},(_,i)=>all[Math.round(i*(all.length-1)/8)]):all,n=names.length,ys=names.map((_,i)=>n>1?40+288*i/(n-1):184),km_=Math.round(walked(d)),first=cap(few(l.length,'une étape','étapes'));
- const box=document.createElement('div');box.id='belle';box.innerHTML=`<svg viewBox="0 0 360 400" aria-hidden="true"></svg><p class="sr" role="status">Belle journée. ${first}${km_?`, environ ${km_} km à pied`:''}.</p>`;document.body.append(box);
- const svg=box.firstChild,T0=1500,blend=k=>k<=0?'var(--ink)':k>=1?'var(--go)':`color-mix(in oklab,var(--go) ${(k*100).toFixed(1)}%,var(--ink))`;
- const draw=t=>{
+/* la ligne d'une journée, stations nommées, se parcourt en vert puis se plie et devient le M ; rend de quoi dessiner l'instant t */
+function folding(svg,names,more){
+ const g=geste,T0=1500,n=names.length,ys=names.map((_,i)=>n>1?40+288*i/(n-1):184),blend=k=>k<=0?'var(--ink)':k>=1?'var(--go)':`color-mix(in oklab,var(--go) ${(k*100).toFixed(1)}%,var(--ink))`;
+ return t=>{
   const e=g.ease(g.lin(t,280,1180)),gy=g.mix(40,328,e),turn=[0,135,45,180],when=[0,130,70,0],grow=g.sp(t,T0+120,.8,.95),len=[130,98.99,98.99,130],root=g.sp(t,T0,.85,.9);
   /* chaque segment tourne autour de son articulation, comme un mètre pliant */
   let p=[g.mix(60,110,root),g.mix(328,210,root)];const m=[p];turn.forEach((a,i)=>{const q=(-90+a*g.sp(t,T0+when[i],.85,.74))*Math.PI/180,L=g.mix(72,len[i],grow);p=[p[0]+Math.cos(q)*L,p[1]+Math.sin(q)*L];m.push(p)});
@@ -87,9 +83,17 @@ function goodDay(d){
   svg.innerHTML=g.line(m,w,col)+(e>0&&!done?g.line([[60,40],[60,gy]],10,'var(--go)')+g.dot([60,gy],13*Math.sin(e*Math.PI),.25):'')
   +ys.slice(1,-1).map(y=>t<1500?stop([60,y],y):'').join('')+stop(m[0],328,1)+stop(m[4],40,1)
   +names.map((x,i)=>{const k=g.ease(g.lin(t,1260+i*30,1480+i*30));return k<1?`<text x="${92-10*k}" y="${ys[i]+7}" font-size="21" font-weight="600" opacity="${1-k}">${esc(x)}</text>`:''}).join('')
-  +g.dot(m[4],13*g.sp(t,T0+1120,.42,.5))+g.wave(m[4],t,T0+1130,34,84,7)+g.word('Belle journée.',180,318,33,t,T0+1230,26)
-  +(t>T0+1600?`<text x="180" y="350" text-anchor="middle" font-size="18" style="fill:var(--mute)" opacity="${g.lin(t,T0+1650,T0+1950)}">${first}${km_?`, environ ${Math.round(km_*g.out(g.lin(t,T0+1700,T0+2700)))} km à pied`:''}</text>`:'');
+  +g.dot(m[4],13*g.sp(t,T0+1120,.42,.5))+g.wave(m[4],t,T0+1130,34,84,7)+(more?more(t,T0):'');
  };
+}
+function goodDay(d){
+ const l=d.steps.filter(s=>typeOf(s)!=='move'),g=geste;if(!l.length||ls.get('belle','')===d.date||document.hidden||S.open||edit||$('#belle')||!T||curDay()!==d||!$('.dayview'))return;ls.set('belle',d.date);
+ const cutName=s=>s.length>24?s.slice(0,23).trim()+'…':s,all=[...(leaving(d)?['Hôtel']:[]),...l.map(s=>cutName(s.name)),...(hasHome(d)?['Hôtel']:[])];
+ /* neuf arrêts au plus : au-delà, un échantillon régulier */
+ const names=all.length>9?Array.from({length:9},(_,i)=>all[Math.round(i*(all.length-1)/8)]):all,km_=Math.round(walked(d)),first=cap(few(l.length,'une étape','étapes'));
+ const box=document.createElement('div');box.id='belle';box.innerHTML=`<svg viewBox="0 0 360 400" aria-hidden="true"></svg><p class="sr" role="status">Belle journée. ${first}${km_?`, environ ${km_} km à pied`:''}.</p>`;document.body.append(box);
+ const svg=box.firstChild,draw=folding(svg,names,(t,T0)=>g.word('Belle journée.',180,318,33,t,T0+1230,26)
+  +(t>T0+1600?`<text x="180" y="350" text-anchor="middle" font-size="18" style="fill:var(--mute)" opacity="${g.lin(t,T0+1650,T0+1950)}">${first}${km_?`, environ ${Math.round(km_*g.out(g.lin(t,T0+1700,T0+2700)))} km à pied`:''}</text>`:''));
  const t0=performance.now();let off=false;const close=()=>{if(off)return;off=true;box.classList.add('part');setTimeout(()=>box.remove(),350)};box.onclick=close;
  const f=now=>{const t=Math.max(0,now-t0);draw(Math.min(t,4800));if(off)return;t<4800?requestAnimationFrame(f):setTimeout(close,1600)};draw(0);requestAnimationFrame(f);
 }
