@@ -54,16 +54,18 @@ const essais=(()=>{
  const net=()=>`<button type="button" class="inter_" role="switch" aria-checked="${!S8.off}" data-e="8:s"><span>Réseau</span><i></i></button><span class="ligne8_"><span class="thumb eat rond has" style="background-image:url(apercus/alfama.webp)"></span><span><b>Déjeuner à Alfama</b><small role="status">${S8.off?'Toujours là':'À jour'}</small></span><em class="k eat" ${S8.off?'':'style="visibility:hidden"'}>${ic('check',22)}</em></span>`;
  const PLAIN=['Déjeuner à Alfama','12 h 30, avec Inès'],mess=s=>{const a='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789+/';return Array.from({length:s},()=>a[Math.random()*a.length|0]).join('')};
  const secret=()=>`<span class="coffre_${S9.lock?' ferme':''}"><b>${S9.lock?mess(17):PLAIN[0]}</b><small>${S9.lock?mess(21):PLAIN[1].replace(/(\d) h (\d)/,'$1'+nb+'h'+nb+'$2')}</small></span><span class="chips_ rang_">${tap('9:0','Sur ton écran',!S9.lock,'choix_')}${tap('9:1','Dans la base',S9.lock,'choix_')}</span>`;
+ /* l'écran d'accueil : une case vide où l'icône vient se poser */
+ const S10={on:false},dock=()=>`<span class="dock_"><i></i><i></i><i></i>${tap('10:+',S10.on?`<img src="icon-180.png" width="60" height="60" alt="">`:ic('more',24),S10.on,S10.on?'pose_':'vide_',S10.on?'Enlever Mapstep de l’exemple':'Poser Mapstep sur l’écran d’exemple')}<small class="nom_">${S10.on?'Mapstep':'Touche'}</small></span><button type="button" class="fake calm" data-a="install">Voir comment faire</button>`;
  /* le texte se brouille lettre par lettre, puis se fige */
  function scramble(){if(geste.calm.matches)return;const t0=performance.now(),to=PLAIN.map((s,i)=>S9.lock?mess(i?21:17):s),els=[...all(9)].map(b=>[...b.querySelectorAll('.coffre_>*')]),want=S9.lock,f=now=>{if(S9.lock!==want)return;const k=Math.min(1,(now-t0)/520);els.forEach(l=>l.forEach((e,i)=>{const s=to[i],n=Math.round(s.length*k);e.textContent=s.slice(0,n)+mess(s.length-n)}));if(k<1)requestAnimationFrame(f);else if(!want)show(9)};requestAnimationFrame(f)}
  /* la journée composée plus haut, pour le pliage final */
  const stops=()=>{const l=[...POOL.filter(p=>S0.on.includes(p[0])).map(p=>p[2]),...S2.got.map(k=>KINDS_[+k[0]][3][+k[2]][0])];return S0.touched||S2.got.length?[...l.slice(0,7),'Hôtel']:null};
- const draw=[place,clock,around_,invite_,ride,split,list_,money,net,secret],HINTS=['Touche une envie pour l’ajouter ou l’enlever.','Fais glisser l’heure et suis le trajet.','Change de catégorie, puis ajoute un lieu.','Invite quelqu’un pour voir.','Compare le tram, le vélo et la marche.','Touche un nom pour changer qui a payé.'];
+ const draw=[place,clock,around_,invite_,ride,split,list_,money,net,secret,dock],HINTS=['Touche une envie pour l’ajouter ou l’enlever.','Fais glisser l’heure et suis le trajet.','Change de catégorie, puis ajoute un lieu.','Invite quelqu’un pour voir.','Compare le tram, le vélo et la marche.','Touche un nom pour changer qui a payé.'];
  const all=i=>document.querySelectorAll(`[data-demo="${i}"]`);
  /* l'écran ne rétrécit jamais sous le doigt : la page ne remonte pas */
  function show(i,from){all(i).forEach(b=>{if(b.offsetWidth&&b.matches('figure')){if(b.large!==innerWidth){b.large=innerWidth;b.style.minHeight=''}b.style.minHeight=b.offsetHeight+'px'}b.classList.add('vif');b.innerHTML=draw[i]()});if(from&&trait){trait.up=false;trait.far=scrollY;tourMove()}if(from)from.box.querySelector(`[data-e="${from.key}"]`)?.focus({preventScroll:true})}
  document.addEventListener('click',e=>{
-  const b=e.target.closest('button[data-e]');if(!b)return;const key=b.dataset.e,i=+key[0],v=key.slice(2),box=b.closest('[data-demo]');let next=key;
+  const b=e.target.closest('button[data-e]');if(!b)return;const key=b.dataset.e,i=parseInt(key),v=key.slice(key.indexOf(':')+1),box=b.closest('[data-demo]');let next=key;
   if(i===0){const on=S0.on.includes(v);S0.on=on?S0.on.filter(x=>x!==v):[...S0.on,v];S0.last=on?'':v;S0.touched=true}
   if(i===2){if(v[0]==='k')S2.kind=+v[1];else S2.got=S2.got.includes(v)?S2.got.filter(x=>x!==v):[...S2.got,v]}
   if(i===3){S3.n=v==='+'?S3.n+1:0;next=S3.n<2?'3:+':'3:0'}
@@ -73,6 +75,7 @@ const essais=(()=>{
   if(i===7)S7.cur=+v;
   if(i===8)S8.off=!S8.off;
   if(i===9){if(S9.lock===(v==='1'))return;S9.lock=v==='1'}
+  if(i===10)S10.on=!S10.on;
   show(i,{box,key:next});if(i===9)scramble();if(i===0||i===2)trait?.again?.();
  });
  document.addEventListener('input',e=>{if(e.target.dataset?.e==='7'){S7.v[S7.cur]=e.target.value;e.target.closest('[data-demo]').querySelector('b').textContent=worth();return}if(e.target.dataset?.e!=='1')return;S1.t=+e.target.value;all(1).forEach(b=>{b.classList.add('vif');tick_(b)})});
