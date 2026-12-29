@@ -80,7 +80,9 @@ const subText=(d,s)=>[moment(s)?'':s.time,stayText(s),openText(d,s)].filter(Bool
 /* « long » : dans la fiche, où la durée du trajet n'est écrite nulle part ailleurs */
 const goLink=(d,i,c='',long)=>{const s=d.steps[i],l=leg(before_(d,i),s);return`<a class="btn ${c||'big'}" target="_blank" rel="noopener" href="${goto_(s,GMODE[l?.mode]||'transit')}"><span>Y aller${long&&l?', '+travelText(l):''}</span>${ic('out',20)}</a>`};
 const alertLine=i=>`<p class="warn" data-al="${i}" hidden></p>`;
-const bookLine=(d,s,done)=>s.booking&&(done.includes(resa(d,s))||d.date>=today_())?`<span class="todo${done.includes(resa(d,s))?' ok':''}">${ic(done.includes(resa(d,s))?'check':'ticket',16)} ${esc(s.booking)}</span>`:'';
+/* étape passée, même plus tôt dans la journée : plus rien à réserver */
+const bookGone=(d,s)=>d.date<today_()||d.date===today_()&&stepState(d,d.steps.indexOf(s))==='done';
+const bookLine=(d,s,done)=>s.booking&&(done.includes(resa(d,s))||!bookGone(d,s))?`<span class="todo${done.includes(resa(d,s))?' ok':''}">${ic(done.includes(resa(d,s))?'check':'ticket',16)} ${esc(s.booking)}</span>`:'';
 
 /* ---- cadre commun ---- */
 let lastView='';
@@ -101,7 +103,7 @@ function render(){if(T)renamed(T);
 const range=t=>{const a=t.days[0].date,z=t.days.at(-1).date;return a===z?fr(a,{day:'numeric',month:'long',year:'numeric'}):`Du ${fr(a,{day:'numeric',...(a.slice(0,7)===z.slice(0,7)?{}:{month:'long'})})} au ${fr(z,{day:'numeric',month:'long',year:'numeric'})}`};
 
 /* ---- à préparer ---- */
-const todos=()=>[...T.days.flatMap(d=>d.steps.filter(s=>s.booking).map(s=>({past:d.date<today_(),k:resa(d,s),t:esc(s.name),s:`${esc(s.booking)}, ${fr(d.date,{weekday:'short',day:'numeric',month:'short'})}`}))),...T.checklist.map((c,i)=>({k:c,t:esc(c),i}))];
+const todos=()=>[...T.days.flatMap(d=>d.steps.filter(s=>s.booking).map(s=>({past:bookGone(d,s),k:resa(d,s),t:esc(s.name),s:`${esc(s.booking)}, ${fr(d.date,{weekday:'short',day:'numeric',month:'short'})}`}))),...T.checklist.map((c,i)=>({k:c,t:esc(c),i}))];
 const checkBox=(x,done,del)=>`<div class="check"><label><input type="checkbox" data-k="${esc(x.k)}" ${done.includes(x.k)?'checked':''}><span>${x.t}${x.s?`<small>${x.s}</small>`:''}</span></label>${del&&x.i!=null?`<button class="x" data-a="delitem" data-v="${x.i}" aria-label="Retirer ${x.t}">✕</button>`:''}</div>`;
 
 /* ---- Voyage ---- */
@@ -117,7 +119,7 @@ const PLANE='<path d="M21 16v-2l-8-5V3.500a1.500 1.500 0 0 0-3 0V9l-8 5v2l8-2.50
 function tripScene(d,later){
  const n=T.days.indexOf(d),end=n===T.days.length-1&&n>0;if(n&&!end)return'';
  const l=norm(d.steps.filter(s=>s.cat==='Transport').map(s=>s.name).join(' ')),v=/\b(train|gare|tgv|eurostar|ouigo|intercites)\b/.test(l)?'tube':/\b(voiture|route|peage|location)\b/.test(l)?'car':/\b(ferry|bateau|port)\b/.test(l)?'boat':/\b(bus|car|flixbus)\b/.test(l)?'bus':l||T.travel?.from||T.travel?.to?'plane':'';
- const arc=end?'M176 66Q258 62 322 112':'M206 150Q270 148 322 106',[x,y]=end?[322,112]:[322,106],face=v==='plane'?`<g transform="translate(${x} ${y}) rotate(${end?132:50}) scale(2.300)">${PLANE}</g>`:`<g transform="translate(${x} ${y})"><circle r="25" fill="#fff"/><g transform="scale(1.350) translate(-12 -12)" fill="none" stroke="${end?'#2448c8':'#c23422'}" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round">${v?ICONS[v]:CASE}</g></g>`;
+ const arc=end?'M196 66Q292 62 358 112':'M288 150Q330 146 356 106',[x,y]=end?[358,112]:[356,106],face=v==='plane'?`<g transform="translate(${x} ${y}) rotate(${end?132:50}) scale(2.300)">${PLANE}</g>`:`<g transform="translate(${x} ${y})"><circle r="25" fill="#fff"/><g transform="scale(1.350) translate(-12 -12)" fill="none" stroke="${end?'#2448c8':'#c23422'}" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round">${v?ICONS[v]:CASE}</g></g>`;
  return`<svg class="scene_${later?' later':''}${end?' end':''}" viewBox="0 0 400 160" preserveAspectRatio="xMaxYMid meet" aria-hidden="true"><rect x="-1200" y="-300" width="1700" height="800" fill="${end?'#2448c8':'#c23422'}"/><circle cx="${end?250:236}" cy="${end?150:158}" r="92" fill="${end?'#3d6bff':'#ff5a4e'}" opacity=".55"/><g fill="#fff" opacity=".22"><path d="M36 48a13 13 0 0 1 13-13 18 18 0 0 1 34-3 14 14 0 0 1 3 27H47A12 12 0 0 1 36 48z"/><path d="M150 30a8 8 0 0 1 8-8 12 12 0 0 1 22-2 9 9 0 0 1 2 18h-24a8 8 0 0 1-8-8z" transform="translate(-30 40)"/></g><path class="arc_" d="${arc}" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-dasharray=".1 9"/><g class="mob_">${face}</g></svg>`;
 }
 function dayInside(d){
@@ -125,7 +127,7 @@ function dayInside(d){
  return`<div class="open_"><div class="bann ${typeOf(f||l[0])}" ${f?.photo?`data-p="${esc(f.photo.u)}"`:f?`data-w="${esc(f.name)}"`:''} data-big>${tripScene(d,!!f)}<button class="fold_" data-a="unfold" data-v="${esc(d.date)}" aria-expanded="true"><b>${big}</b><small>${n?place+cap(fr(d.date,{weekday:'long',day:'numeric',month:'long'})):`${l.length} étape${l.length>1?'s':''}`}${toBook(d)?`, ${toBook(d)} à réserver`:''}${ferieChip(d)}</small></button><button class="see_" data-a="openday" data-v="${esc(d.date)}">Voir la journée</button></div>
  <div class="stops_${l.length>4?' many':''}">${l.map(s=>{const i=d.steps.indexOf(s);return`<button data-a="mapstep" data-v="${k}-${i}">${thumb(s,'rond')}<span class="k ${typeOf(s)}">${startAt(d,i,t)}</span><span class="nm_">${esc(s.name)}</span></button>`}).join('')}</div></div>`;
 }
-const toBook=x=>{const done=checks();return x.date<today_()?0:x.steps.filter(y=>y.booking&&!done.includes(resa(x,y))).length};
+const toBook=x=>{const done=checks();return x.date<today_()?0:x.steps.filter(y=>y.booking&&!done.includes(resa(x,y))&&!bookGone(x,y)).length};
 function dayRow(x){
  const on=x.date===openDay()&&x.steps.length>0,n=placeName(x),w=fr(x.date,{weekday:'long'}),left=toBook(x),c=x.steps.length?`${x.steps.length} étape${x.steps.length>1?'s':''}`:'libre';
  return`<div class="day_${on?' deplie':''}${x.date===sim?' today':''}${x.date<sim?' past':''}" data-day="${esc(x.date)}"><div class="fold head_"><div><button class="dayhead" data-a="${x.steps.length?'unfold':'openday'}" data-v="${esc(x.date)}" ${x.steps.length?'aria-expanded="false"':''}><span class="num_">${+x.date.slice(8)}</span><span class="txt"><b>${n?esc(n):cap(w)}${ferieChip(x)}</b>${left?`<small class="red">${left} à réserver</small>`:''}</span><small>${n?cap(w)+(x.steps.length?'':', libre'):cap(c)}</small></button></div></div><div class="fold in_"><div>${on?dayInside(x):''}</div></div></div>`;

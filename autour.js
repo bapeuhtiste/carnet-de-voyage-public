@@ -56,7 +56,7 @@ function nearPick(i,quiet_){
  nearPins.forEach((p,j)=>{p.getElement()?.classList.toggle('sel',j===i);p.setZIndexOffset(j===i?1000:0)});
  [...c.children].forEach((e,j)=>e.classList.toggle('sel',j===i));
  if(nearGo!=='slide'&&!same||quiet_){const e=c.children[i];nearGo=true;c.scrollTo({left:e.offsetLeft-(c.clientWidth-e.offsetWidth)/2,behavior:quiet_||lessMotion.matches?'instant':'smooth'});clearTimeout(nearWait);nearWait=setTimeout(()=>{nearGo=false},quiet_?60:600)}
- if(!quiet_)nearShow();
+ if(!quiet_){around.touched=true;nearShow()}
 }
 /* le lieu choisi reste visible : la carte ne bouge que s'il est caché */
 function nearShow(){

@@ -1,12 +1,19 @@
 /* Lieux autour d'un point et horaires d'ouverture, d'après OpenStreetMap (Overpass). */
 const OVERPASS=['https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter'];
 let server=0; /* dernier serveur qui a répondu */
-/* serveurs souvent saturés : un refus immédiat est fréquent, on réessaie donc après une courte pause */
-async function overpass(q,tries=5){
- let err;for(let n=0;n<tries;n++){if(n)await new Promise(r=>setTimeout(r,n===1?300:2500));const i=(server+n)%OVERPASS.length,u=OVERPASS[i];const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);
-  try{const r=await fetch(u,{method:'POST',body:new URLSearchParams({data:q}),signal:c.signal});if(!r.ok)throw Error(r.status);const a=await r.json(),l=a.elements||[];/* recherche interrompue : ce n'est pas « rien trouvé » */if(a.remark&&!l.length)throw Error(a.remark);server=i;return l}catch(e){err=e}finally{clearTimeout(t)}}
- throw err;
+/* serveurs souvent saturés : un refus est suivi d'un autre essai après une courte pause ; une réponse lente, d'une demande à l'autre serveur sans attendre */
+const SLOW=4000;
+async function askPlaces(i,q,c){
+ const t=setTimeout(()=>c.abort(),15000);
+ try{const r=await fetch(OVERPASS[i],{method:'POST',body:new URLSearchParams({data:q}),signal:c.signal});if(!r.ok)throw Error(r.status);const a=await r.json(),l=a.elements||[];/* recherche interrompue : ce n'est pas « rien trouvé » */if(a.remark&&!l.length)throw Error(a.remark);return l}finally{clearTimeout(t)}
 }
+const overpass=(q,tries=5)=>new Promise((ok,ko)=>{
+ let n=0,done=false,timer=0;const first=server,live=new Set(),next=()=>{
+  clearTimeout(timer);if(done||n>=tries||live.size>1)return;const i=(first+n++)%OVERPASS.length,c=new AbortController();live.add(c);
+  askPlaces(i,q,c).then(l=>{live.delete(c);if(done)return;done=true;clearTimeout(timer);live.forEach(x=>x.abort());server=i;ok(l)},e=>{live.delete(c);if(done||live.size)return;if(n>=tries){done=true;return ko(e)}clearTimeout(timer);timer=setTimeout(next,n===1?300:2500)});
+  if(live.size<2)timer=setTimeout(next,SLOW)};
+ next();
+});
 const spot=e=>({lat:e.lat??e.center?.lat,lng:e.lon??e.center?.lon});
 /* bibliothèque d'horaires, chargée seulement si besoin */
 let ohReady=null;
@@ -95,7 +102,7 @@ async function photonNear(kind,la,ln){return(await json(`https://photon.komoot.i
 async function nearbyPlaces(kind,la,ln){
  const k=['4',kind,la,ln].join(),kept=ls.get('autour',{}),old=kept[k];if(old?.at>Date.now()-7*864e5&&!old.poor)return old;
  let l=[],poor=false;
- try{for(const r of[500,1500]){l=(await overpass(`[out:json][timeout:15];nwr(around:${r},${la},${ln})${KINDS[kind][1]};out center tags 250;`,3)).map(e=>({...spot(e),g:e.tags||{}})).filter(x=>x.lat!=null&&!x.g['disused:amenity']);if(l.length>=5)break}}
+ try{for(const r of[500,1500]){l=(await overpass(`[out:json][timeout:15];nwr(around:${r},${la},${ln})${KINDS[kind][1]};out center tags 250;`,6)).map(e=>({...spot(e),g:e.tags||{}})).filter(x=>x.lat!=null&&!x.g['disused:amenity']);if(l.length>=5)break}}
  catch(e){if(old)return old;l=await photonNear(kind,la,ln);poor=true}
  const c={lat:+la,lng:+ln},pick=({name,opening_hours,cuisine,fee,...g})=>({name:g['name:fr']||name,opening_hours,cuisine,fee,...details(g,cuisine)});
  const v={at:Date.now(),poor,l:l.sort((a,b)=>km(c,a)-km(c,b)).slice(0,60).map(x=>({lat:x.lat,lng:x.lng,g:pick(x.g)}))};
@@ -180,16 +187,21 @@ const filters={open:false,veg:false,price:''};
 /* message court, ou rangée de cartes ; filtres à part, en haut */
 function setFound(html,bar=''){around.html=html;const b=$('#found');if(!b)return;b.innerHTML=html;b.classList.toggle('cards_',html.includes('class="ncards'));$('#nearbar').innerHTML=bar}
 async function look(kind){
- const a=around,me=++search;a.kind=kind;a.list=[];a.html=`<div class="nsay">${waitM('Recherche…')}</div>`;aroundSheet();
+ const a=around,me=++search;a.kind=kind;a.list=[];a.quick=false;a.html=`<div class="nsay">${waitM('Recherche…')}</div>`;aroundSheet();
  const label=KINDS[kind][0],la=(+(a.at||a).lat).toFixed(3),ln=(+(a.at||a).lng).toFixed(3); /* position arrondie à 100 m environ */
- try{const{l,poor}=await nearbyPlaces(kind,la,ln);
-  if(l.some(x=>x.g.opening_hours))await loadHours().catch(()=>{});if(me!==search||around!==a)return;
-  const now=new Date(),min=now.getHours()*60+now.getMinutes(),m=a.meal;
-  a.poor=poor;a.all=l.map(x=>{const s=slots(x.g.opening_hours,a.date,x),y=slots(x.g.opening_hours,add(a.date,-1),x),open=s&&(m?s.some(([p,q])=>p<=m.at&&q>m.at):a.step?s.length>0:s.some(([p,q])=>p<=min&&q>min)||!!y?.some(([,q])=>q-1440>min)),d=km(a,x);
+ const live=()=>me===search&&around===a;
+ const show=(l,poor,quick)=>{const now=new Date(),min=now.getHours()*60+now.getMinutes(),m=a.meal;
+  a.poor=poor;a.quick=quick;a.all=l.map(x=>{const s=slots(x.g.opening_hours,a.date,x),y=slots(x.g.opening_hours,add(a.date,-1),x),open=s&&(m?s.some(([p,q])=>p<=m.at&&q>m.at):a.step?s.length>0:s.some(([p,q])=>p<=min&&q>min)||!!y?.some(([,q])=>q-1440>min)),d=km(a,x);
    /* au déjeuner : le détour vers l'étape suivante compte, et les enseignes connues passent devant */
    return{...x,d,way:d+(m?.to?km(x,m.to)-km(a,m.to):0)-(m&&kind==='courses'&&SHOPS.test(norm(x.g.name))?.3:0),name:x.g.name||label,s,open,shut:!!s&&!open}}).sort((x,y)=>x.shut-y.shut||x.way-y.way);
-  drawFound();
- }catch(e){console.warn(e);if(me===search&&around===a)setFound('<div class="nsay"><p>Recherche impossible pour le moment. Réessaie dans une minute.</p></div>')}
+  const kept=a.touched&&a.list[nearAt];drawFound();
+  /* la liste complète remplace la liste rapide : le lieu regardé reste choisi */
+  const i=kept?a.list.findIndex(x=>km(x,kept)<.03&&norm(x.name)===norm(kept.name)):-1;if(i>0)nearPick(i,true)};
+ /* réponse lente : une liste rapide, sans horaires, en attendant */
+ a.touched=false;let over=false;const quick=setTimeout(async()=>{try{const l=await photonNear(kind,la,ln);if(!over&&live()&&l.length)show(l.map(x=>({...x,g:{...x.g}})),true,true)}catch{}},3500);
+ try{const{l,poor}=await nearbyPlaces(kind,la,ln);over=true;
+  if(l.some(x=>x.g.opening_hours))await loadHours().catch(()=>{});if(live())show(l,poor);
+ }catch(e){over=true;console.warn(e);if(live()&&!a.quick)setFound('<div class="nsay"><p>Recherche impossible pour le moment. Réessaie dans une minute.</p></div>');else if(live()){a.quick=false;drawFound()}}finally{clearTimeout(quick)}
 }
 function drawFound(){
  const a=around,kind=a.kind,food=FOOD.includes(kind),m=a.meal,f=filters,any=a.all.length,hours=a.all.some(x=>x.s);
@@ -200,7 +212,7 @@ function drawFound(){
  const about=x=>food?aboutOf(x,kind):m?`Sandwichs, salades et boissons à emporter en général.${curOf()==='GBP'&&SHOPS.test(norm(x.g.name))?' Formule déjeuner (« meal deal ») souvent proposée.':''}`:'';
  const plus=!!$('#found')?.classList.contains('vaste'),fine=`<p class="fine"><small>${food?'Par personne : <span class="nb">€ moins de 15 €</span>, <span class="nb">€€ de 15 à 35 €</span>, <span class="nb">€€€ plus de 35 €</span>. « Estimé » : d’après le type de cuisine, pas le vrai menu. ':''}Lieux, horaires, options et prix : © OpenStreetMap, à vérifier sur place.${PHOTO_KINDS.includes(kind)?' Photos : Wikimedia Commons. Quand il n’y en a pas, Google Maps en montre souvent.':''}</small></p>`;
  const card=(x,i)=>`<div class="found" data-i="${i}"><div class="shots" hidden></div><div><b>${esc(x.name)}</b><small class="dist">${x.d<1?Math.max(10,Math.round(x.d*100)*10)+' m':x.d.toFixed(1).replace('.',',')+' km'}${x.g.fee==='yes'?' · payant':x.g.fee==='no'?' · gratuit':''}</small>${x.s?`<small class="${x.shut?'shut':'open'}">${m&&x.shut&&x.s.length?'Fermé à cette heure-là : '+slotText(x.s):a.step?(x.s.length?'Ce jour-là : '+slotText(x.s):'Fermé ce jour-là'):x.open?'Ouvert · '+slotText(x.s):'Fermé en ce moment'}</small>`:''}${about(x)?`<p class="about">${esc(about(x))}</p>`:''}${foodInfo(x,kind,a.date,!!m)}</div><div class="row"><button class="add big" data-a="addfound" data-v="${i}">${ic('more',18)} Ajouter</button>${m?'':`<button data-a="keepfound" data-v="${i}">${kept_(x)?'Gardé':'Garder'}</button>`}<button data-a="nearmore" aria-expanded="${plus}">${plus?'Réduire':'Détails'}</button><a class="btn" target="_blank" rel="noopener" href="${esc(plansPage(x))}">Plans</a><a class="btn" target="_blank" rel="noopener" href="${esc(mapsPage(x))}">Google Maps</a>${foodLinks(x,kind)}</div>${fine}</div>`;
- const hid=f.open&&hours||food&&f.veg,tell=[a.poor?'Horaires indisponibles pour le moment.':'',hid&&l.length?'Les lieux sans information sont masqués.':''].filter(Boolean).join(' ');
+ const hid=f.open&&hours||food&&f.veg,tell=[a.quick?'Liste rapide, les horaires arrivent…':a.poor?'Horaires indisponibles pour le moment.':'',hid&&l.length?'Les lieux sans information sont masqués.':''].filter(Boolean).join(' ');
  setFound(!any?'<div class="nsay"><p>Rien trouvé à moins de 1,5 km.</p></div>':!l.length?'<div class="nsay"><p>Aucun lieu avec ces filtres.</p><button data-a="filter" data-v="none">Enlever les filtres</button></div>':(tell?`<p class="ntell">${tell}</p>`:'')+`<div class="ncards">${a.list.map(card).join('')}</div>`,bar);
  nearPaint();
  if(PHOTO_KINDS.includes(kind)&&a.list.length)showPhotos(a);
