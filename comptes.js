@@ -207,24 +207,25 @@ let trait=null;
 function strand(svg,d,track){
  const PARTS=30;svg.innerHTML=`<path class="fond_" d="${d}"/><path class="fait_" d="${d}"/>${`<path d="${d}"/>`.repeat(PARTS)}`;const[bg,ink,...tail]=svg.children,L=bg.getTotalLength(),dash=(e,a,b)=>e.style.strokeDasharray=`0 ${a} ${Math.max(0,b-a)} ${L+50}`;
  /* encre de a à b ; k : force de la couleur en tête */
- return{L,els:[bg,ink],draw(a,b,hue,k,from=track){dash(bg,Math.max(from,a),L);dash(ink,a,b);const w=Math.min(260,b-a);tail.forEach((e,i)=>{e.style.display=k>.01?'':'none';if(k<=.01)return;dash(e,b-w*(1-i/PARTS),b-w*(1-(i+1)/PARTS)+(i<PARTS-1?1:0));e.style.stroke=`color-mix(in oklab,var(--${hue}) ${(k*100*((i+1)/PARTS)**1.4).toFixed(0)}%,var(--ink))`})}};
+ return{L,els:[bg,ink],draw(a,b,hue,k,from=track,tailW=260){dash(bg,Math.max(from,a),L);dash(ink,a,b);const w=Math.min(tailW,b-a);tail.forEach((e,i)=>{e.style.display=k>.01?'':'none';if(k<=.01)return;dash(e,b-w*(1-i/PARTS),b-w*(1-(i+1)/PARTS)+(i<PARTS-1?1:0));e.style.stroke=`color-mix(in oklab,var(--${hue}) ${(k*100*((i+1)/PARTS)**1.4).toFixed(0)}%,var(--ink))`})}};
 }
 function drawTrait(){
  const box=$('.landing'),[up,down]=box.querySelectorAll('.trait'),col=$('.montant'),calm=geste.calm.matches,last=$('.pli'),END=2900,halts=[...box.querySelectorAll('.halte')],posts=[...box.querySelectorAll('.num')],tours=posts.filter(e=>e.closest('.tour'));
  /* a : le M puis le premier virage (0 à 1 chacun) ; b : le virage du bas ; gone : la fin du trait filée dans la dernière journée */
  let fold=folding(last,DAY_STOPS);
- const me=trait={box,posts,tours,a:calm?1:0,a2:calm?1:0,b:calm?1:0,gone:calm?1:0,glow:0};
+ const me=trait={box,posts,tours,a:calm?1:0,a2:calm?1:0,b:calm?1:0,gone:calm?1:0,glow:0,lag:calm?0:1e4,w:260,run:0};
+ const ink=$('.montant>i').style,late=v=>{me.lag=v;ink.setProperty('--lag',v.toFixed(1)+'px')};late(me.lag);
  const play=(ms,f,end)=>{let t0=0;const g=now=>{if(!box.isConnected)return;t0||=now;const t=Math.min(ms,now-t0);f(t);t<ms?requestAnimationFrame(g):end?.()};requestAnimationFrame(g)};
  const paint=()=>{
-  const{top,bot,dM,m}=me;let hue='out',h=me.a*dM;if(me.a<1){let s=0;const w=m.slice(1).findIndex((p,i)=>(s+=Math.hypot(p[0]-m[i][0],p[1]-m[i][1]))>=h);hue=HALTES[w<0?4:w+1][2]}else h+=me.a2*(top.L-dM);
-  up.firstChild.style.opacity=geste.lin(me.a,.94,1);top.draw(0,h,hue,me.a<1?1:me.glow,dM);
+  const{top,bot,dM,m}=me;let hue='out',h=me.a*dM;if(me.a<1){let s=0;const w=m.slice(1).findIndex((p,i)=>(s+=Math.hypot(p[0]-m[i][0],p[1]-m[i][1]))>=h);hue=HALTES[w<0?4:w+1][2]}else h+=me.a2===1?top.L-dM+me.run:me.run;
+  up.firstChild.style.opacity=col.style.opacity=geste.lin(me.a,.94,1);top.draw(0,h,hue,me.a<1?1:me.glow,dM,me.a<1?260:me.w);
   if(me.b>0)bot.draw(me.gone*bot.L,me.foot+(bot.L-me.foot)*me.b,'eat',me.gone<1?1:0,me.foot);else bot.draw(0,0,'eat',0,me.foot);
  };
  me.shape=()=>{
   const o=box.getBoundingClientRect(),mid=e=>{const r=e.getBoundingClientRect();return[r.left-o.left+r.width/2,r.top-o.top+r.height/2]},sig=$('.signe').getBoundingClientRect(),end_=$('.last').getBoundingClientRect(),pw=last.clientWidth||last.getBoundingClientRect().width;
   const m=HALTES.map(([x,y])=>[sig.left-o.left+(x-2.5)/19*sig.width,sig.top-o.top+(y-2.5)/18*sig.height]),at=posts.map(mid),[fx,fy]=m[4],[nx]=at[0],ly=at.at(-1)[1],r=30;
   /* px, py : première station de la journée dessinée tout en bas */
-  const px=end_.left-o.left+(end_.width-pw)/2+pw/6,py=end_.top-o.top+parseFloat(getComputedStyle($('.last')).paddingTop)+pw/9,yb=(sig.bottom+$('.tour').getBoundingClientRect().top)/2-o.top,yc=($('.extras').getBoundingClientRect().bottom+end_.top)/2-o.top,q=Math.min(r,Math.abs(px-nx)/2),w=Math.sign(px-nx)||1;
+  const px=end_.left-o.left+(end_.width-pw)/2+pw/6,py=end_.top-o.top+parseFloat(getComputedStyle($('.last')).paddingTop)+pw/9,whole=v=>Math.round(v+o.top+scrollY)-o.top-scrollY,yb=whole((sig.bottom+$('.tour').getBoundingClientRect().top)/2-o.top),yc=whole(($('.extras').getBoundingClientRect().bottom+end_.top)/2-o.top),q=Math.min(r,Math.abs(px-nx)/2),w=Math.sign(px-nx)||1;
   me.path=`M${m.map(p=>p.join(' ')).join('L')}V${yb-r}Q${fx} ${yb} ${fx-r} ${yb}H${nx+r}Q${nx} ${yb} ${nx} ${yb+r}v2`;const top=strand(up,me.path,0),bot=strand(down,`M${nx} ${ly}V${yc-q}Q${nx} ${yc} ${nx+q*w} ${yc}H${px-q*w}Q${px} ${yc} ${px} ${yc+q}V${py}`,0);
   Object.assign(me,{m,at:at.map(p=>p[1]),nx,ly,py,yb,top,bot,y0:yb+r,y1:yc-q,foot:yc-q-ly-2,dM:m.slice(1).reduce((n,p,i)=>n+Math.hypot(p[0]-m[i][0],p[1]-m[i][1]),0),page:o.top+scrollY,mid:$('.montant>s').offsetHeight});
   /* le cache couvre l'encre au-dessus de la colonne : la couper (overflow) laissait un trou sur iPhone pendant le défilement */
@@ -233,14 +234,16 @@ function drawTrait(){
   const j=$('.journee').getBoundingClientRect();box.querySelectorAll('.fil').forEach(e=>e.style.bottom=j.bottom-o.top-me.at[tours.length-1]-11+'px');paint();tourMove();
  };
  new ResizeObserver(()=>{if(box.isConnected)me.shape()}).observe(box);
- /* premier virage : dès qu'il est à l'écran, le M fini */
- me.leave=()=>{if(me.left||me.a<1)return;me.left=true;play(1000,t=>{me.a2=geste.ease(t/800);me.glow=1-geste.lin(t,750,1000);paint()})};
+ /* premier virage, dès qu'il est à l'écran et le M fini : un seul élan, du M jusqu'à la hauteur de la pastille. run : chemin fait depuis le M ; lag : ce qui manque à l'encre collante ; w : longueur de la traîne, la même des deux côtés du raccord */
+ me.leave=()=>{if(me.left||me.a<1)return;me.left=true;me.a2=.5;const g0=me.glow,bend=()=>me.top.L-me.dM,below=()=>Math.max(0,scrollY-me.page+me.mid+11-me.y0),far=()=>Math.min(700,below()),ms=800+far()*.7;
+  play(ms,t=>{const s=geste.ease(t/ms)*(bend()+far());me.run=s;me.w=Math.min(260,s+(g0>0?260:0));me.glow=geste.mix(g0>0?g0:1,1,geste.lin(s,0,80));late(s<bend()?1e4:bend()+far()-s);ink.setProperty('--gl',me.w+'px');paint();tourMove()},
+  ()=>{late(0);me.a2=1;const w0=me.w;play(320,t=>{const k=geste.ease(t/320),b=below();me.run=b;if(b>0)me.w=geste.mix(w0,Math.min(260,b),k);else me.glow=1-k;ink.setProperty('--gl',(b>0?me.w:0)+'px');paint()},()=>{me.glow=0;me.run=0;me.w=260;me.flown=true;me.gl=undefined;paint();tourMove()})})};
  /* la journée pliée en bas est celle que le visiteur a composée, s'il a touché aux exemples */
  me.again=()=>{if(me.off)return;const l=essais.stops();fold=folding(last,l||DAY_STOPS);fold(0);$('.mot_').textContent=l?'Voilà ta journée à Lisbonne. À toi de choisir la prochaine ville.':'Crée ton premier voyage. Tu le retrouveras sur ton téléphone, ta tablette et ton ordinateur.'};
  /* arrivé en bas : le trait prend le virage, file dans la première station, puis la journée se plie en M, une fois */
  me.arrive=()=>{if(me.off)return;me.off=true;play(450,t=>{me.b=geste.ease(t/450);paint()},()=>{me.sucking=true;col.style.height=me.ly-me.y0+'px';play(END,t=>{if(me.gone<1){me.gone=geste.ease(geste.lin(t,60,760));paint()}fold(t);last.style.translate=`0 ${geste.ease(geste.lin(t,1500,2300))*13}%`})})};
  const scenes=new IntersectionObserver(l=>l.forEach(e=>{if(e.isIntersecting){scenes.unobserve(e.target);plays(e.target,true)}}),{rootMargin:'0px 0px -28%'});box.querySelectorAll('.tour li figure').forEach(e=>scenes.observe(e));
- if(calm){me.off=me.left=true;halts.forEach(e=>e.classList.add('vu'));fold(END);last.style.translate='0 13%';me.shape();return elastic(me,halts)}
+ if(calm){me.off=me.left=me.flown=true;halts.forEach(e=>e.classList.add('vu'));fold(END);last.style.translate='0 13%';me.shape();return elastic(me,halts)}
  fold(0);if(essais.stops())me.again();me.shape();elastic(me,halts);
  play(1800,t=>{me.a=geste.ease(geste.lin(t,250,1750));const h=me.a*me.dM;let n=0;halts.forEach((e,i)=>{if(i)n+=Math.hypot(me.m[i][0]-me.m[i-1][0],me.m[i][1]-me.m[i-1][1]);if(h>=n-30&&t>120)e.classList.add('vu')});paint()},()=>{me.a=1;let n=0;play(500,t=>{if(me.left)return;me.glow=1-t/500;paint()},tourMove);tourMove()});
 }
@@ -254,16 +257,18 @@ function tourMove(){
  const k=Math.max(0,at.slice(0,N_).findLastIndex?.(v=>v<=here+3)??0),n=Math.min(k+1,N_-1),q=n>k?Math.min(1,Math.max(0,(here-at[k])/(at[n]-at[k]))):0,m=toMin(TOUR[k][1])+q*(toMin(TOUR[n][1])-toMin(TOUR[k][1])),set=(key,v,f)=>{if(me[key]!==v){me[key]=v;f(v)}};
  set('clock',hm(q<.03?toMin(TOUR[k][1]):Math.round(m/5)*5),v=>$('.fil b').textContent=v);
  set('screen',q>.55?n:k,v=>document.querySelectorAll('.ecran_').forEach((e,i)=>{e.classList.toggle('vu',i===v);plays(e,i===v)}));
- set('reach',foot?at.length:at.filter(v=>v<=here+16).length,v=>{me.posts.forEach((e,i)=>e.classList.toggle('vu',i<v));const c=v>=at.length?'eat':['in','out','eat'].find(x=>me.posts[v].closest('.'+x))||'eat';me.box.style.setProperty('--feu',`var(--${c})`)});
+ /* la couleur en tête s'allonge en quittant le virage : elle part toujours du noir au raccord */
+ if(me.flown)set('gl',Math.min(260,Math.max(0,Math.round(here-me.y0))),v=>$('.montant>i').style.setProperty('--gl',v+'px'));
+ set('reach',foot&&me.lag<4?at.length:at.filter(v=>v<=here-me.lag+16).length,v=>{me.posts.forEach((e,i)=>e.classList.toggle('vu',i<v));const c=v>=at.length?'eat':['in','out','eat'].find(x=>me.posts[v].closest('.'+x))||'eat';me.box.style.setProperty('--feu',`var(--${c})`)});
  /* l'heure s'efface quand elle passerait sur un numéro */
  set('hush',at.some(v=>v-here>6&&v-here<58),v=>$('.heure_').classList.toggle('tait',v));
- set('onway',me.reach>0&&here<at[N_-1]+60,v=>me.box.querySelectorAll('.fil').forEach(e=>e.classList.toggle('vu',v)));
+ set('onway',me.lag<4&&me.reach>0&&here<at[N_-1]+60,v=>me.box.querySelectorAll('.fil').forEach(e=>e.classList.toggle('vu',v)));
  set('full',foot,v=>$('.montant').classList.toggle('plein',v));
  /* le bouton revient quand on remonte franchement, jamais par-dessus la lecture */
  if(me.far===undefined||(me.up?y<me.far:y>me.far))me.far=y;if(Math.abs(y-me.far)>70){me.up=!me.up;me.far=y}
  set('pill',!!me.up&&y>me.page+me.yb&&y+H*.8<me.page+me.py-60,v=>$('.flotte').classList.toggle('vu',v));
  if(me.a===1&&me.page+me.yb<y+H*.92)me.leave();
- if(foot||here>=me.y1)me.arrive();
+ if(me.flown&&(foot||here>=me.y1))me.arrive();
 }
 let tourWait=0;for(const e of['scroll','resize'])addEventListener(e,()=>{if(!tourWait&&$('.tour'))tourWait=requestAnimationFrame(()=>{tourWait=0;tourMove()})},{passive:true});
 function loginPage(){
