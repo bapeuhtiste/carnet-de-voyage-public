@@ -58,6 +58,21 @@ function row(d,i,done){
 /* entre deux stations : le trajet, et le marcheur sur celui qui vient */
 const way=(d,i)=>{const h=hop(prior(d,i),d.steps[i]),go=legState(d,i)==='go',top=!i&&!leaving(d);return h||go||!top?`<div class="way a-${seg(d,i)}${top?' top':''}${go?' now':''}">${go?`<i class="walker">${ic(HOWIC[leg(before_(d,i),d.steps[i])?.mode]||'walk',20)}</i><b class="leave" data-go="${i}">${leaveText(d,i)}</b><p class="livebox" data-i="${i}" hidden></p>`:''}${h}</div>`:''};
 const sortRow=(d,i)=>{const s=d.steps[i];return`<div class="item"><button class="stop" data-a="step" data-v="${i}"><span class="txt"><b>${esc(s.name)}</b><small data-sub="${i}">${esc(subText(d,s))}</small></span>${timeChip(d,i)}</button><div class="tools"><button data-a="up" data-v="${i}" aria-label="Monter" ${i?'':'disabled'}>↑</button><button data-a="down" data-v="${i}" aria-label="Descendre" ${i<d.steps.length-1?'':'disabled'}>↓</button><button class="grip" data-h="${i}" aria-label="Glisser pour déplacer ${esc(s.name)}">⠿</button></div></div>`};
+/* aujourd'hui, les étapes déjà faites se replient en une ligne ; la toucher les remontre */
+let pastOpen='';
+const pastKey=d=>id+d.date;
+function pastRun(d){
+ if(d.date!==today_())return 0;let n=0;while(n<d.steps.length&&stepState(d,n)==='done')n++;
+ return n===d.steps.length&&!hasHome(d)||n-(bedFirst(d)?1:0)<1?0:n;
+}
+function pastRow(d,n){
+ const c=n-(bedFirst(d)?1:0),open=pastOpen===pastKey(d);
+ return`<div class="${open?'way':'item st gone done'} pastrow a-none b-${n<d.steps.length?seg(d,n):homeSeg(d)}">${open?'':'<i class="dot"></i>'}<button class="plain" data-a="showpast" aria-expanded="${open}">${cap(few(c,'une étape faite','étapes faites'))} ${ic('next',18)}</button></div>`;
+}
+function dayLine(d,done,first){
+ const n=pastRun(d),here=n<d.steps.length&&stepState(d,n)==='here',hide=n&&pastOpen!==pastKey(d),past=(h,on)=>hide&&on?h.replace('<div class="','<div class="past '):h;
+ return`<div class="line">${n?pastRow(d,n):''}${d.steps.length?past(startRow(d),true):''}${d.steps.map((s,i)=>!i&&bedFirst(d)?past(first(),true):past(way(d,i),i<n||here&&i===n)+past(row(d,i,done),i<n)).join('')}${homeStop(d)}</div>`;
+}
 function program(d){
  const done=checks(),first=(s=d.steps[0])=>s.tip||s.booking?`<div class="way startnote a-${seg(d,1)}">${s.tip?`<small class="tip">${esc(s.tip)}</small>`:''}${bookLine(d,s,done)}</div>`:'';
  /* « Organiser » en tête de journée ; « Terminé » prend sa place, et reste aussi en bas de la liste */
@@ -66,7 +81,7 @@ function program(d){
  if(edit)return`${facts}<div class="organize">${movable(d).length>1?`<button class="wide" data-a="opt">${ic('sort',20)} Me proposer d’autres ordres</button>`:''}${d.steps.length?'<p><small>Fais glisser ⠿ pour déplacer une étape, même vers un autre jour. Touche-la pour la modifier.</small></p>':''}</div>
   <div class="line compact">${d.steps.map((s,i)=>sortRow(d,i)).join('')||'<p>Journée libre pour l’instant.</p>'}</div>
   <button class="big" data-a="mode">Terminé</button><div class="actions_"><button class="ghost" data-a="quick">Coller une liste de lieux</button><button class="ghost" data-a="title">Titre de la journée</button><button class="ghost" data-a="daycity">Ville de la journée</button></div>${dayButton(d)}`;
- return`${facts}${moveRow(d)}<div class="line">${d.steps.length?startRow(d):''}${d.steps.map((s,i)=>(!i&&bedFirst(d)?first():way(d,i)+row(d,i,done))).join('')}${homeStop(d)}</div>
+ return`${facts}${moveRow(d)}${dayLine(d,done,first)}
   ${d.steps.length?`<button class="plain addstep" data-a="add">${ic('more',20)} Ajouter une étape</button>`:`${wideScreen.matches?'<button class="big" data-a="add">Ajouter une étape</button>':''}${ideaBox()}<button class="wide" data-a="quick">${ic('paste',20)} Coller une liste de lieux</button>`}
   <div class="two"><button data-a="aroundme">${ic('near',20)} Autour de moi</button></div>${dayWishes(d)}${d.steps.some((x,i)=>linked(prior(d,i),x))||townMove(d)?credits():''}`;
 }

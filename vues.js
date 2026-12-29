@@ -180,6 +180,7 @@ function hotelForm(){
   save();render();toast('Tes journées partent maintenant de l’hôtel.')});
 }
 const viewActions={
+ showpast:()=>{const d=curDay(),k=pastKey(d);pastOpen=pastOpen===k?'':k;render();V.querySelector('.pastrow button')?.focus({preventScroll:true})},
  leaveat:leaveSheet,leavefree:()=>setLeave(''),
  openday:(b,v)=>{sel=v;edit=false;tab='prog';mapAll=false;lastDay='';render();scrollTo(0,0)},
  hotel:hotelForm,moves:()=>{if(S.open)S.close();movesForm()},stay:changeStay,organize:()=>{tab='prog';edit=true;mapAll=false;render();scrollTo(0,0)},
