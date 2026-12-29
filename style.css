@@ -312,3 +312,8 @@ dialog{translate:0 100%;transition:translate .22s ease-in,display .22s allow-dis
 dialog::backdrop{opacity:0;transition:opacity .25s,display .25s allow-discrete,overlay .25s allow-discrete}dialog[open]::backdrop{opacity:1}
 @starting-style{dialog[open]{translate:0 100%}@media(min-width:700px){dialog[open]:not(:has(>.inner)){translate:0 34px;opacity:0}}dialog[open]::backdrop{opacity:0}}
 }
+/* carte : le numéro et le contour de la photo prennent la couleur du type d'étape ; ce qui est fait passe en gris */
+.pinbox .st{--tc:var(--move);--td:#4c5a4d}.pinbox .st.out,.pinbox .st.out+.bub{--tc:var(--out);--td:#cf3b2b}.pinbox .st.eat,.pinbox .st.eat+.bub{--tc:var(--eat);--td:#0b7f4c}.pinbox .st.in,.pinbox .st.in+.bub{--tc:var(--in);--td:#2f58dd}.pinbox .st.move+.bub{--tc:var(--move);--td:#4c5a4d}
+.pinbox .pin.st,.pinbox .pin.st.alone{background:var(--td);color:#fff}.pinbox .bub .thumb{border:3.5px solid var(--tc);box-shadow:0 0 0 2px var(--halo),0 4px 12px #0004;background-origin:border-box}.pinbox .bub u{background:var(--td);color:#fff}
+.pinbox :is(.sel,.go,.here)+.bub b{background:var(--td);color:#fff}.pinbox .go+.bub:before{background:var(--tc)}
+.pinbox .pin.st.done,.pinbox .pin.st.done+.bub u{background:var(--done);color:var(--ink)}.pinbox .st.done:not(.sel)+.bub .thumb{border-color:var(--done)}.pinbox .st.done+.bub b{background:var(--done);color:var(--ink)}
