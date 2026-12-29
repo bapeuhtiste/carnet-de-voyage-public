@@ -173,7 +173,8 @@ async function locate(s,d=curDay()){
  try{const r=await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(s.address||`${s.name}, ${whereOf(d)}`))).json();
   if(r[0]){s.lat=+r[0].lat;s.lng=+r[0].lon}}catch{}
 }
-const hour=x=>/^\d\d:\d\d$/.test(x.time||'')?x.time:'';
+/* heure précise d'une étape ; « 9:30 » ou « 9h30 », venus d'une copie ou d'un ancien voyage, sont compris aussi */
+const hour=x=>{const m=/^([01]?\d|2[0-3])\s?[:hH]\s?([0-5]\d)?$/.exec(x.time||'');return m&&(m[2]||/h$/i.test(x.time))?m[1].padStart(2,'0')+':'+(m[2]||'00'):''};
 const cleanTime=t=>{const m=(t||'').trim().match(/^(\d{1,2})\s*[:hH]\s*(\d{2})?$/);return m&&+m[1]<24&&+(m[2]||0)<60?m[1].padStart(2,'0')+':'+(m[2]||'00'):(t||'').trim()};
 /* heure exacte, ou approximative pour « Matin », « Soir »… */
 const MOMENTS={matin:'09:00',midi:'12:00','apres-midi':'14:00','fin de journee':'17:30',soir:'19:00'},moment=x=>hour(x)||MOMENTS[norm(x.time)]||'';
@@ -272,7 +273,7 @@ S.addEventListener('click',e=>{if(downOut&&outside(e)&&(!typed()||confirm('Quitt
 let timerToast;
 function toast(msg,before){
  document.querySelector('#toast')?.remove();clearTimeout(timerToast);
- const el=document.createElement('div'),b=document.createElement('button'),trip=T;m=document.createElement('span');el.id='toast';m.textContent=msg;el.append(m);b.textContent=before?'Annuler':'OK';
+ const el=document.createElement('div'),b=document.createElement('button'),trip=T,m=document.createElement('span');el.id='toast';m.textContent=msg;el.append(m);b.textContent=before?'Annuler':'OK';
  b.onclick=()=>{el.remove();if(!before||T!==trip)return;if(typeof before==='function')return before();T.days=before;save();render()};el.append(b);(S.open?S:document.body).append(el);timerToast=setTimeout(()=>el.remove(),7000);
 }
 S.addEventListener('close',()=>{const e=$('#toast');if(e&&S.contains(e))document.body.append(e)});
@@ -312,7 +313,7 @@ async function receive(){
 
 const move=(a,i,j)=>{if(j>=0&&j<a.length){[a[i],a[j]]=[a[j],a[i]];save();render()}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v,d=T&&(T.days.find(x=>x.date===sel)||T.days[0]);if(accountFirst(a))return;
- ({home,new:newTrip,open:()=>open_(v),close:()=>S.close(),tab:()=>{const again=onDay();tab=v;edit=false;if(v==='jour'){mapAll=false;picked=null;lastDay='';/* un second appui ramène à aujourd'hui */if(again&&T.days.some(x=>x.date===today_()))sel=today_()}if(v==='outils')tool='';render();scrollTo(0,0)},day:()=>{sel=v;mapAll=false;render()},mode:()=>{edit=!edit;tab='prog';render()},
+ ({home,new:newTrip,open:()=>open_(v),close:()=>S.close(),tab:()=>{const again=onDay(),e=$('#toast');/* un simple avis ne suit pas d'un écran à l'autre ; « Annuler » reste */if(e?.lastChild.textContent==='OK')e.remove();tab=v;edit=false;if(v==='jour'){mapAll=false;picked=null;lastDay='';/* un second appui ramène à aujourd'hui */if(again&&T.days.some(x=>x.date===today_()))sel=today_()}if(v==='outils')tool='';render();scrollTo(0,0)},day:()=>{sel=v;mapAll=false;render()},mode:()=>{edit=!edit;tab='prog';render()},
  step:()=>edit?stepForm(d,d.steps[+v]):sheet(d,+v),add:()=>stepForm(d),edit:()=>{S.close();stepForm(d,d.steps[+v])},
  del:()=>{{const before=structuredClone(T.days);d.steps.splice(d.steps.indexOf(S.current.s),1);S.close();save();render();toast('Étape supprimée.',before)}},
  up:()=>move(d.steps,+v,+v-1),down:()=>move(d.steps,+v,+v+1),

@@ -1,3 +1,5 @@
+/* beaucoup de réseaux écrivent leurs arrêts EN CAPITALES : on les rend lisibles, sans toucher aux sigles courts */
+const calmCaps=s=>{s=String(s||'');return/\p{Ll}/u.test(s)||!/\p{Lu}{4}/u.test(s)?s:s.replace(/\p{Lu}{4,}/gu,w=>w[0]+w.slice(1).toLowerCase()).replace(/(?<=\s)(DI|DE|DEL|DELLA|DA|DU|DES|LA|LE|LES|AL|EL|E|ET|SUR)(?=\s)/g,w=>w.toLowerCase())};
 /* Transports en commun hors de Londres : horaires réunis par Transitous (https://transitous.org, voir transitous.org/sources).
    Service bénévole : une requête à la fois, résultats gardés 30 jours. Là où il ne connaît rien, la durée reste estimée. */
 const PLAN='https://api.transitous.org/api/v5/plan?';
@@ -27,7 +29,7 @@ const ink=c=>{if(LIGHT.includes(c))return'#111';if(Object.values(LINES).includes
 function worldLeg(l,names){
  const min=Math.max(1,Math.round(l.duration/60)),w=unpack(l.legGeometry),way=w.length>1?thin(w):undefined;if(l.mode==='WALK')return{mode:'walking',min,way};
  const name=String(l.displayName||l.routeShortName||l.routeLongName||'').trim().slice(0,26);
- return{mode:names[l.mode],min,name,id:'',color:hexColor(l.routeColor),dir:/^[A-Z]{4}$/.test(l.headsign||'')&&/RER|Transilien|SNCF/i.test(l.agencyName||'')?''/* code de mission, pas une destination */:String(l.headsign||'').replace(/^\([^)]*\)\s*/,'').trim().slice(0,60),from:stopName(l.from.name),to:stopName(l.to.name),stops:(l.intermediateStops?.length||0)+1,at:l.startTime,way};
+ return{mode:names[l.mode],min,name,id:'',color:hexColor(l.routeColor),dir:/^[A-Z]{4}$/.test(l.headsign||'')&&/RER|Transilien|SNCF/i.test(l.agencyName||'')?''/* code de mission, pas une destination */:calmCaps(String(l.headsign||'').replace(/^\([^)]*\)\s*/,'').trim().slice(0,60)),from:calmCaps(stopName(l.from.name)),to:calmCaps(stopName(l.to.name)),stops:(l.intermediateStops?.length||0)+1,at:l.startTime,way};
 }
 /* itinéraires possibles, seulement avec les moyens choisis */
 async function tripPlan(a,b,{date,time,arrive=false,modes=worldModes()}){

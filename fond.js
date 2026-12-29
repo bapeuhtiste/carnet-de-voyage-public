@@ -51,12 +51,12 @@ function plainTiles(o){
  return new G({tileSize:512,keepBuffer:1,...o}).on('tileunload',e=>{e.tile.width=e.tile.height=0});
 }
 /* quelques noms de villes et de quartiers, écrits par-dessus la carte là où il n'y a ni étape, ni photo, ni panneau */
-const NAMED={city:[4,11],town:[8,13],village:[11,15],suburb:[11.500,17],quarter:[13.500,17],neighbourhood:[14.500,19]};
+const NAMED={city:[4,11],town:[8,13],village:[11,16.5],suburb:[11.500,17],quarter:[13.500,17],neighbourhood:[14.500,19]};
 function areaNames(m,layer,busy,max=6){
- const z=m.getZoom(),dz=Math.max(0,Math.min(14,z-2)),n=2**dz,b=m.getBounds(),tl=m.project(b.getNorthWest(),dz).divideBy(256).floor(),br=m.project(b.getSouthEast(),dz).divideBy(256).floor(),jobs=[];
+ const z=m.getZoom(),dz=Math.max(0,Math.min(14,Math.floor(z)-2)),n=2**dz,b=m.getBounds(),tl=m.project(b.getNorthWest(),dz).divideBy(256).floor(),br=m.project(b.getSouthEast(),dz).divideBy(256).floor(),jobs=[];
  for(let x=tl.x;x<=br.x;x++)for(let y=Math.max(0,tl.y);y<=Math.min(n-1,br.y);y++)jobs.push(vectorTile(dz,(x%n+n)%n,y).then(t=>t.names.map(a=>({...a,at:m.unproject([(x+a.x)*256,(y+a.y)*256],dz)})),()=>[]));
- const mine=m._names=(m._names||0)+1;return Promise.all(jobs).then(l=>{if(!m._loaded||m._names!==mine)return;layer.clearLayers();const order=Object.keys(NAMED),taken=[...busy],seen=new Set;const size=m.getSize();let left=max;
+ const mine=m._names=(m._names||0)+1;return Promise.all(jobs).then(l=>{if(!m._mapPane||m._names!==mine)return;/* carte fermée entre-temps */layer.clearLayers();const order=Object.keys(NAMED),taken=[...busy],seen=new Set;const size=m.getSize();let left=max;
   for(const a of l.flat().filter(a=>a.n&&NAMED[a.c]&&z>=NAMED[a.c][0]&&z<=NAMED[a.c][1]).sort((a,b)=>order.indexOf(a.c)-order.indexOf(b.c)||a.rank-b.rank)){
-   if(!left||seen.has(a.n))continue;const q=m.latLngToContainerPoint(a.at),w=a.n.length*4+8,r=[q.x-w,q.y-12,q.x+w,q.y+12];if(r[0]<4||r[1]<4||r[2]>size.x-4||r[3]>size.y-4||taken.some(o=>r[0]<o[2]&&r[2]>o[0]&&r[1]<o[3]&&r[3]>o[1]))continue;
-   seen.add(a.n);taken.push([r[0]-24,r[1]-24,r[2]+24,r[3]+24]);left--;L.marker(a.at,{interactive:false,keyboard:false,zIndexOffset:-2000,icon:L.divIcon({className:'area',html:`<b>${esc(a.n)}</b>`,iconSize:[0,0]})}).addTo(layer)}});
+   const name=a.n.replace(/^Freguesia d[aeo]s? /,'');if(!left||seen.has(name))continue;const q=m.latLngToContainerPoint(a.at),w=name.length*4+8,x0=q.x;/* un nom trop près du bord rentre un peu dans l'écran */if(x0>0&&x0<size.x)q.x=Math.max(w+6,Math.min(size.x-w-6,x0));if(Math.abs(q.x-x0)>40)continue;const r=[q.x-w,q.y-12,q.x+w,q.y+12];if(r[0]<4||r[1]<4||r[2]>size.x-4||r[3]>size.y-4||taken.some(o=>r[0]<o[2]&&r[2]>o[0]&&r[1]<o[3]&&r[3]>o[1]))continue;
+   seen.add(name);taken.push([r[0]-24,r[1]-24,r[2]+24,r[3]+24]);left--;L.marker(m.containerPointToLatLng(q),{interactive:false,keyboard:false,zIndexOffset:-2000,icon:L.divIcon({className:'area',html:`<b>${esc(name)}</b>`,iconSize:[0,0]})}).addTo(layer)}});
 }

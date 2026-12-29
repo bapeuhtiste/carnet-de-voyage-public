@@ -20,12 +20,12 @@ const lowBox=()=>(!wideScreen.matches&&$('.picking .picks')||$('.panel'))?.getBo
 function room(){
  const p=lowBox(),t=$('.topbar')?.getBoundingClientRect(),h=innerHeight,air=mapAll?30:Math.min(84,h*.1);
  if(!p)return{padding:[40,40]};
- if(wideScreen.matches)return{paddingTopLeft:[p.right+80,air+30],paddingBottomRight:[80,air+40]};
- return{paddingTopLeft:[56,(t?.bottom||60)+air],paddingBottomRight:[56,Math.max(40,Math.min((tab==='prog'?0:h-p.top+50)+air*.6,h-(t?.bottom||60)-air-70))]};
+ if(wideScreen.matches)return{paddingTopLeft:[p.right+56,air+30],paddingBottomRight:[60,air+40]};
+ return{paddingTopLeft:[38,(t?.bottom||60)+air],paddingBottomRight:[38,Math.max(40,Math.min((tab==='prog'?0:h-p.top+50)+air*.6,h-(t?.bottom||60)-air-70))]};
 }
 function newMap(){
  if(!window.L)throw Error('Leaflet absent');
- const m=map=L.map('map',{fadeAnimation:false,zoomControl:false,attributionControl:false});
+ const m=map=L.map('map',{zoomSnap:.5,fadeAnimation:false,zoomControl:false,attributionControl:false});
  if(matchMedia('(pointer:fine)').matches)L.control.zoom({position:'topright',zoomInTitle:'Zoomer',zoomOutTitle:'Dézoomer'}).addTo(m);
  /* crossOrigin : le cache hors ligne ne garde ainsi que les tuiles réellement valides */
  let ok=false,bad=0,g=null;noTiles=raster=false;
@@ -47,13 +47,15 @@ function newMap(){
 function placePics(){
  if(!map||mapAll)return;const z=map.getSize(),x0=wideScreen.matches?$('.panel').getBoundingClientRect().right:0,top=wideScreen.matches?0:$('.topbar').getBoundingClientRect().bottom,low=wideScreen.matches||tab==='prog'?z.y:lowBox().top;
  const cross=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1],l=Object.values(pins).map(p=>({e:p.getElement(),q:map.latLngToContainerPoint(p.getLatLng())})).filter(x=>x.e?.querySelector('.bub')).map(x=>({...x,s:x.e.querySelector('.st')}));
- const rank=x=>x.s.matches('.sel')?-1:x.s.matches('.go')?0:x.s.matches('.done')?2:1,small=low-top<330||z.x-x0<360,taken=[...(wideScreen.matches?document.querySelectorAll('.picking .picks'):[]),...document.querySelectorAll('.mapfoot .round,.mapfoot small a,.bedbox')].map(e=>e.getBoundingClientRect()).filter(r=>r.width).map(r=>[r.left-2,r.top-2,r.right+2,r.bottom+2]);
+ const rank=x=>x.s.matches('.sel')?-1:x.s.matches('.go')?0:x.s.matches('.done')?2:1,full=l.length>8,small=low-top<330||z.x-x0<360||full,taken=[...(wideScreen.matches?document.querySelectorAll('.picking .picks'):[]),...document.querySelectorAll('.mapfoot .round,.mapfoot small a,.bedbox')].map(e=>e.getBoundingClientRect()).filter(r=>r.width).map(r=>[r.left-2,r.top-2,r.right+2,r.bottom+2]);
+ /* première place libre autour du point : d'abord dessus, puis de plus en plus loin */
+ const spot=(x,box,rings,strict)=>{const seen=strict&&x.q.x>x0&&x.q.x<z.x&&x.q.y>top&&x.q.y<low;
+  for(const r of rings)for(let k=0;k<(r?16:1);k++){const dx=Math.sin(k*Math.PI/8)*r,dy=-Math.cos(k*Math.PI/8)*r,b=box(x.q.x+dx,x.q.y+dy);if(!taken.some(o=>cross(b,o))&&!(seen&&(b[0]<x0+4||b[2]>z.x-4||b[1]<top+4||b[3]>low-4)))return{b,dx,dy}}};
  for(const x of l.sort((a,b)=>rank(a)-rank(b))){
-  const big=rank(x)<1||x.s.matches('.here'),s=(rank(x)<0?80:big?68:48)*(small?.8:1),h=s/2,seen=x.q.x>x0&&x.q.x<z.x&&x.q.y>top&&x.q.y<low;let best=null;
-  for(const r of[0,8,16,24,34,46,60,78,96]){for(let k=0;k<(r?16:1)&&!best;k++){const dx=Math.sin(k*Math.PI/8)*r,dy=-Math.cos(k*Math.PI/8)*r,cx=x.q.x+dx,cy=x.q.y+dy,b=[cx-h-7,cy-h-7,cx+h+2,cy+h+(big?14:2)];
-   if(taken.some(o=>cross(b,o))||seen&&(b[0]<x0+4||b[2]>z.x-4||b[1]<top+4||b[3]>low-4))continue;best={b,dx,dy}}if(best)break}
-  const e=x.e.querySelector('.bub');e.hidden=!best;x.s.classList.toggle('alone',!best);if(best){taken.push(best.b);e.style.cssText=`--s:${s.toFixed(0)}px;transform:translate(${best.dx.toFixed(1)}px,${best.dy.toFixed(1)}px)`}
-  else taken.push([x.q.x-15,x.q.y-15,x.q.x+15,x.q.y+15]);
+  const big=rank(x)<1||x.s.matches('.here'),s=(rank(x)<0?80:big?68:48)*(small?.8:1),h=s/2,e=x.e.querySelector('.bub'),best=spot(x,(cx,cy)=>[cx-h-7,cy-h-7,cx+h+2,cy+h+(big?14:2)],big?[0,8,16,24,34,46,60]:[0,8,16,24,34],true);
+  e.hidden=!best;x.s.classList.toggle('alone',!best);x.s.style.transform='';
+  if(best){taken.push(best.b);e.style.cssText=`--s:${s.toFixed(0)}px;transform:translate(${best.dx.toFixed(1)}px,${best.dy.toFixed(1)}px)`}
+  else{const n=spot(x,(cx,cy)=>[cx-14,cy-14,cx+14,cy+14],[0,8,16,24,34,46,60]);taken.push(n?n.b:[x.q.x-14,x.q.y-14,x.q.x+14,x.q.y+14]);if(n?.dx||n?.dy)x.s.style.transform=`translate(${n.dx.toFixed(1)}px,${n.dy.toFixed(1)}px)`}
  }
  if(raster)return;if(!areas||areas._map!==map)areas=L.layerGroup().addTo(map);areaNames(map,areas,[...taken,wideScreen.matches?[0,0,x0,z.y]:[0,0,z.x,top],[0,low-4,z.x,z.y]],small?3:5);
 }
@@ -78,7 +80,7 @@ function drawMap(d,cur=-1){
  fit=(l=target)=>{if(l.length)m.fitBounds(l.map(at),{...room(),maxZoom:16,animate:false});else m.setView(...(()=>{const b=!mapAll&&baseOf(d);return b&&placed(b)?[at(b),12]:placed(T)?[at(T),T.country?5:12]:[[48.85,2.35],4]})(),{animate:false})};
  /* même jour, mêmes lieux : la carte garde la vue choisie par la personne */
  const key=[id,mapAll||d.date,tab==='prog'&&!wideScreen.matches,...target.map(near5),T.lat,d.city].join();if(key!==mapKey){mapKey=key;fit(first)}
- if(!target.length&&!placed(baseOf(d)||T))pointOf(d).then(c=>{if(c&&map===m)fit()}).catch(()=>{});
+ if(!target.length&&!placed(baseOf(d)||T))pointOf(d).then(c=>{if(c&&map===m){save();fit();document.querySelector('.lost:is([data-a=where],[data-a=daycity])')?.remove()}}).catch(()=>{});
  over.addTo(m);
 
  if(!shown.length&&everywhere.length&&target.length&&!towns.length){

@@ -8,7 +8,8 @@ const WORDS_=['zéro','une','deux','trois','quatre','cinq','six','sept','huit','
 const few=(n,one,many=one+'s')=>n===1?one:`${WORDS_[n]||n} ${many}`;
 const steps_=n=>few(n,'une étape','étapes'),days_=n=>few(n,'un jour','jours');
 const oclock=m=>{const x=Math.round(m/5)*5%1440;return`${Math.floor(x/60)} h${x%60?' '+String(x%60).padStart(2,'0'):''}`};
-const key_=(t,x)=>`<em class="k ${t}">${x}</em>`;
+/* une expression courte ne se coupe pas en fin de ligne */
+const key_=(t,x)=>`<em class="k ${t}${x.length<20?' one':''}">${x}</em>`;
 /* prochaine étape : quand partir, puis où et comment */
 const nextPhrase=(d,i)=>{const x=leaveText(d,i),m=x.match(/^(Pars (?:dans|à)|Dans|À|Vers) (.+)$/);return m?`${m[1]} ${key_('eat',m[2])}`:key_('eat',x)};
 const nextWhere=(d,i)=>{const s=d.steps[i],l=leg(before_(d,i),s);return esc(s.name)+(l?`, ${travelText(l)}`:'')};
@@ -63,7 +64,7 @@ function program(d){
   <div class="line compact">${d.steps.map((s,i)=>sortRow(d,i)).join('')||'<p>Journée libre pour l’instant.</p>'}</div>
   <button class="big" data-a="mode">Terminé</button><div class="actions_"><button class="ghost" data-a="quick">Coller une liste de lieux</button><button class="ghost" data-a="title">Titre de la journée</button><button class="ghost" data-a="daycity">Ville de la journée</button></div>${dayButton(d)}`;
  return`${facts}${moveRow(d)}<div class="line">${d.steps.length?startRow(d):''}${d.steps.map((s,i)=>(!i&&bedFirst(d)?first():way(d,i)+row(d,i,done))+(gap?.i===i?`<div class="way a-${seg(d,i+1)}">${lunchBox(d)}</div>`:'')).join('')}</div>${returnRow(d)}
-  ${d.steps.length?`<button class="plain addstep" data-a="add">${ic('more',20)} Ajouter une étape</button>`:`${ideaBox()}<button class="wide" data-a="quick">${ic('paste',20)} Coller une liste de lieux</button><button class="big" data-a="add">Ajouter une étape</button>`}
+  ${d.steps.length?`<button class="plain addstep" data-a="add">${ic('more',20)} Ajouter une étape</button>`:`${wideScreen.matches?'<button class="big" data-a="add">Ajouter une étape</button>':''}${ideaBox()}<button class="wide" data-a="quick">${ic('paste',20)} Coller une liste de lieux</button>`}
   <div class="two"><button data-a="aroundme">${ic('near',20)} Autour de moi</button>${d.steps.length>1?`<button data-a="mode">${ic('sort',20)} Organiser</button>`:''}</div>${dayWishes(d)}${d.steps.some((x,i)=>linked(prior(d,i),x))||townMove(d)?credits():''}`;
 }
 /* « Tout » : les jours et leur couleur sur la carte */
@@ -96,7 +97,14 @@ function unpick(){if(!picked)return;picked=null;if(!$('.dayview')||!T)return;pai
 let slideT=0;
 document.addEventListener('scroll',e=>{const b=e.target;if(!b.classList?.contains('picks'))return;clearTimeout(slideT);slideT=setTimeout(()=>{if(!b.isConnected||!T)return;const d=curDay(),now=pickOf(d);if(now<0)return;const mid=b.scrollLeft+b.clientWidth/2,l=[...b.children].map(x=>Math.abs(x.offsetLeft+x.offsetWidth/2-mid)),i=l.indexOf(Math.min(...l));if(i>=0&&i!==now)pick(i,{slide:true})},110)},true);
 
+/* rangée des jours trop longue : le bord s'estompe du côté où il en reste */
+function edgeDays(){const b=$('.days');if(b){b.classList.toggle('before',b.scrollLeft>4);b.classList.toggle('after',b.scrollLeft<b.scrollWidth-b.clientWidth-4)}}
+document.addEventListener('scroll',e=>{if(e.target.classList?.contains('days'))edgeDays()},true);
+
 let lastDay='';
+/* vue Carte : prévient quand une étape n'y apparaît pas, faute d'endroit connu */
+const lostSteps=d=>d.steps.map((s,i)=>!placed(s)&&typeOf(s)!=='move'?i:-1).filter(i=>i>=0);
+const lostHint=d=>{const l=lostSteps(d),b=baseOf(d),far=!placed(b||T)&&!d.steps.some(placed);if(far)return`<button class="plain nowline lost" data-a="${T.country?'daycity':'where'}">${ic('map',18)} <span>${b||T.country?`« ${esc(b?.name||T.country)} » n’est pas encore située sur la carte.`:'La ville n’est pas encore choisie.'} <b>Choisir la ville</b></span></button>`;return l.length?`<button class="plain nowline lost" data-a="lost" data-v="${l[0]}">${ic('map',18)} <span>${l.length>1?`${cap(few(l.length,'une étape','étapes'))} ne sont pas encore sur la carte`:`« ${esc(d.steps[l[0]].name)} » n’est pas encore sur la carte`}</span></button>`:''};
 function renderDay(d){
  const wide=wideScreen.matches;if(mapAll&&!wide)tab='jour';const up=tab==='prog',line=(wide||up)&&!mapAll;
  const view=[id,sel,mapAll,line,edit].join(),fresh=view!==lastDay||!$('.dayview'),kept=fresh?0:$('.pane').scrollTop;lastDay=view;
@@ -106,12 +114,12 @@ function renderDay(d){
  D.style.setProperty('--tops',$('.topbar').offsetHeight+'px');
  const l=leadOf(d),next=l.al!=null,y=lastNight();
  /* sous la phrase, seulement ce qui sert à ce moment-là : retour à l'hôtel, comptes, album, idées */
- const extra=mapAll?dayKeys():(y&&d.date===sim?returnRow(y):'')+(l.home&&!line?returnRow(d):'')+(l.end?lastBills()+albumEnd():'')+(l.empty&&!line?`${ideaBox()}${T.days.some(x=>x.steps.length)?'':`<button class="wide" data-a="pastelist">${ic('paste',20)} Coller une liste de lieux</button>`}`:'');
+ const extra=mapAll?dayKeys():(line?'':lostHint(d))+(y&&d.date===sim?returnRow(y):'')+(l.home&&!line?returnRow(d):'')+(l.end?lastBills()+albumEnd():'')+(l.empty&&!line?`${ideaBox()}${T.days.some(x=>x.steps.length)?'':`<button class="wide" data-a="pastelist">${ic('paste',20)} Coller une liste de lieux</button>`}`:'');
  /* la ligne dit déjà quand partir : la phrase n'y est lue que par les lecteurs d'écran */
  const lead=`<div class="lead${line&&(next||edit)?' sr':''}" id="lead" data-i="${d.date===sim?nextIndex(d):-1}" data-c="${d.date===sim?nowIndex(d):-1}"><div><div id="eyebrow"></div><h1 id="phrase"></h1><p id="where"></p></div><div id="goround"></div></div>`;
  $('.panel').innerHTML=`<div class="pane">${lead}${edit?'<h1 id="title">Organiser la journée</h1>':`${!line&&next?alertLine(l.al):''}<div id="go"></div>${extra}`}${line?`${edit?'':newsBox()}${program(d)}`:''}</div>`;
  paintLead(d);paintPicks(d);
- const on=$('.days .on');if(on)on.parentNode.scrollLeft=on.offsetLeft-on.parentNode.clientWidth/2+on.offsetWidth/2;
+ const on=$('.days .on');if(on)on.parentNode.scrollLeft=on.offsetLeft-on.parentNode.clientWidth/2+on.offsetWidth/2;edgeDays();
  try{drawMap(d,nextIndex(d))}catch(e){console.error(e);closeMap();notice('La carte n’a pas pu s’afficher. <button data-a="mapretry">Réessayer</button>')}
  const p=$('.pane');p.scrollTop=kept;
  /* la ligne s'ouvre là où en est la journée, avec l'étape d'avant pour repère */
@@ -130,4 +138,4 @@ setInterval(tick,20000);
 /* zone qui défile : la ligne sur l'écran « Jour », la page ailleurs */
 const roller=()=>{const p=$('.pane');return p&&p.scrollHeight>p.clientHeight+1?p:null};
 const rollTop=()=>roller()?.scrollTop??scrollY,rollTo_=y=>{const p=roller();if(p)p.scrollTop=y;else scrollTo(0,y)},rollBy=y=>rollTo_(rollTop()+y);
-const dayScreen={unpick,view:(b,v)=>{tab=v;picked=null;edit=false;if(v==='prog')mapAll=false;render()}};
+const dayScreen={unpick,lost:(b,v)=>pick(+v,{focus:true}),view:(b,v)=>{tab=v;picked=null;edit=false;if(v==='prog')mapAll=false;render()}};

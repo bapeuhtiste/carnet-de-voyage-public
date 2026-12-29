@@ -7,7 +7,7 @@ const goodSum=s=>s&&Number.isSafeInteger(s.n)&&Number.isSafeInteger(s.eur)&&s.eu
 const goodParts=p=>p&&Object.keys(p).length&&Object.values(p).every(w=>Number.isSafeInteger(w)&&w>0);
 const bills=()=>(Array.isArray(T.costs)?T.costs:[]).filter(c=>c?.uid&&c.by&&goodSum(c.sum)&&goodParts(c.split?.parts)&&/^\d{4}-\d\d-\d\d$/.test(c.date)).sort((a,b)=>b.date.localeCompare(a.date)||(b.at||0)-(a.at||0)||(a.uid<b.uid?-1:1));
 const whoIs=u=>folk().find(p=>p.uid===u)?.name||'Quelqu’un';
-const myself=()=>{const l=folk(),u=ls.get('moi-'+id,'');return l.find(p=>p.uid===u)||(myName()?l.find(p=>norm(p.name)===norm(myName())):undefined)};
+const myself=()=>{const l=folk(),u=ls.get('moi-'+id,T.sample?'p-toi':'');return l.find(p=>p.uid===u)||(myName()?l.find(p=>norm(p.name)===norm(myName())):undefined)};
 const digits=cur=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:cur}).resolvedOptions().maximumFractionDigits;
 const cash=(n,cur='EUR',o={})=>new Intl.NumberFormat('fr-FR',{style:'currency',currency:cur,...o}).format(n/10**digits(cur)).replace('£GB','£');
 /* « 1 234,50 », « 1234.5 » ; null si ce n'est pas un nombre */
