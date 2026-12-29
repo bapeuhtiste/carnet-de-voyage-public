@@ -65,7 +65,7 @@ async function addLoad(k,from){
    l=r.l.filter(x=>x.g.name).map(x=>({...x,n:x.g.name,name:x.g.name,sort:KINDS[k][0],about:aboutOf(x,k)}));l.forEach(x=>x.step=()=>foundStep(x,k));
   }else{
    const known=placed(base||T),p=await pointOf(d);if(!alive())return;if(!p)throw Error('ville');if(!known)save();
-   const ks=k==='tout'?likesOf():[k];l=(ks.length?await themed(p,ks,alive):await sights(p)).map(x=>({...x,name:x.n,sort:x.k?LIKES[x.k][0]:'',about:x.d,photo:x.u?{u:x.u}:null,wiki:wikiPage(x),step:()=>ideaStep(x)}));if(!alive())return;
+   const ks=k==='tout'?likesOf():[k];l=(ks.length?await themed(p,ks,alive):await sights(p)).map(x=>({...x,name:x.n,sort:x.k?LIKES[x.k][0]:'',about:x.d,photo:x.u?{u:x.u}:null,g:{name:x.n,wp:'fr:'+x.t},wiki:wikiPage(x)}));if(!alive())return;l.forEach(x=>x.step=()=>({...ideaStep(x),...(x.photo?.by?{photo:x.photo}:{})}));
   }
   l=l.filter(x=>!T.days.some(y=>y.steps.some(s=>sameSpot(x,s)))&&!(a.wish&&wishes().some(w=>sameSpot(x,w))));
   if(!from)l=l.map((x,i)=>({x,i,n:nearStep(d,x)})).sort((p,q)=>!p.n-!q.n||(p.n&&q.n?p.n.km-q.n.km:0)||p.i-q.i).map(x=>x.x);
@@ -81,19 +81,19 @@ function addCard(x,i){
 }
 const addButton=(x,i)=>x.done?`<p class="planned">${ic('check',20)} <span>${esc(x.done)}</span></p>`:`<button class="add big" data-a="addit" data-v="${i}" aria-label="${esc(addTo()+' : '+x.name)}">${ic('more',20)}<span>${addTo()}</span></button>`;
 function addCards(keep){
- const b=$('#found'),a=adding,was=keep?nearAt:0;b.innerHTML=`<div class="ncards">${a.list.map(addCard).join('')}</div>${addMine()}<p class="fine"><small>${addFood(a.kind)?'Lieux : © OpenStreetMap, à vérifier sur place.':a.found?'':'Textes et photos : Wikipédia (CC BY-SA).'}</small></p>`;
- photos();addPaint(Math.max(0,was));if(addFood(a.kind)&&!a.found)addPhotos();
+ const b=$('#found'),a=adding,was=keep?nearAt:0;b.innerHTML=`<div class="ncards">${a.list.map(addCard).join('')}</div>${addMine()}<p class="fine"><small>${addFood(a.kind)?'Lieux : © OpenStreetMap, à vérifier sur place.':a.found?'':'Textes : Wikipédia (CC BY-SA). Photos : Wikipédia et Wikimedia Commons.'}</small></p>`;
+ photos();addPaint(Math.max(0,was));if(!a.found)addPhotos();
 }
 function addPaint(i=0){
  nearPins.forEach(p=>p.remove());nearPins=[];nearAt=-1;if(nearM)nearPins=adding.list.map((x,j)=>{const t=typeOf(x.step()),u=x.photo?.u;
   const p=L.marker(at(x),{icon:L.divIcon({className:'npin rpin'+(x.done?' done_':''),html:`<i style="--c:${TYPES[t][1]}">${x.done?ic('check',18):u&&/^https:/.test(u)?`<img alt="" src="${esc(u)}">`:ic(TYPES[t][2],18)}</i><b>${esc(x.name)}</b>`,iconSize:[40,40]}),riseOnHover:true}).addTo(nearM).on('click',()=>nearPick(j));const e=p.getElement();e.setAttribute('aria-label',x.name);e.querySelector('img')?.addEventListener('error',y=>{y.target.outerHTML=ic(TYPES[t][2],18)});return p});
  nearPick(i,true);
 }
-/* photos des restaurants et cafés : une à une, seulement pour les cartes regardées */
+/* photos des restaurants, des cafés et des lieux sans image sur Wikipédia : une à une, seulement pour les cartes regardées */
 function addPhotos(){
  const a=adding,k=a.kind,l=a.list,o=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;o.unobserve(e.target);const i=+e.target.dataset.i,x=l[i],p=(await photoOf(x,()=>S.open&&adding===a&&a.list===l).catch(()=>[])).find(p=>/^https:/.test(p.u));if(!p||adding!==a||a.list!==l)return;x.photo=p;
   const t=S.querySelector(`.found[data-i="${i}"] .thumb`);if(t){t.dataset.p=p.u;portray(t)}const q=nearPins[i]?.getElement()?.querySelector('i');if(q&&!x.done)q.innerHTML=`<img alt="" src="${esc(p.u)}">`}),{root:S,rootMargin:'100px'});
- S.querySelectorAll('#found .found').forEach(e=>o.observe(e));
+ S.querySelectorAll('#found .found').forEach(e=>l[+e.dataset.i].photo||o.observe(e));
 }
 /* lieu trouvé par la recherche : seul sur la carte, prêt à être ajouté */
 function addFound(r){
