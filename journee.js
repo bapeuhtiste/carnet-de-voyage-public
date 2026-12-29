@@ -1,4 +1,4 @@
-/* Écran « Jour », en deux vues : « Carte » (les étapes en photos sur le plan) et « Ligne » (la journée comme une ligne de métro).
+/* Écran du jour (onglet « Step »), en deux vues : « Carte » (les étapes en photos sur le plan) et « Ligne » (la journée comme une ligne de métro).
    tab vaut « jour » (Carte) ou « prog » (Ligne). Sur grand écran, la ligne est à gauche et le plan à droite. */
 const onDay=()=>tab==='jour'||tab==='prog';
 const stepIcon=s=>typeOf(s)!=='move'?TYPES[typeOf(s)][2]:iconOf(s);
