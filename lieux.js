@@ -171,7 +171,7 @@ let around=null,search=0;
 const filters={open:false,veg:false,price:''};
 function aroundSheet(){
  const a=around,m=a.meal;
- S.innerHTML=`<h2 tabindex="-1" autofocus>${m?`Pause déjeuner vers ${clock(m.at)}`:a.step?`Autour de «\u00a0${esc(a.step.name)}\u00a0»`:'Autour de moi'}</h2>${m?`<p>Près de «\u00a0${esc(m.s.name)}\u00a0»${m.to?`, sur le chemin de «\u00a0${esc(m.to.name)}\u00a0»`:''}</p>`:''}${a.kind||m?'':'<p>Que cherches-tu ?</p>'}<div class="row">${(m?['resto','courses','rapide','cafe']:Object.keys(KINDS)).map(k=>`<button data-a="kind" data-v="${k}" class="chip ${a.kind===k?'on':''}">${KINDS[k][0]}</button>`).join('')}</div><div id="found" role="status">${a.html||''}</div><button class="ghost" data-a="close">Fermer</button>`;
+ S.innerHTML=`<h2 tabindex="-1" autofocus>${m?`Pause déjeuner vers ${clock(m.at)}`:a.step?`Autour de «\u00a0${esc(a.step.name)}\u00a0»`:'Autour de moi'}</h2>${m?`<p>Près de «\u00a0${esc(m.s.name)}\u00a0»${m.to?`, sur le chemin de «\u00a0${esc(m.to.name)}\u00a0»`:''}</p>`:''}${a.kind||m?'':'<p>Que cherches-tu ?</p>'}<div class="row">${(m?['resto','rapide','courses','cafe']:Object.keys(KINDS)).map(k=>`<button data-a="kind" data-v="${k}" class="chip ${a.kind===k?'on':''}">${KINDS[k][0]}</button>`).join('')}</div><div id="found" role="status">${a.html||''}</div><button class="ghost" data-a="close">Fermer</button>`;
  if(!S.open)S.showModal();
 }
 function setFound(html){around.html=html;const b=$('#found');if(b)b.innerHTML=html}
@@ -214,6 +214,6 @@ const placeActions={
  filter:(b,v)=>{if(v==='none')Object.assign(filters,{open:false,veg:false,price:''});else if(v==='price')filters.price=filters.price===b.dataset.x?'':b.dataset.x;else filters[v]=!filters[v];drawFound()},
  keepfound:(b,v)=>{const x=around.list[+v],w=kept_(x);if(w)T.wishes.splice(T.wishes.indexOf(w),1);else(T.wishes??=[]).push(wishFields(foundStep(x,around.kind)));save();b.textContent=w?'Garder':'Gardé';around.changed=true},
  addfound:(b,v)=>{const a=around,x=a.list[+v],before=structuredClone(T.days),date=a.step?a.date:T.days.some(y=>y.date===a.date)?a.date:sel,d=T.days.find(y=>y.date===date)||T.days[0];
-  const o={...foundStep(x,a.kind),...(a.meal?{time:'Midi',meal:true,...(a.kind==='courses'?{duration:'30 min'}:{})}:{})},i=a.step?d.steps.findIndex(y=>y===a.step||y.name===a.step.name&&y.lat===a.step.lat):-1;
+  const o={...foundStep(x,a.kind),...(a.meal?{time:'Midi',meal:true,...(['rapide','courses'].includes(a.kind)?{duration:'30 min'}:{})}:{})},i=a.step?d.steps.findIndex(y=>y===a.step||y.name===a.step.name&&y.lat===a.step.lat):-1;
   if(i<0)insert(d.steps,o);else d.steps.splice(i+1,0,o);sel=d.date;S.close();save();render();toast(`« ${o.name} » ajouté au ${fr(d.date)}.`,before)}
 };

@@ -87,15 +87,16 @@ function drawMap(d,cur=-1){
   everywhere.forEach(x=>L.circleMarker(at(x),{radius:6,color:'#fff',weight:2,fillColor:'#7f8f80',fillOpacity:1}).bindTooltip(esc(x.name)).addTo(over));
   if(!noTiles&&!placing)notice('Aucune étape de ce jour n’est placée. Les points gris sont les autres jours.');
  }
- /* rues réelles à pied quand elles sont connues, lignes de transport à leur couleur, sinon pointillés */
+ /* rues réelles à pied quand elles sont connues, lignes de transport à leur couleur, sinon pointillés.
+    Les lignes de transport passent toujours sous les autres tracés, quel que soit l'ordre de la journée. */
  const legs=L.layerGroup().addTo(over);
- drawLegs=()=>{if(map!==m)return;legs.clearLayers();ways=[];for(const{day,c:c0}of groups){const l=nearby([origin(day),...day.steps].filter(x=>x&&placed(x)));l.slice(1).forEach((b,i)=>{const a=l[i],x=leg(a,b),g=x?.geo,k=mapAll?'':legState(day,day.steps.indexOf(b)),c=k==='done'?doneColor():k==='go'?'#1fa971':c0,pk=mapAll?-1:pickOf(day),dim=pk>=0&&day.steps.indexOf(b)!==pk?.28:1;
-  if(x?.legs?.every(y=>y.way?.length>1)){ways.push(...x.legs.map(y=>y.way));for(const y of x.legs){const foot=y.mode==='walking';if(!foot)L.polyline(y.way,{color:haloColor(),weight:8,opacity:.95*dim,interactive:false}).addTo(legs);L.polyline(y.way,foot?{color:c,weight:4,opacity:dim,dashArray:'1 8',interactive:false}:{color:k==='done'?c:lineColor(y),weight:4.5,opacity:dim}).addTo(legs)}return}
+ drawLegs=()=>{if(map!==m)return;legs.clearLayers();ways=[];const under=[],upper=[],put_=(l,p,o)=>l.push(L.polyline(p,o));for(const{day,c:c0}of groups){const l=nearby([origin(day),...day.steps].filter(x=>x&&placed(x)));l.slice(1).forEach((b,i)=>{const a=l[i],x=leg(a,b),g=x?.geo,k=mapAll?'':legState(day,day.steps.indexOf(b)),c=k==='done'?doneColor():k==='go'?'#1fa971':c0,pk=mapAll?-1:pickOf(day),dim=pk>=0&&day.steps.indexOf(b)!==pk?.28:1;
+  if(x?.legs?.every(y=>y.way?.length>1)){ways.push(...x.legs.map(y=>y.way));for(const y of x.legs){const foot=y.mode==='walking';if(!foot)put_(under,y.way,{color:haloColor(),weight:8,opacity:.95*dim,interactive:false});put_(foot?upper:under,y.way,foot?{color:c,weight:4,opacity:dim,dashArray:'1 8',interactive:false}:{color:k==='done'?c:lineColor(y),weight:4.5,opacity:dim})}return}
   const way=g?[at(a),...g,at(b)]:[at(a),at(b)];ways.push(way);
-  L.polyline(way,{color:haloColor(),weight:g?9:8,opacity:(g?.95:.7)*dim,interactive:false}).addTo(legs);L.polyline(way,{color:c,weight:g?5:4,opacity:dim,dashArray:g?null:'1 9',interactive:false}).addTo(legs)});
+  put_(upper,way,{color:haloColor(),weight:g?9:8,opacity:(g?.95:.7)*dim,interactive:false});put_(upper,way,{color:c,weight:g?5:4,opacity:dim,dashArray:g?null:'1 9',interactive:false})});
   /* retour à l'hôtel : même tracé, en tirets et plus léger */
-  const w=!mapAll&&homeOf(day);if(!w||w.listed)continue;const x=w.leg,line=(p,color)=>L.polyline(p,{color,weight:4,opacity:.8,dashArray:'9 9',interactive:false,className:'homeway'}).addTo(legs);
-  if(x.legs?.every(y=>y.way?.length>1))for(const y of x.legs)line(y.way,y.mode==='walking'?homeColor():lineColor(y));else line([at(w.from),...(x.geo||[]),at(w.to)],homeColor())}placePics()};
+  const w=!mapAll&&homeOf(day);if(!w||w.listed)continue;const x=w.leg,line=(p,color,l=upper)=>put_(l,p,{color,weight:4,opacity:.8,dashArray:'9 9',interactive:false,className:'homeway'});
+  if(x.legs?.every(y=>y.way?.length>1))for(const y of x.legs)y.mode==='walking'?line(y.way,homeColor()):line(y.way,lineColor(y),under);else line([at(w.from),...(x.geo||[]),at(w.to)],homeColor())}[...under,...upper].forEach(l=>l.addTo(legs));placePics()};
 
  if(towns.length){const l=towns.filter((x,i)=>!i||x.city!==towns[i-1].city);if(l.length>1)L.polyline(l.map(at),{color:homeColor(),weight:3,opacity:.55,dashArray:'2 8',interactive:false}).addTo(over);l.forEach(x=>L.marker(at(x),{interactive:false,icon:L.divIcon({className:'town',html:`<b>${esc(x.city)}</b>`,iconSize:[0,0]})}).addTo(over))}
  const pop={minWidth:230,maxWidth:280,autoPanPaddingTopLeft:room().paddingTopLeft,autoPanPaddingBottomRight:room().paddingBottomRight};

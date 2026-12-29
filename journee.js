@@ -59,13 +59,15 @@ const way=(d,i)=>{const h=hop(prior(d,i),d.steps[i]),go=legState(d,i)==='go',top
 const sortRow=(d,i)=>{const s=d.steps[i];return`<div class="item"><button class="stop" data-a="step" data-v="${i}"><span class="txt"><b>${esc(s.name)}</b><small data-sub="${i}">${esc(subText(d,s))}</small></span>${timeChip(d,i)}</button><div class="tools"><button data-a="up" data-v="${i}" aria-label="Monter" ${i?'':'disabled'}>↑</button><button data-a="down" data-v="${i}" aria-label="Descendre" ${i<d.steps.length-1?'':'disabled'}>↓</button><button class="grip" data-h="${i}" aria-label="Glisser pour déplacer ${esc(s.name)}">⠿</button></div></div>`};
 function program(d){
  const done=checks(),gap=lunchGap(d),first=(s=d.steps[0])=>s.tip||s.booking?`<div class="way startnote a-${seg(d,1)}">${s.tip?`<small class="tip">${esc(s.tip)}</small>`:''}${bookLine(d,s,done)}</div>`:'';
- const facts=`<div class="facts">${d.title?`<p>${esc(d.title)}</p>`:''}${cityLine(d)}<p id="total"></p><p id="meteo"></p></div><div id="alerts"></div>`;
+ /* « Organiser » en tête de journée ; « Terminé » prend sa place, et reste aussi en bas de la liste */
+ const top=edit?'<button class="done" data-a="mode">Terminé</button>':d.steps.length>1?`<button data-a="mode">${ic('sort',20)} Organiser</button>`:'';
+ const facts=`<div class="facthead"><div class="facts">${d.title?`<p>${esc(d.title)}</p>`:''}${cityLine(d)}<p id="total"></p><p id="meteo"></p></div>${top}</div><div id="alerts"></div>`;
  if(edit)return`${facts}<div class="organize">${movable(d).length>1?`<button class="wide" data-a="opt">${ic('sort',20)} Me proposer d’autres ordres</button>`:''}${d.steps.length?'<p><small>Fais glisser ⠿ pour déplacer une étape, même vers un autre jour. Touche-la pour la modifier.</small></p>':''}</div>
   <div class="line compact">${d.steps.map((s,i)=>sortRow(d,i)).join('')||'<p>Journée libre pour l’instant.</p>'}</div>
   <button class="big" data-a="mode">Terminé</button><div class="actions_"><button class="ghost" data-a="quick">Coller une liste de lieux</button><button class="ghost" data-a="title">Titre de la journée</button><button class="ghost" data-a="daycity">Ville de la journée</button></div>${dayButton(d)}`;
  return`${facts}${moveRow(d)}<div class="line">${d.steps.length?startRow(d):''}${d.steps.map((s,i)=>(!i&&bedFirst(d)?first():way(d,i)+row(d,i,done))+(gap?.i===i?`<div class="way a-${seg(d,i+1)}">${lunchBox(d)}</div>`:'')).join('')}</div>${returnRow(d)}
   ${d.steps.length?`<button class="plain addstep" data-a="add">${ic('more',20)} Ajouter une étape</button>`:`${wideScreen.matches?'<button class="big" data-a="add">Ajouter une étape</button>':''}${ideaBox()}<button class="wide" data-a="quick">${ic('paste',20)} Coller une liste de lieux</button>`}
-  <div class="two"><button data-a="aroundme">${ic('near',20)} Autour de moi</button>${d.steps.length>1?`<button data-a="mode">${ic('sort',20)} Organiser</button>`:''}</div>${dayWishes(d)}${d.steps.some((x,i)=>linked(prior(d,i),x))||townMove(d)?credits():''}`;
+  <div class="two"><button data-a="aroundme">${ic('near',20)} Autour de moi</button></div>${dayWishes(d)}${d.steps.some((x,i)=>linked(prior(d,i),x))||townMove(d)?credits():''}`;
 }
 /* « Tout » : les jours et leur couleur sur la carte */
 const dayKeys=()=>`<div class="daykeys">${T.days.map((x,i)=>`<button data-a="day" data-v="${x.date}"><i style="background:${colors[i%5]}"></i>${cap(fr(x.date,{weekday:'short',day:'numeric'}))}</button>`).join('')}</div>`;
