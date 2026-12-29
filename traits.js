@@ -1,7 +1,6 @@
 /* Les trajets sur la carte : la marche en trait plein, les transports en tirets à leur couleur et à leur nom, avec des flèches dans le sens de la journée.
    Quand une étape est touchée, seul le trajet qui y mène reste en couleur. */
 const LANE=5;let drawn=[],notes=null,tagSpots={};
-const lastLeg=d=>d.date===sim?nextIndex(d)<0:lastNight()===d;
 /* une couleur de ligne trop sombre pour le fond de nuit est éclaircie */
 function lineShade(l){const c=lineColor(l);if(!darkMap.matches||!/^#[0-9a-f]{6}$/i.test(c))return c;const v=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),y=v[0]*.299+v[1]*.587+v[2]*.114,k=y<70?(70-y)/70*.7:0;return k?'#'+v.map(x=>Math.round(x+(255-x)*k).toString(16).padStart(2,'0')).join(''):c}
 /* même couloir pris dans les deux sens : chaque trajet se met sur sa droite */

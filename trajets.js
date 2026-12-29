@@ -135,10 +135,10 @@ async function lineStatus(d){
 }
 
 /* alertes */
-const STAY={Visite:60,Musée:120,Activité:90,Restaurant:75,Pause:45};
+const STAY={Visite:60,Musée:120,Activité:90,Restaurant:75,Épicerie:20,Pause:45};
 /* temps sur place : durée saisie, sinon estimation d'après le nom puis la catégorie */
 const STAYS=[[/british museum|louvre|versailles|vatican|metropolitan museum|prado\b/,180],[/tour de londres|tower of london|\bzoo\b|aquarium|chateau de|castle/,150],[/musee|museum|galerie|gallery|\btate\b/,120],[/releve de la garde/,60],[/pont\b|bridge|\bplace\b|square|circus|piazza|plaza|statue|fontaine|big ben/,20],[/abbaye|abbey|cathedrale|cathedral|basilique|palais|palace/,75],[/eglise|church|chapelle/,30],[/camden|notting hill/,90],[/parc|park\b|jardin/,60]];
-const guessStay=s=>['Restaurant','Transport'].includes(s.cat)||sleeps(s)?STAY[s.cat]??0:STAYS.find(([x])=>x.test(norm(s.name)))?.[1]??STAY[s.cat]??0;
+const guessStay=s=>['Restaurant','Transport','Épicerie'].includes(s.cat)||sleeps(s)?STAY[s.cat]??0:STAYS.find(([x])=>x.test(norm(s.name)))?.[1]??STAY[s.cat]??0;
 const stay=s=>duration(s.duration)??guessStay(s);
 const stayText=s=>{const g=duration(s.duration),m=g??guessStay(s);return m?`${g==null?'environ ':''}${mins(m)} sur place`:''};
 /* réglage du temps sur place ; vide = estimation */

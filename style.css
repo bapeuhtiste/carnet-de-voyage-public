@@ -179,7 +179,7 @@ dl{margin:14px 0}dl div{display:flex;gap:14px;border-top:1px solid var(--line);p
 
 /* fiche d'un lieu : la photo en plein écran, le texte sur un panneau */
 #sheet:has(>.inner){padding:0;width:100%;height:100vh;height:100dvh;max-height:none;border-radius:0;margin:0}#sheet>.cover{position:sticky;top:0;height:100vh;height:100dvh;align-items:flex-start;padding-top:24dvh}
-#sheet>.round{position:fixed;left:16px;top:calc(var(--top) + 14px);z-index:3}
+#sheet>.inner{pointer-events:none}.inner>*{pointer-events:auto}#sheet>.round{position:fixed;left:16px;top:calc(var(--top) + 14px);z-index:3}
 .inner{position:relative;z-index:1;margin-top:-46vh;margin-top:-46dvh;padding:0 12px calc(66px + max(12px,var(--low)) + 18px);max-width:624px;margin-left:auto;margin-right:auto}.card{border-radius:34px;padding:16px 13px 14px}.card>:is(small,h1,#wk,.field,dl,p,details){margin-left:9px;margin-right:9px}.card h1{margin-top:2px}.card #wk p{margin:8px 0}.card .field input:not([type=radio],[type=checkbox]){background:var(--panel)}
 .card :is(.sub,small,dt,.by){color:var(--ink);opacity:.82}.card .stepper button:not(.plain),.card .row .btn,.card .wide{background:var(--panel)}
 .tiles{position:fixed;left:12px;right:12px;bottom:max(12px,var(--low));max-width:600px;margin:auto;height:66px;display:flex;border-radius:33px;padding:4px;z-index:2}.tiles button{flex:1;min-width:0;background:none;border-radius:29px;padding:4px}
@@ -208,7 +208,7 @@ dl{margin:14px 0}dl div{display:flex;gap:14px;border-top:1px solid var(--line);p
  .voyage{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);max-width:1240px;margin:auto}.c-prep{padding-top:calc(20px + var(--top))}.samplebar+.voyage .c-prep{padding-top:18px}
  .toolbox{display:grid;grid-template-columns:392px minmax(0,1fr)}.toolbox>.hub{position:sticky;top:0;align-self:start;max-height:100vh;max-height:100dvh;overflow:auto;padding:calc(28px + var(--top)) 16px 110px 26px}.tool{max-width:1000px;padding-bottom:30px}.tool .ledger{padding-top:0}
  .home{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0 52px}.home>header{grid-column:1/-1}.home .trip:not(.row) .cover{height:min(46vh,400px)}.home .actions{margin:0}.home .actions .big{margin-top:0}
- .inner{margin:0;padding:calc(100dvh - 78dvh) 12px 100px;margin-top:-100dvh;width:500px;max-width:none}.tiles{right:auto;width:476px}.card{min-height:0}#sheet>.cover{padding:30dvh 0 0 480px}
+ .inner{margin:-78dvh 0 0;padding:0 12px 100px;width:500px;max-width:none}.tiles{right:auto;width:476px}.card{min-height:0}#sheet>.cover{padding:30dvh 0 0 480px}
  #sheet:has(#pick){width:min(1000px,94vw);height:min(760px,92dvh)}#sheet:has(#pick) form{padding-right:calc(50% + 4px)}#pick,#pick[hidden]{display:flex!important;position:fixed;height:min(760px,92dvh);width:min(484px,45vw);left:50%;top:50%;transform:translateY(-50%);margin-left:16px;border-radius:0 34px 34px 0;align-items:center;justify-content:center;padding:30px;text-align:center;color:var(--mute)}#pick:empty:before{content:'Le lieu apparaîtra ici.'}
 }
 @media(min-width:900px){.c-prep .backto,.go_{display:none}.more_{width:auto;padding:0 20px 0 14px}.more_:after{content:'Ajouter un jour'}.parts{position:static;justify-content:flex-end}.bann{height:220px}.stops_.many>button{flex:1 0 16.6%}}
@@ -268,7 +268,7 @@ dl{margin:14px 0}dl div{display:flex;gap:14px;border-top:1px solid var(--line);p
 /* téléphone couché */
 @media(max-height:500px){.pick{flex-direction:row;align-items:center;padding:10px 12px}.phead{flex:1;min-width:0}.pick .thumb{width:56px;height:56px}.pick .x_{order:-1;margin:0 -8px 0 -8px}.pick .warn{display:none}.pick .big{padding:0 18px}.inner{margin-top:-82vh;margin-top:-82dvh}:root{--bar:52px}}
 @media(max-height:500px){.phead :is(h2,p){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
-@media(max-height:500px) and (min-width:900px){.inner,.tiles,#sheet>.round{margin-left:env(safe-area-inset-left)}.mapfoot{margin-right:env(safe-area-inset-right)}.pane,.up .pane{padding-left:calc(18px + env(safe-area-inset-left))}.topbar{padding-left:calc(16px + env(safe-area-inset-left))}nav{padding-left:calc(8px + env(safe-area-inset-left))!important}#sheet>.inner{margin-top:-100dvh;padding-top:18dvh}}
+@media(max-height:500px) and (min-width:900px){.inner,.tiles,#sheet>.round{margin-left:env(safe-area-inset-left)}.mapfoot{margin-right:env(safe-area-inset-right)}.pane,.up .pane{padding-left:calc(18px + env(safe-area-inset-left))}.topbar{padding-left:calc(16px + env(safe-area-inset-left))}nav{padding-left:calc(8px + env(safe-area-inset-left))!important}#sheet>.inner{margin-top:-82dvh}}
 @media(min-width:900px){.picking .mapfoot small{max-width:140px;text-align:right}}
 .days.after{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 34px),#0000);mask-image:linear-gradient(90deg,#000 calc(100% - 34px),#0000)}.days.before{-webkit-mask-image:linear-gradient(270deg,#000 calc(100% - 34px),#0000);mask-image:linear-gradient(270deg,#000 calc(100% - 34px),#0000)}.days.before.after{-webkit-mask-image:linear-gradient(90deg,#0000,#000 34px calc(100% - 34px),#0000);mask-image:linear-gradient(90deg,#0000,#000 34px calc(100% - 34px),#0000)}
 /* un jour encore vide tient sur une ligne */

@@ -14,5 +14,12 @@ function installSheet(){
  S.innerHTML=`<h2 tabindex="-1" autofocus>Mettre sur l’écran d’accueil</h2><p>Mapstep s’ouvre alors en plein écran, comme une app.</p>${askInstall?'<button class="big" data-a="installnow">Installer Mapstep</button>':''}${howTo(me)}${ACCOUNTS?'<p><small>À la première ouverture depuis l’icône, connecte-toi si on te le demande. Tes voyages reviennent avec ton compte.</small></p>':''}<details class="more"><summary>${HOWTO[other][0]}</summary>${howTo(other)}</details><button class="ghost" data-a="close">Fermer</button>`;
  S.staying=null;if(!S.open)S.showModal();S.scrollTop=0;
 }
+/* iPhone et iPad : une fois le clavier fermé, l'écran peut rester décalé sans que ça se voie, et les doigts tombent à côté des boutons. Un pixel de défilement le recale */
+let unstuck=0;
+function unstick(){
+ if(mobileOs()!=='ios')return;clearTimeout(unstuck);unstuck=setTimeout(()=>{if(document.activeElement?.matches('input:not([type=radio],[type=checkbox]),textarea,select'))return;
+  const y=scrollY,b=document.body.style,was=b.minHeight;b.minHeight='calc(100vh + 2px)';scrollTo(0,y+1);requestAnimationFrame(()=>{scrollTo(0,y);b.minHeight=was})},300);
+}
+document.addEventListener('focusout',unstick);S.addEventListener('close',unstick);
 async function installNow(){const e=askInstall;if(!e)return;askInstall=null;e.prompt();const r=await e.userChoice.catch(()=>null);if(r?.outcome==='accepted')S.close();else installSheet()}
 Object.assign(accountActions,{install:installSheet,installnow:installNow});

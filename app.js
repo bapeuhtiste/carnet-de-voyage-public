@@ -4,7 +4,7 @@ const ls={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{re
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const day_=s=>new Date(s+'T12:00'),add=(s,n)=>{const d=day_(s);d.setDate(d.getDate()+n);return iso(d)};
 const fr=(s,o={weekday:'long',day:'numeric',month:'long'})=>day_(s).toLocaleDateString('fr-FR',o).replace(/(^|\s)1(?=\s|$)/,'$11er');
-const cats=['Visite','Musée','Activité','Restaurant','Pause','Transport','Hôtel','Logement'],colors=['#e8432f','#2f5bf0','#c77700','#0f8a5f','#b03a9b'];
+const cats=['Visite','Musée','Activité','Restaurant','Épicerie','Pause','Transport','Hôtel','Logement'],colors=['#e8432f','#2f5bf0','#c77700','#0f8a5f','#b03a9b'];
 let published={},T=null,id='',secret=null,tab='jour',sel='',edit=false,sim=iso(new Date());
 const local=()=>ls.get('trips',{});
 const save=()=>{if(guest())T.sample='essai';if(syncs()[id])ensureIds(T);keepVersion(id);const l=local();l[id]=T;ls.set('trips',l);touched()};
@@ -93,7 +93,7 @@ const MONEY={GB:'GBP',US:'USD',CH:'CHF',JP:'JPY',CA:'CAD',DK:'DKK',SE:'SEK',NO:'
 'FR BE DE ES IT PT NL IE AT GR FI LU CY MT SK SI EE LV LT HR BG ME XK GP MQ RE GF YT AD MC SM VA'.split(' ').forEach(c=>MONEY[c]='EUR');
 /* monnaie du voyage ; les anciens voyages à Londres n'en ont pas */
 const curOf=()=>T.currency||(norm(T.city)==='londres'||T.days.some(d=>d.steps.some(s=>placed(s)&&inLondon(s)))?'GBP':'EUR');
-const KIND_OF={};for(const[c,l]of Object.entries({Restaurant:'restaurant cafe pub bar fast_food food_court ice_cream bakery biergarten',Musée:'museum gallery',Hôtel:'hotel hostel guest_house',Pause:'park garden',Transport:'station aerodrome'}))l.split(' ').forEach(x=>KIND_OF[x]=c);
+const KIND_OF={};for(const[c,l]of Object.entries({Restaurant:'restaurant cafe pub bar fast_food food_court ice_cream bakery biergarten',Musée:'museum gallery',Hôtel:'hotel hostel guest_house',Épicerie:'supermarket convenience greengrocer deli grocery',Pause:'park garden',Transport:'station aerodrome'}))l.split(' ').forEach(x=>KIND_OF[x]=c);
 const photonOnly=async(q,more='')=>(await json(`https://photon.komoot.io/api/?limit=5&lang=fr${more}&q=${encodeURIComponent(q)}`,8000)).features.map(f=>{const p=f.properties;return{name:p.name,cat:KIND_OF[p.osm_value],key:p.osm_key,type:p.type,cc:p.countrycode,lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0],label:[...new Set([p.name,[p.housenumber,p.street].filter(Boolean).join(' '),[p.postcode,p.city].filter(Boolean).join(' '),p.country].filter(Boolean))].join(', ')}});
 /* relais automatique quand Photon est en panne ou trop lent : Transitous accepte aussi la recherche à chaque lettre */
 const MINOR=/^(office|shop|laundry|medical|books|variety|butcher|parking|bicycle|post_office|pharmacy|atm|bank|hairdresser)/,RELAY_SIGHT=/^(monument|museum|castle|viewpoint|attraction|artwork|peak|park|marketplace|theatre|memorial|ruins|zoo)/,latin=t=>/^[\u0000-\u024f\u1e00-\u1eff\u2000-\u206f]+$/.test(t);
@@ -225,6 +225,29 @@ const hour=x=>{const m=/^([01]?\d|2[0-3])\s?[:hH]\s?([0-5]\d)?$/.exec(x.time||''
 const cleanTime=t=>{const m=(t||'').trim().match(/^(\d{1,2})\s*[:hH]\s*(\d{2})?$/);return m&&+m[1]<24&&+(m[2]||0)<60?m[1].padStart(2,'0')+':'+(m[2]||'00'):(t||'').trim()};
 /* heure exacte, ou approximative pour « Matin », « Soir »… */
 const MOMENTS={matin:'09:00',midi:'12:00','apres-midi':'14:00','fin de journee':'17:30',soir:'19:00'},moment=x=>hour(x)||MOMENTS[norm(x.time)]||'';
+/* ce qui fait vraiment attendre : une heure choisie, un repas, un trajet, un spectacle du soir. Les autres étapes se suivent */
+const SHOW=/concert|spectacle|comedie musicale|theatre|opera\b|\bmatch\b/,held=x=>hour(x)||(isMeal(x)||typeOf(x)==='move'||norm(x.time)==='soir'&&SHOW.test(norm(x.name))?MOMENTS[norm(x.time)]:'')||'';
+/* le moment noté suit l'heure estimée ; il sert à ranger les ajouts, plus à décaler la journée */
+function relabel(d,moved){
+ const f=firstOf(d.steps),at=(i,s)=>{const was=s.time;s.time='';const t=schedule(d)[i];s.time=was;return t};
+ d.steps.forEach((s,i)=>{const k=norm(s.time);if(i===f||!MOMENTS[k]||typeOf(s)==='move')return;
+  if(!isMeal(s)){if(!held(s))s.time=momentOf(clock(Math.min(1439,schedule(d)[i])));return}
+  const t=at(i,s),after=d.steps.slice(i+1).some(x=>typeOf(x)!=='move');
+  if(s===moved&&k==='soir'&&t<=14.5*60&&after)s.time='Midi';else if(k==='midi'&&t>15*60)s.time=t>=17*60?'Soir':'Après-midi'});
+}
+/* change l'ordre d'une journée : elle commence toujours à la même heure, et les étapes se suivent */
+function reorder(d,change,moved){
+ const seq=/^(puis|ensuite|etape \d+)$/,words=d.steps.map(x=>x.time).filter(t=>seq.test(norm(t))),a=d.steps[firstOf(d.steps)];change();{const l=d.steps.filter(x=>seq.test(norm(x.time)));if(l.length===words.length)l.forEach((x,i)=>{x.time=words[i]})}const b=d.steps[firstOf(d.steps)],solid=x=>!!x.booking||typeOf(x)==='move';
+ if(a&&b&&a!==b){
+  const h=hour(a),lab=h||isMeal(a)||typeOf(a)==='move'?'Matin':a.time;
+  if(h&&!solid(a)){if(!d.start)d.start=h;if(d.steps.includes(a))a.time=isMeal(a)?momentOf(h):''}
+  if(!solid(b)&&(!hour(b)||b===moved))b.time=lab;
+ }
+ if(moved&&moved!==b&&hour(moved)&&!solid(moved)){const i=d.steps.indexOf(moved),h=hour(moved);if(d.steps.some((x,k)=>hour(x)&&(k<i?hour(x)>=h:k>i&&hour(x)<=h)))moved.time=isMeal(moved)?momentOf(h):''}
+ relabel(d,moved);
+}
+/* « Soir » choisi à la main alors que la journée y arrive plus tôt : on y va à cette heure-là */
+function askWhen(d,s){const i=d.steps.indexOf(s),h=moment(s);if(i>firstOf(d.steps)&&h&&!held(s)&&schedule(d)[i]<toMin(h)-30)s.time=h}
 /* un moment couvre une plage : 10:00 fait partie de « Matin » et ne doit pas changer de place */
 const SPAN={matin:['06:00','12:00'],midi:['11:30','14:00'],'apres-midi':['12:00','18:00'],'fin de journee':['16:00','20:00'],soir:['18:00','23:59']};
 const span=x=>hour(x)?[hour(x),hour(x)]:SPAN[norm(x.time)];
@@ -240,18 +263,18 @@ function insert(steps,o){const i=steps.findIndex(x=>later(x,o));steps.splice(i<0
 /* garde les réservations cochées quand une étape change de nom ou de date */
 const recheck=f=>{ls.set('check-'+id,checks().map(f));touched()};
 /* type deviné d'après le nom, tant qu'il n'a pas été choisi à la main */
-const CAT_WORDS=[['Musée',/\b(musees?|museums?|museo|galerie|gallery)\b/],['Hôtel',/^(l['’ ])?(hotel(?! de ville)|hostel|auberge de jeunesse|airbnb)\b/],['Transport',/^(train|vol|avion|bus|eurostar|navette|metro|taxi|ferry|gare|aeroport|decollage|atterrissage)\b/],['Restaurant',/\b(restaurant|ristorante|trattoria|brasserie|bistrot?|pizzeria|cafe|pub|dejeuner|diner|brunch)\b/],['Activité',/\b(concert|spectacle|comedie musicale|match|croisiere|karaoke|escape game|bowling)\b/]];
+const CAT_WORDS=[['Musée',/\b(musees?|museums?|museo|galerie|gallery)\b/],['Hôtel',/^(l['’ ])?(hotel(?! de ville)|hostel|auberge de jeunesse|airbnb)\b/],['Transport',/^(train|vol|avion|bus|eurostar|navette|metro|taxi|ferry|gare|aeroport|decollage|atterrissage)\b/],['Épicerie',/\b(epicerie|superette|supermarche|supermarket|hypermarche|grocery|tesco|sainsbury|waitrose|morrisons|lidl|aldi|carrefour (city|express|market)|monoprix|franprix|co-op|mercadona|pingo doce)\b/],['Restaurant',/\b(restaurant|ristorante|trattoria|brasserie|bistrot?|pizzeria|cafe|pub|dejeuner|diner|brunch)\b/],['Activité',/\b(concert|spectacle|comedie musicale|match|croisiere|karaoke|escape game|bowling)\b/]];
 const guessCat=n=>CAT_WORDS.find(([,r])=>r.test(norm(n)))?.[0]||'Visite';
 /* pour ajouter, le lieu et le jour suffisent : le type se devine et le reste est replié */
 function stepForm(d,s,wish=false){
  const when_=['time','À quel moment ?',s?.time||'','when'],stay_=['duration','Combien de temps sur place ?',s||{name:'',cat:'Visite'},'stay'];
  form(s?wish?'Modifier l’envie':'Modifier l’étape':wish?'Ajouter une envie':'Ajouter une étape',[['name','Quel lieu ?',s?.name,'place'],{html:'<div id="pick" hidden></div>'},['cat',s?'Quel type ?':'Type',s?.cat||'Visite','cats'],['day','Quel jour ?',wish?'envie':fr(d.date),'days'],...(s?[when_,stay_,{more:'Ajouter une note, une réservation…',open:!!(s.tip||s.booking)}]:[{more:'Plus d’options'},when_,stay_]),['tip','Note',s?.tip,'area'],['booking','Billet ou réservation à préparer',s?.booking],['address','Adresse',s?.address,'addr'],['lieu','Intérieur ou extérieur',s?.lieu||'Automatique',['Automatique','Intérieur','Extérieur']]],async(v,geo)=>{
-  const later_=v.day==='envie',to=T.days.find(x=>fr(x.date)===v.day)||d,from=wish?T.wishes??=[]:d.steps,into=later_?T.wishes??=[]:to.steps;delete v.day;
-  v.time=v.when==='heure'?cleanTime(v.time):v.when||'';delete v.when;const old=s&&!wish&&resa(d,s),retime=s&&s.time!==v.time&&!!moment(v);
+  const was=s?.time||'';if(s&&!wish)relabel(d);const later_=v.day==='envie',to=T.days.find(x=>fr(x.date)===v.day)||d,from=wish?T.wishes??=[]:d.steps,into=later_?T.wishes??=[]:to.steps;delete v.day;
+  v.time=v.when==='heure'?cleanTime(v.time):v.when||'';delete v.when;if(s&&v.time===was)v.time=s.time||'';const old=s&&!wish&&resa(d,s),retime=s&&s.time!==v.time&&!!moment(v);
   const moved=!s||s.name!==v.name||(s.address||'')!==v.address,renamed=s&&s.name!==v.name,o=s||{};Object.assign(o,v);if(o.lieu==='Automatique')delete o.lieu;
   delete o.auto;if(renamed){delete o.eat;delete o.about;delete o.photo}if(moved||geo.address){delete o.lat;delete o.lng;Object.assign(o,geo.address)}
   if(s&&(from!==into||!later_&&retime&&misplaced(from,o)))from.splice(from.indexOf(s),1);
-  if(!into.includes(o))later_?into.push(o):insert(into,o);if(later_)wishFields(o);
+  if(!into.includes(o)){if(later_)into.push(o);else{relabel(to);insert(into,o)}}if(later_)wishFields(o);else{if(!s||retime)askWhen(to,o);relabel(to)}
   if(old&&!later_&&checks().includes(old))recheck(k=>k===old?resa(to,o):k);
   if(!later_)sel=to.date;save();render();if(later_&&!wish)toast(`« ${o.name} » est dans tes envies.`);
   if(moved&&!geo.address){const k=id;busy++;try{await locate(o,to)}finally{busy--}if(k!==id)return;save();render()}
@@ -307,17 +330,15 @@ document.addEventListener('pointermove',e=>{if(!drag)return;
  drag.card.style.transform=`translate(${e.clientX-drag.x}px,${e.clientY+rollTop()-drag.y}px)`});
 /* déplace une étape vers un autre jour, avec annulation */
 function moveDay(d,i,date){
- const to=T.days.find(x=>x.date===date),before=structuredClone(T.days),marks=checks(),[s]=d.steps.splice(i,1),old=resa(d,s);
- insert(to.steps,s);recheck(k=>k===old?resa(to,s):k);save();render();
+ const to=T.days.find(x=>x.date===date),before=structuredClone(T.days),marks=checks(),s=d.steps[i],old=resa(d,s);
+ reorder(d,()=>d.steps.splice(i,1));relabel(to);insert(to.steps,s);relabel(to);recheck(k=>k===old?resa(to,s):k);save();render();
  toast(`« ${s.name} » est passé au ${fr(date)}.`,()=>{T.days=before;ls.set('check-'+id,marks);save();render()});
 }
 const drop=cancel=>{if(!drag)return;const{from,to,card,day}=drag;drag=null;card.classList.remove('dragging');card.style.transform='';
  const d=T.days.find(x=>x.date===sel)||T.days[0];
  if(!cancel&&day)return moveDay(d,from,day);
  const y=rollTop();if(cancel||from===to){render();return rollTo_(y)}
- /* « Matin », « Puis »… restent à leur place dans la journée, sauf si une étape à heure fixe est franchie */
- const before=structuredClone(T.days),loose=x=>LOOSE.test(norm(x.time)),was=d.steps.map(x=>loose(x)?x.time:null),s=d.steps[from];
- d.steps.splice(to,0,...d.steps.splice(from,1));if(d.steps.every((x,i)=>loose(x)===(was[i]!=null)))d.steps.forEach((x,i)=>{if(was[i]!=null)x.time=was[i]});
+ const before=structuredClone(T.days),s=d.steps[from];reorder(d,()=>d.steps.splice(to,0,...d.steps.splice(from,1)),s);
  save();render();scrollTo(0,y);toast(`« ${s.name} » est maintenant en position ${to+1}.`,before)};
 document.addEventListener('pointerup',()=>drop(false));document.addEventListener('pointercancel',()=>drop(true));
 /* toucher à côté d'une fenêtre la ferme ; une saisie en cours demande confirmation */
@@ -325,6 +346,10 @@ const outside=e=>{const q=S.getBoundingClientRect();return e.target===S&&(e.clie
 const typed=()=>[...S.querySelector('form')?.elements||[]].some(x=>x.tagName==='SELECT'?[...x.options].some((o,i)=>o.defaultSelected!==o.selected&&(o.defaultSelected||i>0)):x.type==='radio'||x.type==='checkbox'?x.checked!==x.defaultChecked:'defaultValue' in x&&x.value!==x.defaultValue);
 let downOut=false;S.addEventListener('pointerdown',e=>{downOut=outside(e)});
 S.addEventListener('click',e=>{if(downOut&&outside(e)&&(!typed()||confirm('Quitter sans enregistrer ?')))S.close()});
+/* fiche plein écran : un doigt posé sur la flèche retour la ferme toujours, même si l'iPad vise ce qui défile dessous */
+let onBack=null;const backHit=t=>{const q=S.firstElementChild?.matches('.cover')&&S.querySelector(':scope>.round')?.getBoundingClientRect();return!!q&&t.clientX<q.right+10&&t.clientY<q.bottom+10};
+S.addEventListener('touchstart',e=>{const t=e.touches[0];onBack=e.touches.length===1&&backHit(t)?[t.clientX,t.clientY]:null},{capture:true,passive:true});
+S.addEventListener('touchend',e=>{const t=e.changedTouches[0],a=onBack;onBack=null;if(!a||!backHit(t)||Math.hypot(t.clientX-a[0],t.clientY-a[1])>14)return;e.preventDefault();e.stopPropagation();S.close()},{capture:true,passive:false});
 let timerToast;
 function toast(msg,before){
  document.querySelector('#toast')?.remove();clearTimeout(timerToast);
@@ -366,12 +391,12 @@ async function receive(){
  catch{toast('Ce lien de partage est incomplet ou illisible.')}
 }
 
-const move=(a,i,j)=>{if(j>=0&&j<a.length){[a[i],a[j]]=[a[j],a[i]];save();render()}};
+const swap_=(d,i,j)=>{const a=d.steps;if(j>=0&&j<a.length){reorder(d,()=>{[a[i],a[j]]=[a[j],a[i]]},a[i]);save();render()}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v,d=T&&(T.days.find(x=>x.date===sel)||T.days[0]);if(accountFirst(a))return;
  ({home,new:newTrip,open:()=>open_(v),close:()=>S.close(),tab:()=>{const again=onDay(),e=$('#toast');/* un simple avis ne suit pas d'un écran à l'autre ; « Annuler » reste */if(e?.lastChild.textContent==='OK')e.remove();tab=v;edit=false;part='';if(v==='jour'){mapAll=false;picked=null;lastDay='';/* un second appui ramène à aujourd'hui */if(again&&T.days.some(x=>x.date===today_()))sel=today_()}if(v==='outils')tool='';render();scrollTo(0,0)},day:()=>{sel=v;mapAll=false;render()},mode:()=>{edit=!edit;tab='prog';render()},
  step:()=>edit?stepForm(d,d.steps[+v]):sheet(d,+v),add:()=>stepForm(d),edit:()=>{S.close();stepForm(d,d.steps[+v])},
- del:()=>{{const before=structuredClone(T.days);d.steps.splice(d.steps.indexOf(S.current.s),1);S.close();save();render();toast('Étape supprimée.',before)}},
- up:()=>move(d.steps,+v,+v-1),down:()=>move(d.steps,+v,+v+1),
+ del:()=>{{const before=structuredClone(T.days);reorder(d,()=>d.steps.splice(d.steps.indexOf(S.current.s),1));S.close();save();render();toast('Étape supprimée.',before)}},
+ up:()=>swap_(d,+v,+v-1),down:()=>swap_(d,+v,+v+1),
  title:()=>form('Titre de la journée',[['title','Titre',d.title]],x=>{d.title=x.title;save();render()}),
  item:()=>form('À préparer',[['list','Quoi ? Un élément par ligne','','area']],x=>{const l=[...new Set(x.list.split('\n').map(y=>y.trim()).filter(Boolean))].filter(y=>!T.checklist.includes(y));if(!l.length)return;T.checklist.push(...l);save();render()},'','Ajouter'),
  delitem:()=>{const[x]=T.checklist.splice(+v,1);save();render();toast(`« ${x} » retiré.`,()=>{T.checklist.splice(+v,0,x);save();render()})},

@@ -101,8 +101,8 @@ function drawMap(d,cur=-1){
    const add_=(x,a,b,n,o)=>{if(x?.legs?.every(y=>y.way?.length>1))x.legs.forEach((y,part)=>{const ride=y.mode!=='walking';list.push({part,way:y.way,ride,name:ride?lineName(y):'',n,plain,...o,color:o.color||(ride?lineShade(y):o.base)})});
     else list.push({part:-1,way:[at(a),...(x?.geo||[]),at(b)],guess:!x?.geo,ride:false,n,plain,...o,color:o.color||o.base})};
    l.slice(1).forEach((b,i)=>{const a=l[i],j=day.steps.indexOf(b),k=mapAll?'':legState(day,j),on=pk>=0?j===pk:k!=='done';add_(leg(a,b),a,b,i,{on,open:k=>routeSheet(day,a,b,j,k),go:k==='go'&&on,base:k==='go'?'#1fa971':c0,color:on?'':pk>=0?quiet_:doneColor()})});
-   /* retour à l'hôtel : seulement une fois arrivé à la dernière étape */
-   const w=!mapAll&&pk<0&&lastLeg(day)&&homeOf(day);if(w&&!w.listed)add_(w.leg,w.from,w.to,l.length-1,{on:true,open:k=>routeSheet(day,w.from,w.to,-1,k),home:true,base:c0})}
+   /* retour à l'hôtel, tracé dès le départ : la journée se voit en entier */
+   const w=!mapAll&&pk<0&&homeOf(day);if(w&&!w.listed)add_(w.leg,w.from,w.to,l.length-1,{on:true,open:k=>routeSheet(day,w.from,w.to,-1,k),home:true,base:c0})}
   ways.push(...list.map(t=>t.way));drawTraits(legs,list);placePics()};
 
  if(towns.length){const l=towns.filter((x,i)=>!i||x.city!==towns[i-1].city);if(l.length>1)L.polyline(l.map(at),{color:homeColor(),weight:3,opacity:.55,dashArray:'2 8',interactive:false}).addTo(over);l.forEach(x=>L.marker(at(x),{interactive:false,icon:L.divIcon({className:'town',html:`<b>${esc(x.city)}</b>`,iconSize:[0,0]})}).addTo(over))}

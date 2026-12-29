@@ -1,7 +1,7 @@
 /* Écran du jour (onglet « Step »), en deux vues : « Carte » (les étapes en photos sur le plan) et « Ligne » (la journée comme une ligne de métro).
    tab vaut « jour » (Carte) ou « prog » (Ligne). Sur grand écran, la ligne est à gauche et le plan à droite. */
 const onDay=()=>tab==='jour'||tab==='prog';
-const stepIcon=s=>typeOf(s)!=='move'?TYPES[typeOf(s)][2]:iconOf(s);
+const stepIcon=s=>typeOf(s)!=='move'&&s.cat!=='Épicerie'?TYPES[typeOf(s)][2]:iconOf(s);
 
 /* ---- phrases ---- */
 const WORDS_=['zéro','une','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze'];

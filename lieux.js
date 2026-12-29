@@ -42,7 +42,7 @@ let hoursBy=ls.get('horaires',{});
 const HOURS_FRESH=14*864e5,SMALL='de du des la le les the of and et a au aux ou en sur'.split(' ');
 const words=t=>norm(t).replace(/['’]/g,' ').split(/[^\p{L}\p{N}]+/u).filter(x=>x.length>1&&!SMALL.includes(x));
 const hoursKey=s=>near5(s)+'|'+norm(s.name),hoursOf=s=>placed(s)?hoursBy[hoursKey(s)]:null;
-const wanted=s=>placed(s)&&['Visite','Musée','Activité','Pause','Restaurant'].includes(s.cat);
+const wanted=s=>placed(s)&&['Visite','Musée','Activité','Pause','Restaurant','Épicerie'].includes(s.cat);
 function matches(s,g){
  const mine=[s.name,WIKI[s.name]].filter(Boolean).map(words);
  return['name','name:fr','name:en','official_name','alt_name'].flatMap(k=>(g[k]||'').split(';')).some(n=>{const w=words(n);if(!w.length)return false;
@@ -76,8 +76,8 @@ function tooLate(d,s,i,l,when){
 function hoursAlerts(d){
  const when=schedule(d);return d.steps.flatMap((s,i)=>{const h=wanted(s)&&hoursOf(s)?.h,l=h&&slots(h,d.date,s);if(!l)return[];
   if(!l.length)return[{i,t:`« ${s.name} » semble fermé ${fr(d.date,{weekday:'long',day:'numeric',month:'long'})}. À vérifier sur le site officiel.`}];
-  const f=fixedTime(d,i),p=f?[f,f]:span(s);if(!p)return tooLate(d,s,i,l,when);const a=toMin(p[0]),b=toMin(p[1]);
-  return l.some(([x,y])=>x<=b&&(a===b?y>a:y>a+15))?(f?[]:tooLate(d,s,i,l,when)):[{i,t:`« ${s.name} » est prévu ${f?'à '+hm(f):`« ${s.time} »`}, mais les horaires connus sont ${slotText(l)}. À vérifier.`}];
+  const f=fixedTime(d,i),t=clock(Math.min(1395,when[i])),p=f?[f,f]:held(s)?span(s):moment(s)?[t,clock(Math.min(1439,when[i]+45))]:null;if(!f&&!held(s)){const z=tooLate(d,s,i,l,when);if(z.length||!p)return z}const a=toMin(p[0]),b=toMin(p[1]);
+  return l.some(([x,y])=>x<=b&&(a===b?y>a:y>a+15))?(f?[]:tooLate(d,s,i,l,when)):[{i,t:`« ${s.name} » est prévu ${f?'à '+hm(f):held(s)?`« ${s.time} »`:'vers '+about5(when[i])}, mais les horaires connus sont ${slotText(l)}. À vérifier.`}];
  });
 }
 /* rien de connu : on le dit, pour un musée ou un restaurant ; une place ou un parc n'a souvent pas d'horaires */
@@ -87,7 +87,7 @@ function hoursLine(d,s){const x=hoursOf(s),l=x?.h&&slots(x.h,d.date,s);if(!l)ret
  return`<p><b>Horaires ce jour-là</b><br>${l.length?cap(slotText(l)):'Semble fermé'}<small>D’après OpenStreetMap, à vérifier${site}</small></p>`}
 
 /* autour d'un point */
-const KINDS={cafe:['Café','[amenity~"^(cafe|ice_cream)$"]','Restaurant'],resto:['Restaurant','[amenity=restaurant]','Restaurant'],rapide:['Sur le pouce','[~"^(amenity|shop)$"~"^(fast_food|food_court|bakery|sandwich)$"]','Restaurant'],pub:['Pub ou bar','[amenity~"^(pub|bar)$"]','Restaurant'],voir:['À visiter','[tourism~"^(museum|attraction|gallery|viewpoint)$"][name]','Visite'],parc:['Parc','[leisure~"^(park|garden)$"][name]','Pause'],wc:['Toilettes','[amenity=toilets][access!~"^(private|customers|no)$"]','Pause'],courses:['Supermarché','[shop~"^(supermarket|convenience)$"]','Pause'],pharma:['Pharmacie','[amenity=pharmacy]','Pause'],argent:['Distributeur','[amenity=atm]','Pause']};
+const KINDS={cafe:['Café','[amenity~"^(cafe|ice_cream)$"]','Restaurant'],resto:['Restaurant','[amenity=restaurant]','Restaurant'],rapide:['Sur le pouce','[~"^(amenity|shop)$"~"^(fast_food|food_court|bakery|sandwich)$"]','Restaurant'],pub:['Pub ou bar','[amenity~"^(pub|bar)$"]','Restaurant'],voir:['À visiter','[tourism~"^(museum|attraction|gallery|viewpoint)$"][name]','Visite'],parc:['Parc','[leisure~"^(park|garden)$"][name]','Pause'],wc:['Toilettes','[amenity=toilets][access!~"^(private|customers|no)$"]','Pause'],courses:['Épicerie','[shop~"^(supermarket|convenience|greengrocer|deli)$"]','Épicerie'],pharma:['Pharmacie','[amenity=pharmacy]','Pause'],argent:['Distributeur','[amenity=atm]','Pause']};
 /* secours sans horaires */
 const TAGS={cafe:'amenity:cafe',resto:'amenity:restaurant',rapide:'amenity:fast_food',pub:'amenity:pub',voir:'tourism:museum',parc:'leisure:park',wc:'amenity:toilets',courses:'shop:supermarket',pharma:'amenity:pharmacy',argent:'amenity:atm'};
 async function photonNear(kind,la,ln){return(await json(`https://photon.komoot.io/reverse?lat=${la}&lon=${ln}&radius=1.5&limit=30&osm_tag=${TAGS[kind]}`)).features.map(f=>({lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0],g:{name:f.properties.name}}))}

@@ -13,7 +13,7 @@ function routeRow(l,k,all,end,on){
 /* « Midi » placé après une étape de l'après-midi : le moment noté ne suit plus l'ordre de la journée */
 function oddWhens(d){
  if(d.date<today_())return[];const t=schedule(d);let top=0;
- return d.steps.flatMap((s,i)=>{const m=moment(s);if(!m)return[];const x=toMin(m);if(hour(s)||x>=top){top=Math.max(top,x);return[]}return[{i,s,to:WHENS.filter(w=>toMin(MOMENTS[norm(w)])<=t[i]).at(-1)||WHENS[0],at:t[i]}]}).filter(x=>norm(x.to)!==norm(x.s.time));
+ return d.steps.flatMap((s,i)=>{const m=held(s);if(!m)return[];const x=toMin(m);if(hour(s)||x>=top){top=Math.max(top,x);return[]}return[{i,s,to:WHENS.filter(w=>toMin(MOMENTS[norm(w)])<=t[i]).at(-1)||WHENS[0],at:t[i]}]}).filter(x=>norm(x.to)!==norm(x.s.time));
 }
 function whenBox(d){
  const l=oddWhens(d);if(!l.length)return'';const x=l[0];

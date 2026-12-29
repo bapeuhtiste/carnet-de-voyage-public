@@ -1,19 +1,19 @@
 /* Propose plusieurs ordres pour une journée, selon les trajets, les horaires d'ouverture et le type de lieu.
    Chaque étape déplacée prend le moment (« Matin »…) de sa nouvelle place. Rien ne change sans accord. */
-const LOOSE=/^(|puis|ensuite|matin|midi|apres-midi|etape \d+)$/;
+const LOOSE=/^(|puis|ensuite|matin|midi|apres-midi|fin de journee|soir|etape \d+)$/;
 /* positions des étapes que l'on peut déplacer */
 function movable(d){
  const today=iso(new Date());if(d.date<today)return[];
  let from=0;if(d.date===today){from=timed(d)?nextIndex(d):0;if(from<0)return[]}
  const done=checks();
- return d.steps.flatMap((s,i)=>i>=from&&placed(s)&&!s.meal&&['Visite','Musée','Activité','Pause'].includes(s.cat)&&LOOSE.test(norm(s.time))&&!(s.booking&&done.includes(resa(d,s)))?[i]:[]);
+ return d.steps.flatMap((s,i)=>i>=from&&placed(s)&&!s.meal&&['Visite','Musée','Activité','Pause','Épicerie'].includes(s.cat)&&LOOSE.test(norm(s.time))&&!held(s)&&!(s.booking&&done.includes(resa(d,s)))?[i]:[]);
 }
 /* déroulé estimé d'une journée : minutes de trajet, attente et problèmes */
 function trial(d,steps,go=leg){
  const f=firstOf(steps);
  let t=9*60,prev=origin(d),travel=0,wait=0,late=0;const shut=[];
  steps.forEach((s,i)=>{
-  const w=prev&&placed(s)?go(prev,s)?.min||0:0,own=hour(s),h=own||(d.start&&i===f?d.start:moment(s));travel+=w;t+=w;
+  const w=prev&&placed(s)?go(prev,s)?.min||0:0,own=hour(s),h=own||(i===f?d.start||moment(s):held(s));travel+=w;t+=w;
   if(!own&&d.start&&i===f)t=toMin(d.start);
   if(hour(s))late+=Math.max(0,t-toMin(hour(s)));
   if(h)t=Math.max(t,toMin(h));
@@ -80,5 +80,5 @@ const orderActions={
  opt:()=>{const d=T.days.find(x=>x.date===sel)||T.days[0];if(movable(d).length<2)return toast('Pas assez d’étapes à déplacer ce jour-là.');orderDay(d)},
  orderok:(b,v)=>{const p=plan,x=p?.found?.list[+v];plan=null;S.close();if(!x)return;const d=T.days.find(y=>y.date===p.d.date);
   if(T!==p.trip||!d||JSON.stringify(d.steps)!==p.was)return toast('Le programme a changé entre-temps. Relance le calcul.');
-  const before=structuredClone(T.days);d.steps=x.steps;edit=false;save();render();toast('Nouvel ordre appliqué.',before)}
+  const before=structuredClone(T.days);d.steps=x.steps;relabel(d);edit=false;save();render();toast('Nouvel ordre appliqué.',before)}
 };
