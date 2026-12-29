@@ -90,7 +90,7 @@ function goodDay(d){
  const l=d.steps.filter(s=>typeOf(s)!=='move'),g=geste;if(!l.length||ls.get('belle','')===d.date||document.hidden||S.open||edit||$('#belle')||!T||curDay()!==d||!$('.dayview'))return;ls.set('belle',d.date);
  const cutName=s=>s.length>24?s.slice(0,23).trim()+'…':s,all=[...(leaving(d)?['Hôtel']:[]),...l.map(s=>cutName(s.name)),...(hasHome(d)?['Hôtel']:[])];
  /* neuf arrêts au plus : au-delà, un échantillon régulier */
- const names=all.length>9?Array.from({length:9},(_,i)=>all[Math.round(i*(all.length-1)/8)]):all,km_=Math.round(walked(d)),first=cap(few(l.length,'une étape','étapes'));
+ const names=all.length>9?Array.from({length:9},(_,i)=>all[Math.round(i*(all.length-1)/8)]):all,km_=Math.round(walked(d)),first=cap(few(l.length,'un step','steps'));
  const box=document.createElement('div');box.id='belle';box.innerHTML=`<svg viewBox="0 0 360 400" aria-hidden="true"></svg><p class="sr" role="status">Belle journée. ${first}${km_?`, environ ${km_} km à pied`:''}.</p>`;document.body.append(box);
  const svg=box.firstChild,draw=folding(svg,names,(t,T0)=>g.word('Belle journée.',180,318,33,t,T0+1230,26)
   +(t>T0+1600?`<text x="180" y="350" text-anchor="middle" font-size="18" style="fill:var(--mute)" opacity="${g.lin(t,T0+1650,T0+1950)}">${first}${km_?`, environ ${Math.round(km_*g.out(g.lin(t,T0+1700,T0+2700)))} km à pied`:''}</text>`:''));

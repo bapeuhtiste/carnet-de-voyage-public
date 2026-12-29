@@ -56,14 +56,14 @@ async function searchDays(me){
 }
 const total=l=>mins(Math.round(l.reduce((n,x)=>n+x.gain,0)/5)*5);
 function paintBox(){
- const e=$('#movebox'),l=moving?.trip===T&&moving.list||[];if(e)e.innerHTML=l.length?`<button class="info movebox" data-a="moving">${ic('sort')}<span><b>${l.length>1?`${l.length} étapes seraient mieux un autre jour`:`« ${esc(l[0].s.name)} » serait mieux un autre jour`}</b><small>Environ ${total(l)} de trajets en moins</small></span>${ic('next',18)}</button>`:'';
+ const e=$('#movebox'),l=moving?.trip===T&&moving.list||[];if(e)e.innerHTML=l.length?`<button class="info movebox" data-a="moving">${ic('sort')}<span><b>${l.length>1?`${l.length} steps seraient mieux un autre jour`:`« ${esc(l[0].s.name)} » serait mieux un autre jour`}</b><small>Environ ${total(l)} de trajets en moins</small></span>${ic('next',18)}</button>`:'';
 }
 function paintMoving(){if($('#movebox')&&T.days.length>1){seekDays();paintBox()}}
 /* ---- fenêtre ---- */
 let mover=null;
 const onDate=d=>fr(d.date,{weekday:'long',day:'numeric'}).replace(' ','\u00a0'),dayTint=k=>k?darkMap.matches?'#7f9dff':'#2f5fe0':darkMap.matches?'#e8efe6':'#1b2a1c';
 const dayCard=(d,k,steps,was)=>{const day={...d,_of:d,steps},n=l=>l.filter(s=>typeOf(s)!=='move').length,t=schedule(day),i=steps.length-1;
- return`<div><b><i style="background:${dayTint(k)}"></i>${cap(onDate(d))}</b><small>${was?`${n(was)} étape${n(was)>1?'s':''}, puis ${n(steps)}`:`${n(steps)} étape${n(steps)>1?'s':''}`}</small>${timed(day)&&i>=0?`<small>fini vers ${about5(t[i]+stay(steps[i]))}</small>`:''}</div>`};
+ return`<div><b><i style="background:${dayTint(k)}"></i>${cap(onDate(d))}</b><small>${was?`${n(was)} step${n(was)>1?'s':''}, puis ${n(steps)}`:`${n(steps)} step${n(steps)>1?'s':''}`}</small>${timed(day)&&i>=0?`<small>fini vers ${about5(t[i]+stay(steps[i]))}</small>`:''}</div>`};
 function smallMap(lines,s){
  const box=$('#movemap');if(!box||!window.L)return;pickM?.remove();
  try{const m=pickM=L.map(box,{fadeAnimation:false,zoomControl:false,scrollWheelZoom:false,dragging:false,doubleClickZoom:false,touchZoom:false,keyboard:false});m.attributionControl.setPrefix(false);const all=[...lines.flatMap(l=>l.pts),...(s?[s]:[])].filter(placed);
@@ -86,7 +86,7 @@ async function nextMove(){
 function endMoves(){
  const me=mover,l=me.done;if(!l.length){S.close();mover=null;return toast(me.no?'Compris, rien ne bouge.':'Tes journées sont déjà bien réparties.')}
  const days=[...new Set(l.flatMap(x=>x.dates))].sort().map(x=>T.days.find(d=>d.date===x)).filter(Boolean);
- S.innerHTML=`<div id="moving"><h2 tabindex="-1" autofocus>C’est réparti</h2><p>${l.length>1?`${l.length} étapes déplacées`:`« ${esc(l[0].name)} » déplacé`}, environ ${total(l)} de trajets en moins sur le voyage.</p>${days.length===2?'<div id="movemap" aria-hidden="true"></div>':''}<div class="dayduo">${days.map((d,k)=>dayCard(d,days.length===2?k:0,d.steps)).join('')}</div>
+ S.innerHTML=`<div id="moving"><h2 tabindex="-1" autofocus>C’est réparti</h2><p>${l.length>1?`${l.length} steps déplacés`:`« ${esc(l[0].name)} » déplacé`}, environ ${total(l)} de trajets en moins sur le voyage.</p>${days.length===2?'<div id="movemap" aria-hidden="true"></div>':''}<div class="dayduo">${days.map((d,k)=>dayCard(d,days.length===2?k:0,d.steps)).join('')}</div>
  <button class="big" data-a="close">Terminé</button><button class="ghost" data-a="moveundo">Tout annuler</button></div>`;S.scrollTop=0;S.querySelector('h2').focus({preventScroll:true});
  if(days.length===2)smallMap(days.map((d,k)=>({pts:visitsOf(d.steps),k})));
 }

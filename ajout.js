@@ -7,7 +7,7 @@ const addFood=k=>FOOD.includes(k);
 function addSheet(d,wish=false){
  closeNear();const a=adding=around={kind:'tout',list:[],date:d.date,wish,trip:id,lat:0,lng:0},on=likesOf(),all=Object.keys(LIKES);
  const kinds=[['tout','Tout'],...on.map(k=>[k,LIKES[k][0]]),['resto','Restaurants'],['cafe','Cafés'],...all.filter(k=>!on.includes(k)).map(k=>[k,LIKES[k][0]])];
- S.innerHTML=`<div id="nearmap"></div><div class="near ajout"><h2 class="sr" tabindex="-1" autofocus>Ajouter une étape</h2><div class="ntop"><div class="nhead"><div class="asearch"><label>${ic('find',21)}<input name="name" data-addr="place" value="" autocomplete="off" enterkeyhint="search" aria-label="Chercher ou écrire un lieu" placeholder="Chercher ou écrire un lieu"></label><div class="adrop" hidden><button type="button" class="aown" data-a="addown">${ic('edit',19)}<span></span></button><div class="sugg"></div></div></div><input type="hidden" name="address">${crossBtn()}</div>
+ S.innerHTML=`<div id="nearmap"></div><div class="near ajout"><h2 class="sr" tabindex="-1" autofocus>Ajouter un step</h2><div class="ntop"><div class="nhead"><div class="asearch"><label>${ic('find',21)}<input name="name" data-addr="place" value="" autocomplete="off" enterkeyhint="search" aria-label="Chercher ou écrire un lieu" placeholder="Chercher ou écrire un lieu"></label><div class="adrop" hidden><button type="button" class="aown" data-a="addown">${ic('edit',19)}<span></span></button><div class="sugg"></div></div></div><input type="hidden" name="address">${crossBtn()}</div>
   <div class="nkinds"><div class="row"><label class="chip aday"><span class="sr">Quel jour ?</span><select>${T.days.map(x=>`<option value="${x.date}">${esc(fr(x.date,{weekday:'short',day:'numeric'}))}</option>`).join('')}<option value="envie">Mes envies</option></select>${ic('down',16)}</label>${kinds.map(([k,t])=>`<button data-a="addkind" data-v="${k}" class="chip">${t}</button>`).join('')}</div></div><button class="chip nhere" data-a="addhere" hidden>${ic('near',18)} Chercher ici</button></div>
   <i class="aim" aria-hidden="true">${ic('pin',30)}</i>
   <small class="ncred"><a target="_blank" rel="noopener" href="https://openfreemap.org">OpenFreeMap</a> © <a target="_blank" rel="noopener" href="https://www.openmaptiles.org">OpenMapTiles</a> © <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></small>
@@ -62,7 +62,7 @@ function onWay(d,x){
  return best;
 }
 /* les numéros sont ceux des étapes dessinées sur la carte */
-const wayText=w=>{const l=addDay().steps.filter(s=>typeOf(s)!=='move'&&!sleeps(s)),n=l.indexOf(w.a)+1;return`${w.more<1.5?'Sur ton chemin':`${mins(Math.round(w.more))} de détour`}, entre les étapes ${n} et ${n+1}`};
+const wayText=w=>{const l=addDay().steps.filter(s=>typeOf(s)!=='move'&&!sleeps(s)),n=l.indexOf(w.a)+1;return`${w.more<1.5?'Sur ton chemin':`${mins(Math.round(w.more))} de détour`}, entre les steps ${n} et ${n+1}`};
 /* idées d'un filtre : Wikipédia pour les visites, OpenStreetMap pour manger ; d'abord ce qui est sur le chemin, puis le plus proche de la journée */
 async function addLoad(k,from){
  const a=adding,me=++addRun,alive=()=>me===addRun&&adding===a&&a.trip===id&&!!T&&S.open&&!!$('.ajout'),d=addDay();
@@ -87,7 +87,7 @@ async function addLoad(k,from){
  }catch(e){console.warn('ajout',e);if(alive()){addPaint();addSay(`<p>Les idées ne chargent pas. Tu peux quand même écrire ton lieu en haut.</p><button data-a="addkind" data-v="${k}">Réessayer</button>`)}}
 }
 const addSay=h=>{const b=$('#found');b.innerHTML=`<div class="nsay">${h}</div>${addMine()}`;b.classList.remove('vaste');addFit()};
-const addMine=()=>`<button class="wide amine" data-a="addown">${ic('edit',20)} Écrire mon étape moi-même</button>`;
+const addMine=()=>`<button class="wide amine" data-a="addown">${ic('edit',20)} Écrire mon step moi-même</button>`;
 function addCard(x,i){
  const d=addDay(),w=onWay(d,x),n=adding.wish?null:nearStep(d,x),t=typeOf(x.step()),where=w?wayText(w):n?nearText(n):'',more=!!$('#found').classList.contains('vaste');
  return`<div class="found" data-i="${i}"><span class="thumb ${t}" ${x.photo?.u?`data-p="${esc(x.photo.u)}"`:''}>${ic(TYPES[t][2])}</span><div class="atxt"><b>${esc(x.name)}</b><small>${x.sort?`<i class="k ${t}">${esc(x.sort)}</i>${where?w?'. ':', ':''}`:''}${esc(where||(x.sort?'':x.label||''))}</small>${x.about?`<p class="about">${esc(x.about)}</p>`:''}</div><div class="row">${addButton(x,i)}<button data-a="nearmore" aria-expanded="${more}">${more?'Réduire':'Détails'}</button><button class="aplus" data-a="addmore" data-v="${i}">Choisir l’heure, ajouter une note</button>${x.wiki?`<a class="btn aplus" target="_blank" rel="noopener" href="${esc(x.wiki)}">En savoir plus</a>`:''}<a class="btn aplus" target="_blank" rel="noopener" href="${esc(plansPage(x))}">Plans</a></div></div>`;

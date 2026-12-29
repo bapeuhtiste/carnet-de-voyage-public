@@ -6,7 +6,7 @@ const stepIcon=s=>typeOf(s)!=='move'&&s.cat!=='Supermarché'?TYPES[typeOf(s)][2]
 /* ---- phrases ---- */
 const WORDS_=['zéro','une','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze'];
 const few=(n,one,many=one+'s')=>n===1?one:`${WORDS_[n]||n} ${many}`;
-const steps_=n=>few(n,'une étape','étapes'),days_=n=>few(n,'un jour','jours');
+const steps_=n=>few(n,'un step','steps'),days_=n=>few(n,'un jour','jours');
 const oclock=m=>{const x=Math.round(m/5)*5%1440;return`${Math.floor(x/60)} h${x%60?' '+String(x%60).padStart(2,'0'):''}`};
 /* une expression courte ne se coupe pas en fin de ligne */
 const key_=(t,x)=>`<em class="k ${t}${x.length<20?' one':''}">${x}</em>`;
@@ -18,7 +18,7 @@ function legState(d,i){if(d.date!==today_()||!timed(d))return'';const n=nextInde
 const stepState=(d,i)=>d.date===today_()&&i===nowIndex(d)?'here':legState(d,i);
 const endOf=d=>{const t=schedule(d),i=d.steps.length-1;return t[i]+stay(d.steps[i])};
 /* journée finie : ce qui a été fait, sans félicitations */
-const doneText=d=>{const n=d.steps.filter(s=>typeOf(s)!=='move'&&!sleeps(s)).length;return n?`${cap(steps_(n))} faite${n>1?'s':''}`:'Journée finie'};
+const doneText=d=>{const n=d.steps.filter(s=>typeOf(s)!=='move'&&!sleeps(s)).length;return n?`${cap(steps_(n))} fait${n>1?'s':''}`:'Journée finie'};
 /* résumé d'une journée : ce qu'il reste aujourd'hui, ou tout le programme */
 function dayPhrase(d,named=true){
  const n=d.steps.length,name=cap(fr(d.date,{weekday:'long',day:'numeric'})),done=d.date===sim?pastCount(d):0,left=n-done,t=n&&typeOf(d.steps[Math.min(done,n-1)]);
@@ -35,7 +35,7 @@ function leadOf(d){
  if(i>=0)return{top:c>=0?`<button class="plain nowline" data-a="step" data-v="${c}">En ce moment : <b>${esc(d.steps[c].name)}</b>, ${untilText(d,c)}</button>`:'',h:nextPhrase(d,i),sub:nextWhere(d,i),al:i};
  if(today&&d.steps.length&&timed(d)){const s=d.steps[c];
   return{top:'',h:s?`${key_(typeOf(s),esc(s.name))}, ${untilText(d,c)}.`:next?`${doneText(d)}. ${next.date===add(sim,1)?'Demain':cap(fr(next.date))}, ${key_('eat',esc(next.title)||'la suite')}.`:`${key_('eat','Voyage terminé')}, bon retour.`,go:next?bigBtn('openday',next.date===add(sim,1)?'Voir demain':'Voir la suite',next.date):'',home:true}}
- return{top:when,h:dayPhrase(d),go:d.steps.length||wideScreen.matches?'':bigBtn('add','Ajouter une étape'),empty:!d.steps.length,end:sim>z};
+ return{top:when,h:dayPhrase(d),go:d.steps.length||wideScreen.matches?'':bigBtn('add','Ajouter un step'),empty:!d.steps.length,end:sim>z};
 }
 const put=(e,h)=>{if(e&&e._h!==h){e._h=h;e.innerHTML=h}};
 function paintLead(d){
@@ -69,7 +69,7 @@ function pastRun(d){
 }
 function pastRow(d,n){
  const c=n-(bedFirst(d)?1:0),open=pastOpen===pastKey(d);
- return`<div class="${open?'way':'item st gone done'} pastrow a-none b-${n<d.steps.length?seg(d,n):homeSeg(d)}">${open?'':'<i class="dot"></i>'}<button class="plain" data-a="showpast" aria-expanded="${open}">${cap(few(c,'une étape faite','étapes faites'))} ${ic('next',18)}</button></div>`;
+ return`<div class="${open?'way':'item st gone done'} pastrow a-none b-${n<d.steps.length?seg(d,n):homeSeg(d)}">${open?'':'<i class="dot"></i>'}<button class="plain" data-a="showpast" aria-expanded="${open}">${cap(few(c,'un step fait','steps faits'))} ${ic('next',18)}</button></div>`;
 }
 function dayLine(d,done,first){
  const n=pastRun(d),here=n<d.steps.length&&stepState(d,n)==='here',hide=n&&pastOpen!==pastKey(d),past=(h,on)=>hide&&on?h.replace('<div class="','<div class="past '):h;
@@ -80,11 +80,11 @@ function program(d){
  /* « Organiser » en tête de journée ; « Terminé » prend sa place, et reste aussi en bas de la liste */
  const top=edit?'<button class="done" data-a="mode">Terminé</button>':d.steps.length>1?`<button data-a="mode">${ic('sort',20)} Organiser</button>`:'';
  const facts=`${d.title?`<p class="daytitle">${esc(d.title)}</p>`:''}${cityLine(d)}<div class="facthead"><div class="facts"><p id="total"></p><p id="meteo"></p><p id="sunline"></p></div>${top}</div><div id="tips"></div>`;
- if(edit)return`${facts}<div class="organize">${movable(d).length>1?`<button class="wide" data-a="opt">${ic('sort',20)} Me proposer d’autres ordres</button>`:''}${d.steps.length?'<p><small>Fais glisser ⠿ pour déplacer une étape, même vers un autre jour. Touche-la pour la modifier.</small></p>':''}</div>
+ if(edit)return`${facts}<div class="organize">${movable(d).length>1?`<button class="wide" data-a="opt">${ic('sort',20)} Me proposer d’autres ordres</button>`:''}${d.steps.length?'<p><small>Fais glisser ⠿ pour déplacer un step, même vers un autre jour. Touche-le pour le modifier.</small></p>':''}</div>
   <div class="line compact">${d.steps.map((s,i)=>sortRow(d,i)).join('')||'<p>Journée libre pour l’instant.</p>'}</div>
   <button class="big" data-a="mode">Terminé</button><div class="actions_"><button class="ghost" data-a="quick">Coller une liste de lieux</button><button class="ghost" data-a="title">Titre de la journée</button><button class="ghost" data-a="daycity">Ville de la journée</button></div>${dayButton(d)}`;
  return`${facts}${moveRow(d)}${dayLine(d,done,first)}
-  ${d.steps.length?`<button class="plain addstep" data-a="add">${ic('more',20)} Ajouter une étape</button>`:`${wideScreen.matches?'<button class="big" data-a="add">Ajouter une étape</button>':''}${ideaBox()}<button class="wide" data-a="quick">${ic('paste',20)} Coller une liste de lieux</button>`}
+  ${d.steps.length?`<button class="plain addstep" data-a="add">${ic('more',20)} Ajouter un step</button>`:`${wideScreen.matches?'<button class="big" data-a="add">Ajouter un step</button>':''}${ideaBox()}<button class="wide" data-a="quick">${ic('paste',20)} Coller une liste de lieux</button>`}
   <div class="two"><button data-a="aroundme">${ic('near',20)} Autour de moi</button></div>${dayWishes(d)}${d.steps.some((x,i)=>linked(prior(d,i),x))||townMove(d)?credits():''}`;
 }
 /* « Tout » : les jours et leur couleur sur la carte */
@@ -124,11 +124,11 @@ document.addEventListener('scroll',e=>{if(e.target.classList?.contains('days'))e
 let lastDay='';
 /* vue Carte : prévient quand une étape n'y apparaît pas, faute d'endroit connu */
 const lostSteps=d=>d.steps.map((s,i)=>!placed(s)&&typeOf(s)!=='move'?i:-1).filter(i=>i>=0);
-const lostHint=d=>{const l=lostSteps(d),b=baseOf(d),far=!placed(b||T)&&!d.steps.some(placed);if(far)return`<button class="plain nowline lost" data-a="${T.country?'daycity':'where'}">${ic('map',18)} <span>${b||T.country?`« ${esc(b?.name||T.country)} » n’est pas encore située sur la carte.`:'La ville n’est pas encore choisie.'} <b>Choisir la ville</b></span></button>`;return l.length?`<button class="plain nowline lost" data-a="lost" data-v="${l[0]}">${ic('map',18)} <span>${l.length>1?`${cap(few(l.length,'une étape','étapes'))} ne sont pas encore sur la carte`:`« ${esc(d.steps[l[0]].name)} » n’est pas encore sur la carte`}</span></button>`:''};
+const lostHint=d=>{const l=lostSteps(d),b=baseOf(d),far=!placed(b||T)&&!d.steps.some(placed);if(far)return`<button class="plain nowline lost" data-a="${T.country?'daycity':'where'}">${ic('map',18)} <span>${b||T.country?`« ${esc(b?.name||T.country)} » n’est pas encore située sur la carte.`:'La ville n’est pas encore choisie.'} <b>Choisir la ville</b></span></button>`;return l.length?`<button class="plain nowline lost" data-a="lost" data-v="${l[0]}">${ic('map',18)} <span>${l.length>1?`${cap(few(l.length,'un step','steps'))} ne sont pas encore sur la carte`:`« ${esc(d.steps[l[0]].name)} » n’est pas encore sur la carte`}</span></button>`:''};
 function renderDay(d){
  const wide=wideScreen.matches;if(mapAll&&!wide)tab='jour';const up=tab==='prog',line=(wide||up)&&!mapAll;
  const view=[id,sel,mapAll,line,edit].join(),fresh=view!==lastDay||!$('.dayview'),kept=fresh?0:$('.pane').scrollTop;lastDay=view;
- if(!$('.dayview'))V.innerHTML=`<div class="dayview"><div class="mapbox"><div id="map"></div></div><div class="dock"><div class="mapfoot"><small><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">©&nbsp;OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">©&nbsp;OpenStreetMap</a></small><button class="round" data-a="fit" aria-label="Tout voir">${ic('full')}</button><button class="round" data-a="me" aria-label="Ma position">${ic('me')}</button></div><section class="panel"></section><div class="picks" role="region" aria-label="Étapes de la journée"></div></div><div class="topbar"></div><div id="mapnote" role="status" hidden></div></div>`;
+ if(!$('.dayview'))V.innerHTML=`<div class="dayview"><div class="mapbox"><div id="map"></div></div><div class="dock"><div class="mapfoot"><small><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">©&nbsp;OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">©&nbsp;OpenStreetMap</a></small><button class="round" data-a="fit" aria-label="Tout voir">${ic('full')}</button><button class="round" data-a="me" aria-label="Ma position">${ic('me')}</button></div><section class="panel"></section><div class="picks" role="region" aria-label="Steps de la journée"></div></div><div class="topbar"></div><div id="mapnote" role="status" hidden></div></div>`;
  const D=$('.dayview');D.classList.toggle('up',up&&!wide);D.classList.toggle('sorting',edit);
  /* rangée inchangée : on la laisse, son animation continue */
  const slid=daySlide(),bar=$('.topbar'),tops=`${sampleBar()}<div class="tops">${strip(d)}${wide?'':switcher()}</div>`;if(bar.was!==tops){bar.innerHTML=tops;bar.was=tops}notice(placing?noted:noTiles?NO_TILES:'');

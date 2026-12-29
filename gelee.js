@@ -43,11 +43,13 @@ function lineAfter(d,old){
  const steps=m=>[...m.keys()].filter(k=>k[0]==='e').join('|'),now=measureLine(x);if(steps(old.tops)===steps(now))return;
  const back=t=>Math.exp(-8.5*t)*Math.cos(9*t),cap_=v=>Math.max(-420,Math.min(420,v)),opt={duration:JELLY,delay:140,fill:'backwards'};
  const run=(e,f)=>e.animate(Array.from({length:39},(_,k)=>f(k===38?1:1-back(k/38*JELLY/1000))),opt);
- let from=null,first=null;
+ /* décalage de la ligne entière, quand le titre au-dessus change de nombre de lignes : les morceaux nouveaux le suivent aussi */
+ const kept=[...x.rows.keys()].find(k=>now.get(k)!=null&&old.tops.get(k)!=null),top_=[...now.values()].find(y=>y!=null);
+ let from=null,first=null,shift=kept?cap_(old.tops.get(kept)-top_):0;
  for(const[k,e]of x.rows){const y=now.get(k);if(y==null)continue;const was=old.tops.get(k);
-  if(was!=null){from=null;const dy=cap_(was-y);if(Math.abs(dy)>1)run(e,g=>({translate:`0 ${dy*(1-g)}px`}));continue}
+  if(was!=null){from=null;const dy=shift=cap_(was-y);if(Math.abs(dy)>1)run(e,g=>({translate:`0 ${dy*(1-g)}px`}));continue}
   /* morceau nouveau : il s'étire en même temps que la ligne, sans la couper */
-  from??=y;const o=y-from;run(e,g=>({transformOrigin:'0 0',transform:`translateY(${o*(g-1)}px) scaleY(${Math.max(.01,g)})`}));
+  from??=y;const o=y-from;run(e,g=>({transformOrigin:'0 0',transform:`translateY(${(o-shift)*(g-1)}px) scaleY(${Math.max(.01,g)})`}));
   if(k[0]==='e'){first??=k;const t=e.querySelector('.thumb');t?.animate([{scale:0},{scale:0,offset:.12},{scale:1.22,offset:.4},{scale:.92,offset:.58},{scale:1.05,offset:.76},{scale:1}],{duration:1100,delay:140,fill:'backwards',easing:'ease-in-out'})}}
  let e=x.l.nextElementSibling;if(e&&old.after!=null){const dy=cap_(old.after-e.getBoundingClientRect().top);if(Math.abs(dy)>1)for(;e;e=e.nextElementSibling)run(e,g=>({translate:`0 ${dy*(1-g)}px`}))}
  /* l'étape qu'on vient d'ajouter se montre si elle est hors de l'écran */

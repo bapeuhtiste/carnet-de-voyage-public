@@ -268,7 +268,7 @@ const guessCat=n=>CAT_WORDS.find(([,r])=>r.test(norm(n)))?.[0]||'Visite';
 /* pour ajouter, le lieu et le jour suffisent : le type se devine et le reste est replié */
 function stepForm(d,s,wish=false,pre=null){
  const when_=['time','À quel moment ?',s?.time||'','when'],stay_=['duration','Combien de temps sur place ?',s||{name:'',cat:'Visite'},'stay'];
- form(s?wish?'Modifier l’envie':'Modifier l’étape':wish?'Ajouter une envie':'Ajouter une étape',[['name','Quel lieu ?',s?.name||pre?.name,'place'],{html:'<div id="pick" hidden></div>'},['cat',s?'Quel type ?':'Type',s?.cat||pre?.cat||(pre?.name?guessCat(pre.name):'Visite'),'cats'],['day','Quel jour ?',wish?'envie':fr(d.date),'days'],...(s?[when_,stay_,{more:'Ajouter une note, une réservation…',open:!!(s.tip||s.booking)}]:[{more:'Plus d’options'},when_,stay_]),['tip','Note',s?.tip,'area'],['booking','Billet ou réservation à préparer',s?.booking],['address','Adresse',s?.address||pre?.address,'addr'],['lieu','Intérieur ou extérieur',s?.lieu||'Automatique',['Automatique','Intérieur','Extérieur']]],async(v,geo)=>{
+ form(s?wish?'Modifier l’envie':'Modifier le step':wish?'Ajouter une envie':'Ajouter un step',[['name','Quel lieu ?',s?.name||pre?.name,'place'],{html:'<div id="pick" hidden></div>'},['cat',s?'Quel type ?':'Type',s?.cat||pre?.cat||(pre?.name?guessCat(pre.name):'Visite'),'cats'],['day','Quel jour ?',wish?'envie':fr(d.date),'days'],...(s?[when_,stay_,{more:'Ajouter une note, une réservation…',open:!!(s.tip||s.booking)}]:[{more:'Plus d’options'},when_,stay_]),['tip','Note',s?.tip,'area'],['booking','Billet ou réservation à préparer',s?.booking],['address','Adresse',s?.address||pre?.address,'addr'],['lieu','Intérieur ou extérieur',s?.lieu||'Automatique',['Automatique','Intérieur','Extérieur']]],async(v,geo)=>{
   const back=undoAll(),marks=checks(),day0=sel,trip0=id,state0=JSON.stringify([T.days,T.wishes||[]]),was=s?.time||'';if(s&&!wish)relabel(d);const later_=v.day==='envie',to=T.days.find(x=>fr(x.date)===v.day)||d,from=wish?T.wishes??=[]:d.steps,into=later_?T.wishes??=[]:to.steps;delete v.day;
   v.time=v.when==='heure'?cleanTime(v.time):v.when||'';delete v.when;if(s&&v.time===was)v.time=s.time||'';const old=s&&!wish&&resa(d,s),retime=s&&s.time!==v.time&&!!moment(v);
   const moved=!s||s.name!==v.name||(s.address||'')!==v.address,renamed=s&&s.name!==v.name,o=s||{};Object.assign(o,v);if(o.lieu==='Automatique')delete o.lieu;
@@ -283,7 +283,7 @@ function stepForm(d,s,wish=false,pre=null){
    /* on est passé à autre chose : le message ne reste pas devant */
    const said=$('#toast');N.addEventListener('click',()=>said?.remove(),{once:true})}
   if(moved&&!geo.address){const k=id;busy++;try{await locate(o,to)}finally{busy--}if(k!==id)return;save();render()}
- },s&&!wish?'<button type="button" class="ghost danger" data-a="del">Supprimer l’étape</button>':'');
+ },s&&!wish?'<button type="button" class="ghost danger" data-a="del">Supprimer le step</button>':'');
  S.current={d,s};if(s&&placed(s))pickMap(d,s);if(pre&&placed(pre))fromIdea(d,pre);
  if(!s){const f=S.querySelector('[name=cat]').closest('.field'),nm=S.querySelector('[name=name]'),set=c=>{const x=f.querySelector(`[value="${c}"]`);if(x)x.checked=true};f.classList.add('guess');
   f.insertAdjacentHTML('beforeend','<button type="button" class="plain" data-more-types>Changer</button>');f.querySelector('[data-more-types]').onclick=()=>{f.classList.remove('guess');f.dataset.mine=1;f.querySelector(':checked').focus()};
@@ -407,7 +407,7 @@ const swap_=(d,i,j)=>{const a=d.steps;if(j>=0&&j<a.length){reorder(d,()=>{[a[i],
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v,d=T&&(T.days.find(x=>x.date===sel)||T.days[0]);if(accountFirst(a))return;
  ({home,new:newTrip,open:()=>open_(v),close:()=>S.close(),tab:()=>{const again=onDay(),e=$('#toast');/* un simple avis ne suit pas d'un écran à l'autre ; « Annuler » reste */if(e?.lastChild.textContent==='OK')e.remove();tab=v;edit=false;part='';if(v==='jour'){mapAll=false;picked=null;lastDay='';/* un second appui ramène à aujourd'hui */if(again&&T.days.some(x=>x.date===today_()))sel=today_()}if(v==='outils')tool='';render();scrollTo(0,0)},day:()=>{sel=v;mapAll=false;render()},mode:()=>{edit=!edit;tab='prog';render()},
  step:()=>edit?stepForm(d,d.steps[+v]):sheet(d,+v),edit:()=>{S.close();stepForm(d,d.steps[+v])},
- del:()=>{{const before=structuredClone(T.days);reorder(d,()=>d.steps.splice(d.steps.indexOf(S.current.s),1));S.close();save();render();toast('Étape supprimée.',before)}},
+ del:()=>{{const before=structuredClone(T.days);reorder(d,()=>d.steps.splice(d.steps.indexOf(S.current.s),1));S.close();save();render();toast('Step supprimé.',before)}},
  up:()=>swap_(d,+v,+v-1),down:()=>swap_(d,+v,+v+1),
  title:()=>form('Titre de la journée',[['title','Titre',d.title]],x=>{d.title=x.title;save();render()}),
  item:()=>form('À préparer',[['list','Quoi ? Un élément par ligne','','area']],x=>{const l=[...new Set(x.list.split('\n').map(y=>y.trim()).filter(Boolean))].filter(y=>!T.checklist.includes(y));if(!l.length)return;T.checklist.push(...l);save();render()},'','Ajouter'),

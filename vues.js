@@ -124,12 +124,12 @@ function tripScene(d,later){
 }
 function dayInside(d){
  const f=dayFace(d),l=dayStops(d),t=schedule(d),k=T.days.indexOf(d),n=placeName(d),big=esc(n||cap(fr(d.date,{weekday:'long',day:'numeric'}))),place=n&&d.title&&d.city?esc(d.city)+', ':'';
- return`<div class="open_"><div class="bann ${typeOf(f||l[0])}" ${f?.photo?`data-p="${esc(f.photo.u)}"`:f?`data-w="${esc(f.name)}"`:''} data-big>${tripScene(d,!!f)}<button class="fold_" data-a="unfold" data-v="${esc(d.date)}" aria-expanded="true"><b>${big}</b><small>${n?place+cap(fr(d.date,{weekday:'long',day:'numeric',month:'long'})):`${l.length} étape${l.length>1?'s':''}`}${toBook(d)?`, ${toBook(d)} à réserver`:''}${ferieChip(d)}</small></button><button class="see_" data-a="openday" data-v="${esc(d.date)}">Voir la journée</button></div>
+ return`<div class="open_"><div class="bann ${typeOf(f||l[0])}" ${f?.photo?`data-p="${esc(f.photo.u)}"`:f?`data-w="${esc(f.name)}"`:''} data-big>${tripScene(d,!!f)}<button class="fold_" data-a="unfold" data-v="${esc(d.date)}" aria-expanded="true"><b>${big}</b><small>${n?place+cap(fr(d.date,{weekday:'long',day:'numeric',month:'long'})):`${l.length} step${l.length>1?'s':''}`}${toBook(d)?`, ${toBook(d)} à réserver`:''}${ferieChip(d)}</small></button><button class="see_" data-a="openday" data-v="${esc(d.date)}">Voir la journée</button></div>
  <div class="stops_${l.length>4?' many':''}">${l.map(s=>{const i=d.steps.indexOf(s);return`<button data-a="mapstep" data-v="${k}-${i}">${thumb(s,'rond')}<span class="k ${typeOf(s)}">${startAt(d,i,t)}</span><span class="nm_">${esc(s.name)}</span></button>`}).join('')}</div></div>`;
 }
 const toBook=x=>{const done=checks();return x.date<today_()?0:x.steps.filter(y=>y.booking&&!done.includes(resa(x,y))&&!bookGone(x,y)).length};
 function dayRow(x){
- const on=x.date===openDay()&&x.steps.length>0,n=placeName(x),w=fr(x.date,{weekday:'long'}),left=toBook(x),c=x.steps.length?`${x.steps.length} étape${x.steps.length>1?'s':''}`:'libre';
+ const on=x.date===openDay()&&x.steps.length>0,n=placeName(x),w=fr(x.date,{weekday:'long'}),left=toBook(x),c=x.steps.length?`${x.steps.length} step${x.steps.length>1?'s':''}`:'libre';
  return`<div class="day_${on?' deplie':''}${x.date===sim?' today':''}${x.date<sim?' past':''}" data-day="${esc(x.date)}"><div class="fold head_"><div><button class="dayhead" data-a="${x.steps.length?'unfold':'openday'}" data-v="${esc(x.date)}" ${x.steps.length?'aria-expanded="false"':''}><span class="num_">${+x.date.slice(8)}</span><span class="txt"><b>${n?esc(n):cap(w)}${ferieChip(x)}</b>${left?`<small class="red">${left} à réserver</small>`:''}</span><small>${n?cap(w)+(x.steps.length?'':', libre'):cap(c)}</small></button></div></div><div class="fold in_"><div>${on?dayInside(x):''}</div></div></div>`;
 }
 /* ouvre ou referme un jour sans refaire l'écran : la page garde sa place */

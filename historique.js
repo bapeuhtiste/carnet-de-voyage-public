@@ -17,7 +17,7 @@ function describe(a,b,by=''){
  for(const k in y)if(!x[k])out.push(`« ${y[k].s.name} » ajouté (${short(y[k].d.date)})`);
  for(const k in x)if(!y[k])out.push(`« ${x[k].s.name} » supprimé (${short(x[k].d.date)})`);
  for(const k in y)if(x[k]){if(x[k].d.uid!==y[k].d.uid)out.push(`« ${y[k].s.name} » déplacé ${y[k].d.date?'au '+short(y[k].d.date):'dans les envies'}`);if(!same({...x[k].s,keep:0},{...y[k].s,keep:0}))out.push(`« ${y[k].s.name} » modifié`)}
- if(!out.length&&a.trip.days.some((d,i)=>b.trip.days[i]&&!same(d.steps.map(s=>s.uid),b.trip.days[i].steps.map(s=>s.uid))))out.push('ordre des étapes changé');
+ if(!out.length&&a.trip.days.some((d,i)=>b.trip.days[i]&&!same(d.steps.map(s=>s.uid),b.trip.days[i].steps.map(s=>s.uid))))out.push('ordre des steps changé');
  const nom=r=>r.split('|')[2],moved=new Set(out.length?a.resas.map(nom):[]);
  for(const r of b.resas)if(!a.resas.includes(r)&&!moved.has(nom(r)))out.push(`réservation « ${nom(r)} » cochée`);
  for(const r of a.resas)if(!b.resas.includes(r)&&!b.resas.some(z=>nom(z)===nom(r)))out.push(`réservation « ${nom(r)} » décochée`);
@@ -47,7 +47,7 @@ const moment_=t=>new Date(t).toLocaleString('fr-FR',{weekday:'short',day:'numeri
 const journalBox=k=>{const l=journal(k);return l.length?`<details class="more"><summary>Derniers changements reçus</summary>${l.map(x=>`<p><small>${moment_(x.at)}</small>${said(x.by,x.list.join(', '))}</p>`).join('')}</details>`:''};
 function versionsSheet(){
  const l=versions(id);
- S.innerHTML=`<h2 tabindex="-1" autofocus>Revenir en arrière</h2>${l.length?`<p>Choisis un état du voyage à remettre.${shared(id)?' Tous les membres le recevront.':''} Tu pourras annuler. Les dépenses et l’album photo ne changent pas.</p>${l.map((v,i)=>`<button class="place" data-a="restorev" data-v="${i}"><span></span><span><b>Avant ${esc(moment_(v.at))}</b><small>${v.trip.days.length} jour${v.trip.days.length>1?'s':''}, ${v.trip.days.reduce((n,d)=>n+d.steps.length,0)} étapes</small></span></button>`).join('')}`:'<p>Rien à remettre pour l’instant. Les versions précédentes apparaîtront ici après tes prochaines modifications.</p>'}<button class="ghost" data-a="close">Fermer</button>`;
+ S.innerHTML=`<h2 tabindex="-1" autofocus>Revenir en arrière</h2>${l.length?`<p>Choisis un état du voyage à remettre.${shared(id)?' Tous les membres le recevront.':''} Tu pourras annuler. Les dépenses et l’album photo ne changent pas.</p>${l.map((v,i)=>`<button class="place" data-a="restorev" data-v="${i}"><span></span><span><b>Avant ${esc(moment_(v.at))}</b><small>${v.trip.days.length} jour${v.trip.days.length>1?'s':''}, ${v.trip.days.reduce((n,d)=>n+d.steps.length,0)} steps</small></span></button>`).join('')}`:'<p>Rien à remettre pour l’instant. Les versions précédentes apparaîtront ici après tes prochaines modifications.</p>'}<button class="ghost" data-a="close">Fermer</button>`;
  S.showModal();S.scrollTop=0;
 }
 function swapTrip(t){T=structuredClone(t);if(!T.days.some(d=>d.date===sel))sel=T.days[0].date;save();render()}

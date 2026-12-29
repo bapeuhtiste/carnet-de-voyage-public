@@ -11,7 +11,7 @@ function nearby(l){
  const r=l.filter(x=>km(c,x)<100);return r.length?r:l;
 }
 function closeMap(){map?.remove();map=null;pins={};meLayer=over=null;mapKey='';fit=()=>{};drawLegs=()=>{}}
-const NO_TILES='La carte ne charge pas. Tes étapes sont là quand même. <button data-a="mapretry">Réessayer</button>';
+const NO_TILES='La carte ne charge pas. Tes steps sont là quand même. <button data-a="mapretry">Réessayer</button>';
 let noted='',noTiles=false;
 function notice(html){noted=html;const n=$('#mapnote');if(n){n.innerHTML=html;n.hidden=!html}}
 /* place laissée libre autour des étapes : les panneaux posés sur la carte, plus la hauteur des photos */
@@ -92,7 +92,7 @@ function drawMap(d,cur=-1){
 
  if(!shown.length&&everywhere.length&&target.length&&!towns.length){
   everywhere.forEach(x=>L.circleMarker(at(x),{radius:6,color:'#fff',weight:2,fillColor:'#7f8f80',fillOpacity:1}).bindTooltip(esc(x.name)).addTo(over));
-  if(!noTiles&&!placing)notice('Aucune étape de ce jour n’est placée. Les points gris sont les autres jours.');
+  if(!noTiles&&!placing)notice('Aucun step de ce jour n’est placé. Les points gris sont les autres jours.');
  }
  /* rues réelles à pied quand elles sont connues, lignes de transport à leur couleur, sinon pointillés (voir traits.js) */
  const legs=L.layerGroup().addTo(over);

@@ -60,7 +60,7 @@ async function orderDay(d){
  const facts=(x,l)=>`${guess(l)?'Environ ':''}${mins(x.travel)} de trajets, fin vers ${hm(Math.round(x.end/15)*15)}`;
  const show=busy=>{
   const{now,list}=me.found=proposals(d),y=S.scrollTop,unknown=d.steps.filter(s=>wanted(s)&&!hoursOf(s)?.h).length;
-  S.innerHTML=`<h2 tabindex="-1" autofocus>${list.length?'Quel ordre préfères-tu ?':'Ton ordre est déjà le bon'}</h2><p id="calc" role="status"><small>${busy?'Je précise les temps de trajet…':'Étapes à heure fixe, repas et réservations cochées ne bougent pas.'}</small></p>
+  S.innerHTML=`<h2 tabindex="-1" autofocus>${list.length?'Quel ordre préfères-tu ?':'Ton ordre est déjà le bon'}</h2><p id="calc" role="status"><small>${busy?'Je précise les temps de trajet…':'Steps à heure fixe, repas et réservations cochées ne bougent pas.'}</small></p>
   <div class="choice now"><h3>Ton ordre actuel</h3><p>${facts(now,d.steps)}</p>${now.shut.length?`<p class="warn">Peut-être fermé à l’heure prévue : ${names(now.shut)}.</p>`:''}</div>
   ${list.map((x,k)=>{const g=now.travel-x.travel,day={...d,steps:x.steps},at_=schedule(day);return`<div class="choice"><h3>${x.name}</h3><p>${facts(x,x.steps)}${Math.abs(g)>=5?`, <b class="${g>0?'less':''}">${mins(Math.abs(g))} de ${g>0?'moins':'plus'}</b>`:''}</p><ol class="order">${x.steps.map((s,i)=>`<li><small>${hm(fixedTime(day,i))||hm(Math.round(at_[i]/5)*5%1440)}</small><b>${esc(s.name)}</b>${s.name!==d.steps[i].name?'<em>déplacé</em>':''}</li>`).join('')}</ol>${x.shut.length?`<p class="warn">Peut-être fermé à l’heure prévue : ${names(x.shut)}.</p>`:''}<button class="big" data-a="orderok" data-v="${k}">Choisir cet ordre</button></div>`}).join('')}
   ${unknown?`<p><small>Horaires d’ouverture inconnus pour ${unknown} lieu${unknown>1?'x':''}, à vérifier.</small></p>`:''}<button class="ghost" data-a="close">Garder mon ordre</button>`;S.scrollTop=y;
@@ -77,7 +77,7 @@ async function orderDay(d){
  if(alive())show(false);
 }
 const orderActions={
- opt:()=>{const d=T.days.find(x=>x.date===sel)||T.days[0];if(movable(d).length<2)return toast('Pas assez d’étapes à déplacer ce jour-là.');orderDay(d)},
+ opt:()=>{const d=T.days.find(x=>x.date===sel)||T.days[0];if(movable(d).length<2)return toast('Pas assez de steps à déplacer ce jour-là.');orderDay(d)},
  orderok:(b,v)=>{const p=plan,x=p?.found?.list[+v];plan=null;S.close();if(!x)return;const d=T.days.find(y=>y.date===p.d.date);
   if(T!==p.trip||!d||JSON.stringify(d.steps)!==p.was)return toast('Le programme a changé entre-temps. Relance le calcul.');
   const before=structuredClone(T.days);d.steps=x.steps;relabel(d);edit=false;save();render();toast('Nouvel ordre appliqué.',before)}
