@@ -168,7 +168,7 @@ const joinNote=()=>{const n=Object.values(local()).filter(t=>!t.sample||t.sample
 /* premier passage dans un navigateur : l'app se présente. Ailleurs (icône installée, invitation, voyage déjà là) : la connexion, tout de suite */
 const newcomer=()=>!ls.get('invitation')&&Object.values(local()).every(t=>t.sample)&&!installed();
 const phone=(n,alt,lazy=true)=>`<img class="phone" src="apercus/${n}.webp" width="620" height="1342" alt="${alt}" ${lazy?'loading="lazy"':''}>`;
-const LOGO='<img class="logo" src="icon-512.png?4" width="512" height="512" alt="">',MAP_ALT='La carte d’une journée à Lisbonne : cinq étapes numérotées, reliées par le trajet à pied.';
+const LOGO='<img class="logo" src="icon-512.png?5" width="512" height="512" alt="">',MAP_ALT='La carte d’une journée à Lisbonne : cinq étapes numérotées, reliées par le trajet à pied.';
 /* page de présentation : la phrase, la ligne, puis une journée d'exemple à Lisbonne */
 const TOUR_PATH='M303 125L312 160L327 185L333 197L326 211L326 216L327 231L329 236L346 233L348 234L383 223L404 246L430 254L455 256L453 261L457 263L456 270L462 273L462 272L462 273L456 270L452 270L451 281L458 281L463 276L474 279L482 272L498 278L499 272L502 267L516 252L522 257L543 251L546 247L561 260L588 266L600 271L605 261L593 285L593 289L583 298L570 298L556 295L553 297L545 306L515 328L502 344L498 344L482 375L474 382L457 386L455 377L453 376L428 376L386 373L362 366L352 368L352 363L352 368L324 372L324 374L317 375L312 379L309 387L312 395L314 397L313 402L323 404L325 412L320 436L294 431L241 427L248 451L245 452L247 457L214 458L190 466L179 471L183 484L173 487L161 540L158 538L159 537',TOUR_PINS=[[303,125],[462,272],[602,260],[350,363],[158,535]];
 /* écrans d'exemple : mêmes classes que l'app, pour rester à son image */
