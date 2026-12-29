@@ -7,7 +7,7 @@ const addFood=k=>FOOD.includes(k);
 function addSheet(d,wish=false){
  closeNear();const a=adding=around={kind:'tout',list:[],date:d.date,wish,trip:id,lat:0,lng:0},on=likesOf(),all=Object.keys(LIKES);
  const kinds=[['tout','Tout'],...on.map(k=>[k,LIKES[k][0]]),['resto','Restaurants'],['cafe','Cafés'],...all.filter(k=>!on.includes(k)).map(k=>[k,LIKES[k][0]])];
- S.innerHTML=`<div id="nearmap"></div><div class="near ajout"><h2 class="sr" tabindex="-1" autofocus>Ajouter une étape</h2><div class="ntop"><div class="nhead"><button class="round" data-a="close" aria-label="Fermer">${ic('back',24)}</button><div class="asearch"><label>${ic('find',21)}<input name="name" data-addr="place" value="" autocomplete="off" enterkeyhint="search" aria-label="Chercher ou écrire un lieu" placeholder="Chercher ou écrire un lieu"></label><div class="adrop" hidden><button type="button" class="aown" data-a="addown">${ic('edit',19)}<span></span></button><div class="sugg"></div></div></div><input type="hidden" name="address"></div>
+ S.innerHTML=`<div id="nearmap"></div><div class="near ajout"><h2 class="sr" tabindex="-1" autofocus>Ajouter une étape</h2><div class="ntop"><div class="nhead"><div class="asearch"><label>${ic('find',21)}<input name="name" data-addr="place" value="" autocomplete="off" enterkeyhint="search" aria-label="Chercher ou écrire un lieu" placeholder="Chercher ou écrire un lieu"></label><div class="adrop" hidden><button type="button" class="aown" data-a="addown">${ic('edit',19)}<span></span></button><div class="sugg"></div></div></div><input type="hidden" name="address">${crossBtn()}</div>
   <div class="nkinds"><div class="row"><label class="chip aday"><span class="sr">Quel jour ?</span><select>${T.days.map(x=>`<option value="${x.date}">${esc(fr(x.date,{weekday:'short',day:'numeric'}))}</option>`).join('')}<option value="envie">Mes envies</option></select>${ic('down',16)}</label>${kinds.map(([k,t])=>`<button data-a="addkind" data-v="${k}" class="chip">${t}</button>`).join('')}</div></div><button class="chip nhere" data-a="addhere" hidden>${ic('near',18)} Chercher ici</button></div>
   <i class="aim" aria-hidden="true">${ic('pin',30)}</i>
   <small class="ncred"><a target="_blank" rel="noopener" href="https://openfreemap.org">OpenFreeMap</a> © <a target="_blank" rel="noopener" href="https://www.openmaptiles.org">OpenMapTiles</a> © <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></small>
@@ -103,7 +103,7 @@ function addFound(r){
 }
 /* placer son lieu : la carte bouge sous le repère */
 function addAim(){const e=$('.aim');if(!e||!adding?.pin||!nearM)return;const r=nearRoom();e.style.top=(r.top+r.low)/2+'px'}
-function addPinStart(p){
+function addPinStart(p){$('#toast')?.remove();/* il couvrirait le nom à écrire */
  if(!nearM)return addMore();addRun++;const a=adding;a.pin=true;a.list=[];$('.ajout').classList.remove('liste');$('.ajout').classList.add('aiming');addListBtn();$('.nhere').hidden=true;addPaint();addPinCard(true);
  if(p){const r=nearRoom(),q=nearM.latLngToContainerPoint(p);nearM.panBy([q.x-r.w/2,q.y-(r.top+r.low)/2],{animate:!lessMotion.matches})}
 }
