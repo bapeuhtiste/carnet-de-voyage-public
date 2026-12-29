@@ -58,7 +58,7 @@ nav button{flex:1;flex-direction:column;gap:1px;background:none;color:var(--mute
 @media(max-width:899px){.picking .panel{display:none}}
 .days{display:flex;min-width:0;gap:2px;overflow-x:auto;border-radius:27px;padding:4px;scrollbar-width:none}.days::-webkit-scrollbar{display:none}
 .days button{position:relative;flex:none;background:none;border-radius:23px;min-height:44px;min-width:44px;padding:6px 11px;gap:5px}.days .on{background:var(--ink);padding:6px 15px}
-.days em,.dayrow em{position:absolute;right:5px;top:5px;width:9px;height:9px;border-radius:50%;background:var(--out);box-shadow:0 0 0 2px var(--panel)}.dayrow em{right:auto;left:-6px;top:4px}
+.days em,.dayhead em{position:absolute;right:5px;top:5px;width:9px;height:9px;border-radius:50%;background:var(--out);box-shadow:0 0 0 2px var(--panel)}.dayhead em{right:auto;left:26px;top:6px}
 .days .target{outline:3px dashed var(--out);outline-offset:-3px}
 #mapnote{position:fixed;top:calc(var(--top) + var(--tops,72px));left:12px;max-width:min(560px,calc(100% - 24px));z-index:900;background:var(--panel);border-radius:20px;padding:10px 16px;box-shadow:var(--shade)}#mapnote[hidden],.up #mapnote{display:none}#mapnote button{min-height:44px;padding:4px 14px;margin-left:6px;background:var(--ink);color:var(--on)}
 .dock{position:fixed;left:12px;right:12px;bottom:calc(var(--low) + var(--bar) + 12px);max-width:600px;max-height:calc(100dvh - var(--top) - var(--low) - var(--bar) - 150px);margin:auto;z-index:950;display:flex;flex-direction:column}
@@ -115,8 +115,17 @@ p.warn,div.warn p{color:var(--out-k);font-weight:600;font-size:.98rem;margin:2px
 
 /* voyage */
 .c-days,.toolbox>section,.tool>section{padding:calc(20px + var(--top)) 18px 0}.c-prep{padding:0 18px}.c-days h1,.c-days .sub,.head small{padding-left:2px}
-.dlist{margin:18px 0 8px}.dayrow{position:relative;display:block;width:100%;text-align:left;background:none;border-radius:20px;padding:0;margin:0 0 20px;font-weight:400}.dayrow .txt{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 12px;padding:0 6px 6px}.dayrow b{font-size:1.18rem;flex:none}.dayrow b:first-letter{text-transform:uppercase}.dayrow small{flex:1 1 0;min-width:120px;text-align:right}.dayrow small.red{flex:0 0 100%;text-align:left}.dayrow.today b{color:var(--out-k)}
-.strip{display:flex;gap:4px;height:84px}.cell{flex:1 1 0;min-width:26px}.strip .thumb{width:100%;height:100%;border-radius:18px}.strip.free{align-items:center;justify-content:center;border:1.5px dashed var(--edge);border-radius:18px;height:58px;color:var(--mute)}
+.dayrow{width:100%;text-align:left;background:none;font-weight:400}.dayrow b{font-size:1.18rem}
+/* Voyage : une ligne par jour, celle qu'on touche se dévoile */
+.dlist{margin:12px 0 0}.day_{border-bottom:1px solid var(--line)}.fold{display:grid;grid-template-rows:1fr}.fold>div{min-height:0;overflow:hidden}.day_:not(.deplie)>.in_,.day_.deplie>.head_{grid-template-rows:0fr;visibility:hidden}
+.dayhead{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:50px;padding:6px 2px;background:none;border-radius:0;text-align:left;font-weight:400}.num_{flex:none;width:34px;font-size:1.3rem;font-weight:700}.dayhead .txt{flex:1;min-width:0}.dayhead b{display:block;font-size:1.3rem;font-weight:700;line-height:1.2;overflow-wrap:anywhere}.dayhead>small{flex:none;max-width:42%;text-align:right}.today .num_{color:var(--out-k)}.past :is(.num_,.dayhead b){color:var(--mute);font-weight:500}
+.in_>div{margin:0 -18px;padding:0 18px}.open_{padding:10px 0 14px}.bann{position:relative;height:clamp(132px,18vh,190px);border-radius:26px;overflow:hidden;color:#fff;background:#3d4d3f center 45%/cover}.bann.out{background-color:#c23422}.bann.eat{background-color:#087a49}.bann.in{background-color:#2448c8}.bann.has:before{content:'';position:absolute;inset:0;background:linear-gradient(#0d170e26,#0d170e14 40%,#0d170ed9)}
+.fold_{position:absolute;inset:0;width:100%;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:2px;padding:14px 18px;background:none;border-radius:26px;color:inherit;text-align:left}.fold_:focus-visible{outline-color:#fff;outline-offset:-6px}.fold_ b{font-size:1.75rem;font-weight:700;line-height:1.1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}.fold_ small{color:inherit;font-weight:500}.fold_ .ferie_{margin:0 0 0 8px;color:var(--ink)}.see_{position:absolute;right:12px;top:12px;min-height:44px;padding:0 16px;border-radius:22px;background:var(--panel);color:var(--ink);font-size:.98rem}
+.stops_{display:flex;margin:14px -4px 0;scrollbar-width:none}.stops_::-webkit-scrollbar{display:none}.stops_>button{position:relative;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;padding:0 4px;background:none;border-radius:16px;text-align:center;font-weight:500}.stops_ .k{margin-top:3px;font-size:.9rem;font-weight:700;white-space:nowrap}.stops_ .k .ic{display:none}.stops_ .k b{font-weight:700}.nm_{max-width:100%;font-size:.875rem;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word}
+.stops_.many{overflow-x:auto;overscroll-behavior-x:contain;margin:14px -18px 0;padding:0 14px}.stops_.many>button{flex:0 0 23.5%}
+.parts{position:sticky;bottom:calc(var(--bar) + var(--low));z-index:5;display:flex;gap:10px;margin:0 -18px;padding:22px 18px 12px;background:linear-gradient(transparent,var(--bg) 20px)}.parts button{min-height:48px;border-radius:24px}.go_{flex:1}.more_{flex:none;width:48px;padding:0;background:var(--ink);color:var(--on)}
+@media(max-width:899px){.voyage[data-part=''] .c-prep,.voyage:not([data-part='']) .c-days,.voyage[data-part=envies] .p-infos,.voyage[data-part=infos] .p-envies{display:none}.c-prep{padding-top:calc(12px + var(--top))}.samplebar+.voyage .c-prep{padding-top:10px}.c-prep h2{margin-top:10px}}
+@media(prefers-reduced-motion:no-preference){.fold{transition:grid-template-rows .4s cubic-bezier(.3,.9,.3,1)}.day_:not(.deplie)>.in_,.day_.deplie>.head_{transition:grid-template-rows .4s cubic-bezier(.3,.9,.3,1),visibility 0s .4s}.day_.deplie .stops_>button{animation:rise .36s ease-out backwards;animation-delay:calc(90ms + var(--n,0)*45ms)}.stops_>button:nth-child(2){--n:1}.stops_>button:nth-child(3){--n:2}.stops_>button:nth-child(n+4){--n:3}}
 .wishes .dayrow{display:flex;align-items:center;gap:13px;margin:0;padding:6px 2px}.wishes .dayrow .txt{display:block;padding:0}.wishes .dayrow small{text-align:left}.wishes>.plain{margin-right:18px}
 .info{border-top:1px solid var(--line);border-radius:0;padding:12px 2px;min-height:58px;cursor:pointer}.info>span{flex:1;min-width:0;overflow-wrap:anywhere}.info b{font-weight:600}.info small{white-space:pre-line}.info>.ic:last-child{opacity:.5}a.info{color:inherit;text-decoration:none}
 .c-prep h2+.info,.actions .info:first-child{border-top:0}
@@ -196,14 +205,16 @@ dl{margin:14px 0}dl div{display:flex;gap:14px;border-top:1px solid var(--line);p
  .dock,.up .dock{inset:0 auto 0 0;width:400px;max-width:none;max-height:none;background:var(--bg);box-shadow:0 0 30px #1230501f}.panel{flex:1;border-radius:0;background:none;box-shadow:none}.pane,.up .pane{flex:1;width:100%;border-radius:0;padding:calc(var(--top) + var(--tops,72px) + 8px) 18px calc(var(--bar) + var(--low) + 24px)}.lead{padding:0 0 6px}.lead h1{font-size:1.75rem}
  .picks{position:fixed;left:400px;bottom:0;width:min(450px,calc(100% - 400px - 190px));margin:0;padding:8px 28px 16px}
  .mapfoot,.up .mapfoot{display:flex;position:fixed;right:16px;bottom:16px;padding:0;gap:10px}.mapfoot small{flex:none}#mapnote{left:416px;top:calc(var(--top) + 14px);max-width:min(560px,calc(100% - 500px))}
- .voyage{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);max-width:1240px;margin:auto}.c-prep{padding-top:calc(20px + var(--top))}.samplebar+.voyage .c-prep{padding-top:18px}.strip{height:112px}
+ .voyage{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);max-width:1240px;margin:auto}.c-prep{padding-top:calc(20px + var(--top))}.samplebar+.voyage .c-prep{padding-top:18px}
  .toolbox{display:grid;grid-template-columns:392px minmax(0,1fr)}.toolbox>.hub{position:sticky;top:0;align-self:start;max-height:100vh;max-height:100dvh;overflow:auto;padding:calc(28px + var(--top)) 16px 110px 26px}.tool{max-width:1000px;padding-bottom:30px}.tool .ledger{padding-top:0}
  .home{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:0 52px}.home>header{grid-column:1/-1}.home .trip:not(.row) .cover{height:min(46vh,400px)}.home .actions{margin:0}.home .actions .big{margin-top:0}
  .inner{margin:0;padding:calc(100dvh - 78dvh) 12px 100px;margin-top:-100dvh;width:500px;max-width:none}.tiles{right:auto;width:476px}.card{min-height:0}#sheet>.cover{padding:30dvh 0 0 480px}
  #sheet:has(#pick){width:min(1000px,94vw);height:min(760px,92dvh)}#sheet:has(#pick) form{padding-right:calc(50% + 4px)}#pick,#pick[hidden]{display:flex!important;position:fixed;height:min(760px,92dvh);width:min(484px,45vw);left:50%;top:50%;transform:translateY(-50%);margin-left:16px;border-radius:0 34px 34px 0;align-items:center;justify-content:center;padding:30px;text-align:center;color:var(--mute)}#pick:empty:before{content:'Le lieu apparaîtra ici.'}
 }
+@media(min-width:900px){.c-prep .backto,.go_{display:none}.more_{width:auto;padding:0 20px 0 14px}.more_:after{content:'Ajouter un jour'}.parts{position:static;justify-content:flex-end}.bann{height:220px}.stops_.many>button{flex:1 0 16.6%}}
 @media(min-width:900px){.c-prep h2:first-child{margin-top:4px}}
 @media(min-width:1200px){.tool{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.tool>section:only-child{max-width:620px}.tool .ledger{padding-top:calc(20px + var(--top))}.tool .ledger h2:first-child{margin-top:6px}}
+@media(max-width:360px){.stops_.many>button{flex-basis:29%}}
 @media(max-width:360px){.tour figure .bub{--s:44px}.tour .hst.go .bub{--s:52px}.lead h1{font-size:1.45rem}h1{font-size:1.65rem}.compact .stop{gap:10px}.flip{padding:4px 12px 4px 9px}.pick .thumb{width:64px;height:64px}.days button{padding:6px 8px}.days .on{padding:6px 10px}}
 @media(max-height:700px) and (max-width:899px){.inner{margin-top:-60vh;margin-top:-60dvh}#sheet>.cover{padding-top:12dvh}}
 .legal{max-width:44rem;margin:auto;padding:32px 20px}.legal h1{margin-bottom:12px}
@@ -253,7 +264,7 @@ dl{margin:14px 0}dl div{display:flex;gap:14px;border-top:1px solid var(--line);p
 @media(prefers-color-scheme:dark){.tel,.phone{border-color:#3a5344;box-shadow:none}}
 
 /* arrivée des écrans et des photos ; rien ne bouge si l'appareil demande moins d'animations */
-@media(prefers-reduced-motion:no-preference){.stop:active,.dayrow:active,.trip:active{opacity:.7}.enter>*:not(.dayview),.enter .pane>*{animation:arrive .22s ease}.cover.fade,.thumb.fade{animation:arrive .35s ease}@keyframes arrive{from{opacity:.2}}.ecran_{transition:opacity .3s,visibility .3s}}
+@media(prefers-reduced-motion:no-preference){.stop:active,.dayrow:active,.dayhead:active,.stops_>button:active,.trip:active{opacity:.7}.enter>*:not(.dayview),.enter .pane>*{animation:arrive .22s ease}.cover.fade,.thumb.fade{animation:arrive .35s ease}@keyframes arrive{from{opacity:.2}}.ecran_{transition:opacity .3s,visibility .3s}}
 /* téléphone couché */
 @media(max-height:500px){.pick{flex-direction:row;align-items:center;padding:10px 12px}.phead{flex:1;min-width:0}.pick .thumb{width:56px;height:56px}.pick .x_{order:-1;margin:0 -8px 0 -8px}.pick .warn{display:none}.pick .big{padding:0 18px}.inner{margin-top:-82vh;margin-top:-82dvh}:root{--bar:52px}}
 @media(max-height:500px){.phead :is(h2,p){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
@@ -261,7 +272,6 @@ dl{margin:14px 0}dl div{display:flex;gap:14px;border-top:1px solid var(--line);p
 @media(min-width:900px){.picking .mapfoot small{max-width:140px;text-align:right}}
 .days.after{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 34px),#0000);mask-image:linear-gradient(90deg,#000 calc(100% - 34px),#0000)}.days.before{-webkit-mask-image:linear-gradient(270deg,#000 calc(100% - 34px),#0000);mask-image:linear-gradient(270deg,#000 calc(100% - 34px),#0000)}.days.before.after{-webkit-mask-image:linear-gradient(90deg,#0000,#000 34px calc(100% - 34px),#0000);mask-image:linear-gradient(90deg,#0000,#000 34px calc(100% - 34px),#0000)}
 /* un jour encore vide tient sur une ligne */
-.dlist .dayrow:has(.free){display:flex;align-items:center;gap:12px;margin:0 0 12px;min-height:52px;border:1.5px dashed var(--edge);border-radius:18px;padding:4px 14px 4px 16px}.dlist .dayrow:has(.free) .txt{flex:1;padding:0}.dlist .dayrow:has(.free) .strip{height:auto;border:0;flex:none}.dlist .dayrow:has(.free)+.dayrow:not(:has(.free)){margin-top:22px}
 @media(max-width:899px){.up .lead{padding-left:0}}
 /* carte : noms de quartiers, photos numérotées */
 .area{pointer-events:none}.area b{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:500 13px/1 Gabarito,system-ui,sans-serif;color:var(--mute);opacity:.75}
@@ -281,7 +291,6 @@ dl{margin:14px 0}dl div{display:flex;gap:14px;border-top:1px solid var(--line);p
 @keyframes trace{from{clip-path:inset(0 -24px 100% -24px)}to{clip-path:inset(0 -24px -24px -24px)}}
 @keyframes rise{from{opacity:0;translate:0 14px}}
 @keyframes pop{from{opacity:0;scale:.2}60%{opacity:1;scale:1.12}}
-@keyframes unroll{from{clip-path:inset(0 100% 0 0 round 18px)}to{clip-path:inset(0 0 0 0 round 18px)}}
 @keyframes ring{from{scale:1;opacity:.6}70%,to{scale:1.65;opacity:0}}
 @keyframes bob{50%{translate:0 -2.500px;rotate:-5deg}}
 @keyframes march{to{stroke-dashoffset:-90}}
@@ -299,9 +308,8 @@ dl{margin:14px 0}dl div{display:flex;gap:14px;border-top:1px solid var(--line);p
 .pinbox .go+.bub:before{content:'';position:absolute;inset:2px;border-radius:50%;background:var(--go);animation:ring 2.400s ease-out infinite;z-index:-1}
 .pick{animation:rise .3s ease-out}.enter .panel .lead{animation:rise .3s ease-out backwards;animation-delay:calc(0ms - var(--age,0ms))}
 /* Voyage, Outils, Mes voyages */
-.enter .dayrow,.enter .card_,.enter .trip{animation:rise .38s ease-out backwards;animation-delay:calc(var(--n,0)*55ms - var(--age,0ms))}
-.enter .strip:not(.free){animation:unroll .55s cubic-bezier(.3,.7,.2,1) backwards;animation-delay:calc(var(--n,0)*55ms + 80ms - var(--age,0ms))}
-:is(.dayrow,.card_,.trip):nth-child(2){--n:1}:is(.dayrow,.card_,.trip):nth-child(3){--n:2}:is(.dayrow,.card_,.trip):nth-child(4){--n:3}:is(.dayrow,.card_,.trip):nth-child(5){--n:4}:is(.dayrow,.card_,.trip):nth-child(n+6){--n:5}
+.enter .day_,.enter .card_,.enter .trip{animation:rise .38s ease-out backwards;animation-delay:calc(var(--n,0)*55ms - var(--age,0ms))}
+:is(.day_,.card_,.trip):nth-child(2){--n:1}:is(.day_,.card_,.trip):nth-child(3){--n:2}:is(.day_,.card_,.trip):nth-child(4){--n:3}:is(.day_,.card_,.trip):nth-child(5){--n:4}:is(.day_,.card_,.trip):nth-child(n+6){--n:5}
 /* barre du bas : chaque icône a son geste */
 .tabhop .on[data-v=jour] path{animation:sketch .55s ease-out backwards}.tabhop .on[data-v=jour] circle{animation:pop .4s ease-out backwards;transform-box:fill-box;transform-origin:center}.tabhop .on[data-v=jour] circle:nth-child(2){animation-delay:.42s}
 /* Voyage : un trait se tire, puis se déplie en trois journées */
@@ -347,9 +355,7 @@ dialog::backdrop{opacity:0;transition:opacity .25s,display .25s allow-discrete,o
 /* échanger deux jours */
 .staylist label{display:flex;align-items:center;gap:12px;min-height:56px;border-top:1px solid var(--line)}.staylist label:first-child{border:0}.staylist span{flex:1;min-width:0}.staylist b,.staylist small{display:block}
 .tradelist{display:grid;gap:8px;margin:12px 0}.tradelist button{justify-content:space-between;text-align:left;padding:12px 16px;border-radius:20px;min-height:64px}.tradelist span{min-width:0}.tradelist b,.tradelist small{display:block}.tradelist small{font-weight:400;overflow-wrap:anywhere;color:inherit;opacity:.8}.tradelist em{flex:none;font-style:normal;font-size:.92rem}.tradelist [aria-pressed=true]{background:var(--ink);color:var(--on)}
-.subhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 14px}.subhead .sub{margin:0}
 /* pastille fine, dans une zone à toucher de 44 px */
-.subhead button{flex:none;position:relative;isolation:isolate;min-height:44px;margin:-5px 0;padding:4px 13px 4px 11px;gap:6px;font-size:.95rem;background:none}.subhead button:before{content:'';position:absolute;inset:5px 0;border-radius:17px;background:var(--soft);z-index:-1}
 /* mieux répartir les étapes */
 .movebox{background:var(--sun-t);border-radius:24px;padding:14px 16px;margin:6px 0 16px;border:0}#moving>h2{margin-top:0;overflow-wrap:anywhere}#movemap{height:210px;border-radius:26px;margin:12px 0;overflow:hidden;background:var(--soft)}
 .dayduo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px}.dayduo>div{background:var(--soft);border-radius:20px;padding:12px 14px}.dayduo b{display:flex;align-items:center;gap:7px;font-weight:600}.dayduo i{flex:none;width:11px;height:11px;border-radius:50%}.dayduo small{display:block}#moving .less{color:var(--eat-k)}.count_{text-align:center;margin:6px 0 0}
@@ -381,8 +387,6 @@ html{-webkit-tap-highlight-color:transparent}:where(button,a,summary):active{opa
 /* ajout d'une étape : le type deviné tient sur une ligne */
 .field.guess{display:flex;align-items:center;gap:12px}.field.guess>span{margin:0}.guess .chips label:not(:has(:checked)){display:none}.guess .plain{padding:4px 8px;color:var(--mute)}.field:not(.guess)>[data-more-types]{display:none}
 /* journées sans photo : une icône et, s'il y a la place, le nom */
-.cell{container-type:inline-size;position:relative}.strip .thumb:not(.has).out{background-color:#c23422}.strip .thumb:not(.has).in{background-color:#2448c8}.strip .thumb:not(.has).eat{background-color:#087a49}.nm{display:none}
-@container (min-width:76px){.nm{position:absolute;left:8px;right:8px;bottom:9px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word;color:#fff;font-size:.86rem;font-weight:600;line-height:1.15;text-align:center}.thumb.has+.nm{display:none}.strip .thumb:not(.has){align-items:flex-start;padding-top:11px}}
 /* fiche sans photo : un bandeau suffit */
 @media(max-width:899px){#sheet>.cover+.round+.inner{transition:margin-top .3s ease-out}#sheet>.cover.nopic{padding-top:calc(var(--top) + 36px)}#sheet>.cover.nopic+.round+.inner{margin-top:calc(var(--top) + 128px - 100vh);margin-top:calc(var(--top) + 128px - 100dvh)}}
 @media(max-width:360px){.stepper{flex-wrap:wrap}.field .stepper input:not([type=radio]){min-width:110px}}

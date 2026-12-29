@@ -104,17 +104,39 @@ const todos=()=>[...T.days.flatMap(d=>d.steps.filter(s=>s.booking).map(s=>({past
 const checkBox=(x,done,del)=>`<div class="check"><label><input type="checkbox" data-k="${esc(x.k)}" ${done.includes(x.k)?'checked':''}><span>${x.t}${x.s?`<small>${x.s}</small>`:''}</span></label>${del&&x.i!=null?`<button class="x" data-a="delitem" data-v="${x.i}" aria-label="Retirer ${x.t}">✕</button>`:''}</div>`;
 
 /* ---- Voyage ---- */
-/* une bande par jour : chaque lieu prend une largeur proche du temps passé sur place */
-const dayStrip=d=>{const all=d.steps.filter(s=>typeOf(s)!=='move'),l=all.length?all:d.steps;return l.length?`<span class="strip">${l.map(s=>`<span class="cell" style="flex-grow:${Math.max(30,Math.min(180,stay(s)))}">${thumb(s)}<span class="nm">${esc(s.name)}</span></span>`).join('')}</span>`:`<span class="strip free">${ic('more',20)}</span>`};
+/* tout le voyage en lignes ; le jour touché se dévoile avec une photo et ses étapes */
+let part='',shown=null;/* shown : jour ouvert, '' si tout est refermé, null au premier affichage */
+const dayStops=d=>{const all=d.steps.filter(s=>typeOf(s)!=='move');return all.length?all:d.steps};
+const openDay=()=>shown??(T.days.at(-1).date<today_()?'':(T.days.find(d=>d.date>=today_()&&d.steps.length)||{date:''}).date);
+const placeName=d=>d.title||d.city||'';
+/* la photo du jour : un lieu en extérieur si possible, celui où l'on reste le plus */
+const dayFace=d=>dayStops(d).filter(pic).sort((a,b)=>(typeOf(b)==='out')-(typeOf(a)==='out')||stay(b)-stay(a))[0];
+function dayInside(d){
+ const f=dayFace(d),l=dayStops(d),t=schedule(d),k=T.days.indexOf(d),n=placeName(d),big=esc(n||cap(fr(d.date,{weekday:'long',day:'numeric'}))),place=n&&d.title&&d.city?esc(d.city)+', ':'';
+ return`<div class="open_"><div class="bann ${typeOf(f||l[0])}" ${f?.photo?`data-p="${esc(f.photo.u)}"`:f?`data-w="${esc(f.name)}"`:''} data-big><button class="fold_" data-a="unfold" data-v="${esc(d.date)}" aria-expanded="true"><b>${big}</b><small>${n?place+cap(fr(d.date,{weekday:'long',day:'numeric',month:'long'})):`${l.length} étape${l.length>1?'s':''}`}${toBook(d)?`, ${toBook(d)} à réserver`:''}${ferieChip(d)}</small></button><button class="see_" data-a="openday" data-v="${esc(d.date)}">Voir la journée</button></div>
+ <div class="stops_${l.length>4?' many':''}">${l.map(s=>{const i=d.steps.indexOf(s);return`<button data-a="mapstep" data-v="${k}-${i}">${thumb(s,'rond')}<span class="k ${typeOf(s)}">${startAt(d,i,t)}</span><span class="nm_">${esc(s.name)}</span></button>`}).join('')}</div></div>`;
+}
+const toBook=x=>{const done=checks();return x.date<today_()?0:x.steps.filter(y=>y.booking&&!done.includes(resa(x,y))).length};
+function dayRow(x){
+ const on=x.date===openDay()&&x.steps.length>0,n=placeName(x),w=fr(x.date,{weekday:'long'}),left=toBook(x),c=x.steps.length?`${x.steps.length} étape${x.steps.length>1?'s':''}`:'libre';
+ return`<div class="day_${on?' deplie':''}${x.date===sim?' today':''}${x.date<sim?' past':''}" data-day="${esc(x.date)}"><div class="fold head_"><div><button class="dayhead" data-a="${x.steps.length?'unfold':'openday'}" data-v="${esc(x.date)}" ${x.steps.length?'aria-expanded="false"':''}><span class="num_">${+x.date.slice(8)}</span><span class="txt"><b>${n?esc(n):cap(w)}${ferieChip(x)}</b>${left?`<small class="red">${left} à réserver</small>`:''}</span><small>${n?cap(w)+(x.steps.length?'':', libre'):cap(c)}</small></button></div></div><div class="fold in_"><div>${on?dayInside(x):''}</div></div></div>`;
+}
+/* ouvre ou referme un jour sans refaire l'écran : la page garde sa place */
+function unfold(date){
+ const was=openDay();shown=was===date?'':date;
+ for(const e of V.querySelectorAll('.day_')){const on=e.dataset.day===shown,box=e.querySelector('.in_>div');if(on&&!box.firstChild){box.innerHTML=dayInside(T.days.find(d=>d.date===shown));box.querySelectorAll('[data-p],[data-w]').forEach(portray);box.offsetHeight}
+  e.classList.toggle('deplie',on);if(on||e.dataset.day===was&&!on&&!shown)e.querySelector(on?'.fold_':'.dayhead')?.focus({preventScroll:true})}
+ /* le jour ouvert reste entier à l'écran */
+ if(shown)setTimeout(()=>{const e=V.querySelector('.day_.deplie'),q=e?.getBoundingClientRect();if(!q)return;const top=$('.topbar')?.getBoundingClientRect().bottom||0,low=innerHeight-150,d=q.top<top+10?q.top-top-10:q.bottom>low?Math.min(q.bottom-low,q.top-top-10):0;if(Math.abs(d)>4)scrollBy({top:d,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})},380);
+}
+const backPart=()=>`<button class="plain backto" data-a="part" data-v="">${ic('back',20)} Voyage</button>`;
 function renderTrip(d){
- const done=checks(),kept=$('.c-days')&&rollTop(),open=['.manage'].filter(q=>$(q)?.open),n=Math.round((day_(T.days[0].date)-day_(sim))/864e5),past=T.days.at(-1).date<sim;
- const dayRow=x=>{const left=x.date<today_()?0:x.steps.filter(y=>y.booking&&!done.includes(resa(x,y))).length;
-  return`<button class="dayrow${x.date===sim?' today':''}" data-a="openday" data-v="${esc(x.date)}"><span class="txt"><b>${fr(x.date,{weekday:'long',day:'numeric'})}${ferieChip(x)}</b><small>${x.title?esc(x.title)+', ':''}${x.city?esc(x.city)+', ':''}${x.steps.length?`${x.steps.length} étape${x.steps.length>1?'s':''}`:x.title||x.city?'journée libre':'Journée libre'}</small>${left?`<small class="red">${left} à réserver</small>`:''}</span>${dayStrip(x)}</button>`};
- V.innerHTML=`${sampleBar()}<div class="voyage">
+ const kept=$('.c-days')&&rollTop(),open=['.manage'].filter(q=>$(q)?.open),n=Math.round((day_(T.days[0].date)-day_(sim))/864e5),past=T.days.at(-1).date<sim;
+ V.innerHTML=`${sampleBar()}<div class="voyage" data-part="${part}">
  <section class="c-days"><div class="head"><small>${past?'Voyage terminé':n>0?n===1?'Départ demain':`Départ dans ${n} jours`:'En ce moment'}</small><button class="plain" data-a="${guest()?'tryleave':'home'}">${guest()?'Quitter l’essai':'Mes voyages'}</button></div>
-  <h1 class="${sized(T.name)}">${esc(T.name)}, ${key_('out',days_(T.days.length))}.</h1><div class="subhead"><p class="sub">${range(T)}</p>${T.days.some(canTrade)?`<button data-a="trade" aria-label="Échanger deux jours">${ic('sort',16)} Échanger</button>`:''}</div>${newsBox()}<div id="movebox"></div><div class="dlist">${T.days.map(dayRow).join('')}</div>
-  <div class="two pair"><button data-a="addday">Ajouter un jour</button>${T.days.some(x=>x.steps.some(placed))?`<button data-a="mapall">Tout sur la carte</button>`:''}</div>${ideaBox()}${wishBox()}</section>
- <section class="c-prep">${infosBox()}</section></div>`;
+  <h1 class="${sized(T.name)}">${esc(T.name)}, ${key_('out',days_(T.days.length))}.</h1>${newsBox()}<div id="movebox"></div><div class="dlist">${T.days.map(dayRow).join('')}</div>
+  <div class="parts"><button class="go_" data-a="part" data-v="envies">Envies</button><button class="go_" data-a="part" data-v="infos">Infos</button><button class="more_" data-a="addday" aria-label="Ajouter un jour">${ic('more')}</button></div></section>
+ <section class="c-prep"><div class="p-envies">${backPart()}${wishBox()}${ideaBox()}</div><div class="p-infos">${backPart()}${infosBox()}</div></section></div>`;
  for(const q of open){const e=$(q);if(e)e.open=true}if(kept)scrollTo(0,kept);paintMoving();
 }
 const lineBtn=(a,i,t,s='',v='')=>`<button class="info" data-a="${a}" data-v="${v}">${ic(i)}<span><b>${t}</b>${s?`<small>${s}</small>`:''}</span>${ic('next',18)}</button>`;
@@ -133,7 +155,7 @@ function infosBox(){
  const trajet=[t.from||t.to?[t.from,t.to].filter(Boolean).join(' → ')+(t.dep?`, ${t.dep}`:''):'',t.rdep?`Retour à ${t.rdep}`:'',[t.hotel,t.hotelAddr].filter(Boolean).join(', ')].filter(Boolean).map(esc);
  const todo=todos().filter(x=>!x.past),ok=todo.filter(x=>checks().includes(x.k)).length;
  return`<div><h2>Infos pratiques</h2>${lineBtn('toprep','check','Liste à préparer',todo.length?`${ok} sur ${todo.length}`:'Rien pour l’instant')}${lineBtn('travel','bed','Vol et hôtel',trajet.join('<br>')||'À compléter')}${albumLine()}${lineBtn('moves','tube','Moyens de transport',esc(movesText()))}${T.info.map((x,n)=>lineBtn('info','info',esc(x.title),esc(x.text)+(secret?.[x.ref]?`<br><b>${esc(secret[x.ref])}</b>`:''),n)).join('')}
- ${accountLine()}${SYNC?`<button class="info" data-a="group">${ic('people')}<span><b>${on?'Voyage à plusieurs':'Inviter un membre'}</b>${on?`<small id="syncstate">${esc(syncState||'Partagé')}</small>`:''}</span>${ic('next',18)}</button>`:''}${SYNC&&ACCOUNTS?lockLine():''}${lineBtn('versions','past','Revenir en arrière')}
+ ${accountLine()}${SYNC?`<button class="info" data-a="group">${ic('people')}<span><b>${on?'Voyage à plusieurs':'Inviter un membre'}</b>${on?`<small id="syncstate">${esc(syncState||'Partagé')}</small>`:''}</span>${ic('next',18)}</button>`:''}${SYNC&&ACCOUNTS?lockLine():''}${T.days.some(canTrade)?lineBtn('trade','sort','Échanger deux jours'):''}${T.days.some(x=>x.steps.some(placed))?lineBtn('mapall','map','Tout sur la carte',range(T)):''}${lineBtn('versions','past','Revenir en arrière')}
  <div class="row"><button class="plain" data-a="info" data-v="-1">${ic('more',18)} Ajouter une info</button>${T.secret&&!secret?`<button class="plain" data-a="unlock">${ic('unlock',18)} Afficher les codes</button>`:''}</div>
  <details class="manage more"><summary>Gérer ce voyage</summary>${[['rename','Nom et dates'],['where','Destination et monnaie'],['offline','Garder les photos hors ligne'],['share','Envoyer une copie'],['dup','Dupliquer'],['export','Sauvegarder ce voyage'],...(SYNC&&ACCOUNTS&&!lockLine()?[['locktrip','Protéger par un mot de passe']]:[])].map(([a,x])=>`<button class="ghost" data-a="${a}">${x}</button>`).join('')}${local()[id]&&(!published[id]||changed())?`<button class="ghost danger" data-a="remove">${published[id]?'Annuler mes modifications':'Supprimer ce voyage'}</button>`:''}</details></div>`;
 }
@@ -187,6 +209,7 @@ function hotelForm(){
   save();render();toast('Tes journées partent maintenant de l’hôtel.')});
 }
 const viewActions={
+ unfold:(b,v)=>unfold(v),part:(b,v)=>{part=v;$('.voyage').dataset.part=v;scrollTo(0,0);(v?V.querySelector(`.p-${v} .backto`):$('.go_'))?.focus({preventScroll:true})},
  showpast:()=>{const d=curDay(),k=pastKey(d);pastOpen=pastOpen===k?'':k;render();V.querySelector('.pastrow button')?.focus({preventScroll:true})},
  leaveat:leaveSheet,leavefree:()=>setLeave(''),
  openday:(b,v)=>{sel=v;edit=false;tab='prog';mapAll=false;lastDay='';render();scrollTo(0,0)},

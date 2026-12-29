@@ -184,7 +184,7 @@ function refreshAlerts(d){
  const sum=$('#total');if(sum)put(sum,dayTotal(d));
  {const t=schedule(d);V.querySelectorAll('[data-at]').forEach(x=>{if(d.steps[+x.dataset.at])x.innerHTML=startAt(d,+x.dataset.at,t)})}
  V.querySelectorAll('[data-sub]').forEach(x=>{const s=d.steps[+x.dataset.sub];if(s)x.textContent=rowText(d,s)});
- V.querySelectorAll('.days [data-a=day],.dlist [data-a=openday]').forEach(b=>{const x=T.days.find(y=>y.date===b.dataset.v),e=b.querySelector('em');if(!x)return;const bad=alertsOf(x).length>0;if(bad&&!e)b.insertAdjacentHTML('beforeend','<em title="Alerte ce jour"></em>');else if(!bad&&e)e.remove()});
+ V.querySelectorAll('.days [data-a=day],.dlist .dayhead').forEach(b=>{const x=T.days.find(y=>y.date===b.dataset.v),e=b.querySelector('em');if(!x)return;const bad=alertsOf(x).length>0;if(bad&&!e)b.insertAdjacentHTML('beforeend','<em title="Alerte ce jour"></em>');else if(!bad&&e)e.remove()});
  if(onDay()){const x=curDay();/* les vrais temps de trajet changent aussi la phrase du haut */if(!edit)paintLead(x);tick()}
 }
 function dayWarn(d,l){

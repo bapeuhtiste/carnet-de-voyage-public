@@ -26,9 +26,7 @@ async function paint(el,u,full){
  for(const x of sharper(u,box,full)){if(!el.isConnected)return;if(await loadPic(x)){sharp=true;return put(x)}}
 }
 const portray=async el=>{if(el.dataset.p)return paint(el,el.dataset.p);const w=await wiki(el.dataset.w);if(!w?.thumbnail?.source)el.classList.add('nopic');paint(el,w?.thumbnail?.source,w?.originalimage)};
-/* les bandes de photos d'un long voyage se chargent quand elles approchent de l'écran */
-const soonSeen=new IntersectionObserver(l=>{for(const x of l)if(x.isIntersecting){soonSeen.unobserve(x.target);portray(x.target)}},{rootMargin:'400px'});
-function photos(){document.querySelectorAll('[data-p],[data-w]').forEach(el=>el.closest('.strip')?soonSeen.observe(el):portray(el))}
+function photos(){document.querySelectorAll('[data-p],[data-w]').forEach(portray)}
 
 /* copie sur l'appareil les voyages publiés, pour qu'ils restent là s'ils sont retirés du site */
 function keepCopies(){const l=local(),missing=Object.keys(published).filter(k=>!l[k]);if(!missing.length)return;for(const k of missing)l[k]=published[k];ls.set('trips',l)}
@@ -36,7 +34,7 @@ const changed=()=>JSON.stringify(local()[id])!==JSON.stringify(published[id]);
 
 async function open_(k){
  if(locked()&&!local()[k]?.sample)return home();
- ls.set('last',k);id=k;T=structuredClone(local()[k]||published[k]);secret=null;edit=false;tab='jour';mapAll=false;
+ ls.set('last',k);id=k;T=structuredClone(local()[k]||published[k]);secret=null;edit=false;tab='jour';mapAll=false;part='';shown=null;
  sim=iso(new Date());sel=(T.days.find(d=>d.date===sim)||T.days[0]).date;lastDay='';
  const p=ls.get('pw-'+id);if(T.secret&&p)try{await unlock(p)}catch{}
  if(!ls.get('vu-'+k,0))upToDate(k);catching.add(k);syncState='';render();scrollTo(0,0);syncNow(id);openStream();
@@ -301,7 +299,7 @@ document.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-h]')
  const cards=[...V.querySelectorAll('.stop,.place')].map(x=>x.closest('.item')),card=cards[+h.dataset.h];card.classList.add('dragging');h.setPointerCapture(e.pointerId);
  drag={from:+h.dataset.h,to:+h.dataset.h,card,x:e.clientX,y:e.clientY+rollTop(),mids:cards.map(x=>{const q=x.getBoundingClientRect();return q.top+rollTop()+q.height/2}),cards}});
 document.addEventListener('pointermove',e=>{if(!drag)return;
- const chip=document.elementsFromPoint(e.clientX,e.clientY).map(x=>x.closest('.days [data-a=day],.dlist [data-a=openday]')).find(Boolean);V.querySelectorAll('.target,.over').forEach(x=>x.classList.remove('target','over'));
+ const chip=document.elementsFromPoint(e.clientX,e.clientY).map(x=>x.closest('.days [data-a=day]')).find(Boolean);V.querySelectorAll('.target,.over').forEach(x=>x.classList.remove('target','over'));
  drag.day=chip&&chip.dataset.v!==(T.days.find(x=>x.date===sel)||T.days[0]).date?chip.dataset.v:'';if(drag.day)chip.classList.add('target');
  if(chip)drag.to=drag.from;
  else{const q=roller()?.getBoundingClientRect(),hi=q?q.top+60:110,lo=q?q.bottom-70:innerHeight-110;if(e.clientY<hi)rollBy(-14);else if(e.clientY>lo)rollBy(14);
@@ -370,7 +368,7 @@ async function receive(){
 
 const move=(a,i,j)=>{if(j>=0&&j<a.length){[a[i],a[j]]=[a[j],a[i]];save();render()}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v,d=T&&(T.days.find(x=>x.date===sel)||T.days[0]);if(accountFirst(a))return;
- ({home,new:newTrip,open:()=>open_(v),close:()=>S.close(),tab:()=>{const again=onDay(),e=$('#toast');/* un simple avis ne suit pas d'un écran à l'autre ; « Annuler » reste */if(e?.lastChild.textContent==='OK')e.remove();tab=v;edit=false;if(v==='jour'){mapAll=false;picked=null;lastDay='';/* un second appui ramène à aujourd'hui */if(again&&T.days.some(x=>x.date===today_()))sel=today_()}if(v==='outils')tool='';render();scrollTo(0,0)},day:()=>{sel=v;mapAll=false;render()},mode:()=>{edit=!edit;tab='prog';render()},
+ ({home,new:newTrip,open:()=>open_(v),close:()=>S.close(),tab:()=>{const again=onDay(),e=$('#toast');/* un simple avis ne suit pas d'un écran à l'autre ; « Annuler » reste */if(e?.lastChild.textContent==='OK')e.remove();tab=v;edit=false;part='';if(v==='jour'){mapAll=false;picked=null;lastDay='';/* un second appui ramène à aujourd'hui */if(again&&T.days.some(x=>x.date===today_()))sel=today_()}if(v==='outils')tool='';render();scrollTo(0,0)},day:()=>{sel=v;mapAll=false;render()},mode:()=>{edit=!edit;tab='prog';render()},
  step:()=>edit?stepForm(d,d.steps[+v]):sheet(d,+v),add:()=>stepForm(d),edit:()=>{S.close();stepForm(d,d.steps[+v])},
  del:()=>{{const before=structuredClone(T.days);d.steps.splice(d.steps.indexOf(S.current.s),1);S.close();save();render();toast('Étape supprimée.',before)}},
  up:()=>move(d.steps,+v,+v-1),down:()=>move(d.steps,+v,+v+1),
