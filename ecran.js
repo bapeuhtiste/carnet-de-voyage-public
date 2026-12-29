@@ -15,5 +15,6 @@ function installSheet(){
  S.staying=null;if(!S.open)S.showModal();S.scrollTop=0;
 }
 async function installNow(){const e=askInstall;if(!e)return;askInstall=null;e.prompt();const r=await e.userChoice.catch(()=>null);if(r?.outcome==='accepted')S.close();else installSheet()}
-const installSection=()=>`<section class="onhome"><h2>Sur ton écran d’accueil</h2><p>Rien à télécharger : ajoute le site, il s’ouvre en plein écran comme une app.</p><div>${howTo('ios')}${howTo('android')}</div></section>`;
+/* page d'accueil : les gestes de l'appareil du visiteur d'abord, l'autre replié ; sur ordinateur, les deux */
+const installSection=()=>{const me=mobileOs(),other=me==='ios'?'android':'ios';return`<section class="onhome suite in"><i class="num" aria-hidden="true">${ic('phone',22)}</i><h2>Sur ton écran d’accueil</h2><p>Rien à télécharger : ajoute le site, il s’ouvre en plein écran comme une app.</p>${me?`${howTo(me)}<details class="more"><summary>${HOWTO[other][0]}</summary>${howTo(other)}</details>`:`<div>${howTo('ios')}${howTo('android')}</div>`}</section>`};
 Object.assign(accountActions,{install:installSheet,installnow:installNow});
