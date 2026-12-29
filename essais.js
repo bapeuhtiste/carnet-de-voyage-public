@@ -45,21 +45,38 @@ const essais=(()=>{
   const me=out.reduce((n,[z,a,v])=>n+(a===0?v:z===0?-v:0),0),say=([z,a,v])=>`${z?WHO[z]:'Tu'} ${z?'doit':'dois'}${a===0?' te rendre':` à ${WHO[a]}`}`;
   return`<b class="t">${me>.01?`On te doit <em class="k eat" ${S5.touched?'':`data-somme="${me.toFixed(2)}"`}>${eur(me)}</em>.`:me<-.01?`Tu dois <em class="k out">${eur(-me)}</em>.`:'<em class="k eat">Vous êtes quittes</em>.'}</b><ul class="bills">${l.map(([n,v],i)=>`<li><span>${n}<small>${eur(v)}</small></span>${tap('5:'+i,(S5.paid[i]??0)?'par '+WHO[S5.paid[i]]:'par toi',undefined,'payeur p'+(S5.paid[i]??0),`${n}, payé par ${WHO[S5.paid[i]??0]}. Changer`)}</li>`).join('')}</ul><ul class="bills dus">${out.map(o=>`<li><span>${say(o)}</span><b>${eur(o[2])}</b></li>`).join('')}</ul>${S5.extra?'':tap('5:+','Ajouter une dépense',undefined,'fake')}`;
  }
- const draw=[place,clock,around_,invite_,ride,split],HINTS=['Touche une envie pour l’ajouter ou l’enlever.','Fais glisser l’heure et suis le trajet.','Change de catégorie, puis ajoute un lieu.','Invite quelqu’un pour voir.','Compare le tram, le vélo et la marche.','Touche un nom pour changer qui a payé.'];
+ /* 7 à 10 : les petits réglages du bas de page */
+ const S6={ok:[0]},S7={cur:0,v:['12','1500','20']},S8={off:false},S9={lock:false};
+ const PACK=['Passeport','Chargeur','Prise'],list_=()=>{const n=S6.ok.length;return`<span class="chips_ rang_">${PACK.map((x,i)=>tap('6:'+i,ic(S6.ok.includes(i)?'check':'more',16)+x,S6.ok.includes(i))).join('')}</span><b class="etat_" role="status">${n===PACK.length?'<em class="k eat">Tout est prêt.</em>':`${n} sur ${PACK.length}`}</b><span class="jauge_"><i style="scale:${n/PACK.length} 1"></i></span>`};
+ /* cours fixes, annoncés comme exemple */
+ const MONEY=[['£','livres',1.17],['¥','yens',.0061],['$','dollars',.92]],worth=()=>{const n=parseFloat(S7.v[S7.cur].replace(/\s/g,'').replace(',','.'));return eur((n>0&&n<1e7?n:0)*MONEY[S7.cur][2])};
+ const money=()=>{const m=MONEY[S7.cur];return`<span class="change_"><label><input data-e="7" inputmode="decimal" maxlength="7" autocomplete="off" value="${esc(S7.v[S7.cur])}" aria-label="Montant en ${m[1]}"><span>${m[0]}</span></label><b role="status">${worth()}</b></span><span class="chips_ rang_">${MONEY.map((x,i)=>tap('7:'+i,cap(x[1]),i===S7.cur,'choix_')).join('')}</span><small>Cours d’exemple.</small>`};
+ const net=()=>`<button type="button" class="inter_" role="switch" aria-checked="${!S8.off}" data-e="8:s"><span>Réseau</span><i></i></button><span class="ligne8_"><span class="thumb eat rond has" style="background-image:url(apercus/alfama.webp)"></span><span><b>Déjeuner à Alfama</b><small role="status">${S8.off?'Toujours là':'À jour'}</small></span><em class="k eat" ${S8.off?'':'style="visibility:hidden"'}>${ic('check',22)}</em></span>`;
+ const PLAIN=['Déjeuner à Alfama','12 h 30, avec Inès'],mess=s=>{const a='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789+/';return Array.from({length:s},()=>a[Math.random()*a.length|0]).join('')};
+ const secret=()=>`<span class="coffre_${S9.lock?' ferme':''}"><b>${S9.lock?mess(17):PLAIN[0]}</b><small>${S9.lock?mess(21):PLAIN[1].replace(/(\d) h (\d)/,'$1'+nb+'h'+nb+'$2')}</small></span><span class="chips_ rang_">${tap('9:0','Sur ton écran',!S9.lock,'choix_')}${tap('9:1','Dans la base',S9.lock,'choix_')}</span>`;
+ /* le texte se brouille lettre par lettre, puis se fige */
+ function scramble(){if(geste.calm.matches)return;const t0=performance.now(),to=PLAIN.map((s,i)=>S9.lock?mess(i?21:17):s),els=[...all(9)].map(b=>[...b.querySelectorAll('.coffre_>*')]),want=S9.lock,f=now=>{if(S9.lock!==want)return;const k=Math.min(1,(now-t0)/520);els.forEach(l=>l.forEach((e,i)=>{const s=to[i],n=Math.round(s.length*k);e.textContent=s.slice(0,n)+mess(s.length-n)}));if(k<1)requestAnimationFrame(f);else if(!want)show(9)};requestAnimationFrame(f)}
+ /* la journée composée plus haut, pour le pliage final */
+ const stops=()=>{const l=[...POOL.filter(p=>S0.on.includes(p[0])).map(p=>p[2]),...S2.got.map(k=>KINDS_[+k[0]][3][+k[2]][0])];return S0.touched||S2.got.length?[...l.slice(0,7),'Hôtel']:null};
+ const draw=[place,clock,around_,invite_,ride,split,list_,money,net,secret],HINTS=['Touche une envie pour l’ajouter ou l’enlever.','Fais glisser l’heure et suis le trajet.','Change de catégorie, puis ajoute un lieu.','Invite quelqu’un pour voir.','Compare le tram, le vélo et la marche.','Touche un nom pour changer qui a payé.'];
  const all=i=>document.querySelectorAll(`[data-demo="${i}"]`);
  /* l'écran ne rétrécit jamais sous le doigt : la page ne remonte pas */
- function show(i,from){all(i).forEach(b=>{if(b.offsetWidth&&b.matches('figure')){if(b.large!==innerWidth){b.large=innerWidth;b.style.minHeight=''}b.style.minHeight=b.offsetHeight+'px'}b.classList.add('vif');b.innerHTML=draw[i]()});if(from)from.box.querySelector(`[data-e="${from.key}"]`)?.focus({preventScroll:true})}
+ function show(i,from){all(i).forEach(b=>{if(b.offsetWidth&&b.matches('figure')){if(b.large!==innerWidth){b.large=innerWidth;b.style.minHeight=''}b.style.minHeight=b.offsetHeight+'px'}b.classList.add('vif');b.innerHTML=draw[i]()});if(from&&trait){trait.up=false;trait.far=scrollY;tourMove()}if(from)from.box.querySelector(`[data-e="${from.key}"]`)?.focus({preventScroll:true})}
  document.addEventListener('click',e=>{
   const b=e.target.closest('button[data-e]');if(!b)return;const key=b.dataset.e,i=+key[0],v=key.slice(2),box=b.closest('[data-demo]');let next=key;
-  if(i===0){const on=S0.on.includes(v);S0.on=on?S0.on.filter(x=>x!==v):[...S0.on,v];S0.last=on?'':v}
+  if(i===0){const on=S0.on.includes(v);S0.on=on?S0.on.filter(x=>x!==v):[...S0.on,v];S0.last=on?'':v;S0.touched=true}
   if(i===2){if(v[0]==='k')S2.kind=+v[1];else S2.got=S2.got.includes(v)?S2.got.filter(x=>x!==v):[...S2.got,v]}
   if(i===3){S3.n=v==='+'?S3.n+1:0;next=S3.n<2?'3:+':'3:0'}
   if(i===4)S4.by=+v;
   if(i===5){S5.touched=true;if(v==='+'){S5.extra=1;next='5:3'}else S5.paid[v]=((S5.paid[v]??0)+1)%3}
-  show(i,{box,key:next});
+  if(i===6)S6.ok=S6.ok.includes(+v)?S6.ok.filter(x=>x!==+v):[...S6.ok,+v];
+  if(i===7)S7.cur=+v;
+  if(i===8)S8.off=!S8.off;
+  if(i===9){if(S9.lock===(v==='1'))return;S9.lock=v==='1'}
+  show(i,{box,key:next});if(i===9)scramble();if(i===0||i===2)trait?.again?.();
  });
- document.addEventListener('input',e=>{if(e.target.dataset?.e!=='1')return;S1.t=+e.target.value;all(1).forEach(b=>{b.classList.add('vif');tick_(b)})});
- return{html:i=>draw[i](),hint:i=>`<p class="aide_">${ic('touch',20)}<span>${HINTS[i]}</span></p>`};
+ document.addEventListener('input',e=>{if(e.target.dataset?.e==='7'){S7.v[S7.cur]=e.target.value;e.target.closest('[data-demo]').querySelector('b').textContent=worth();return}if(e.target.dataset?.e!=='1')return;S1.t=+e.target.value;all(1).forEach(b=>{b.classList.add('vif');tick_(b)})});
+ return{stops,html:i=>draw[i](),hint:i=>`<p class="aide_">${ic('touch',20)}<span>${HINTS[i]}</span></p>`};
 })();
 /* « Où pars-tu ? » : la ville tapée attend la fin de l'inscription, puis remplit le nouveau voyage */
 document.addEventListener('input',e=>{if(e.target.id!=='ou')return;try{sessionStorage.setItem('depart',e.target.value.trim())}catch{}});

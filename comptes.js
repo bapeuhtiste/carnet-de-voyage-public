@@ -179,14 +179,14 @@ const PLAN_IMG='<picture><source srcset="apercus/plan-nuit.svg" media="(prefers-
 const more_=h=>`<div class="plus_">${h}</div>`,demoDay=(t,l)=>`<span class="djour"><b>${t}</b><span>${l.map(([c,p])=>shot(c+' rond',p)).join('')}</span></span>`;
 /* type, heure, lieu, titre, texte, onglet de l'app ; l'écran à essayer est dans essais.js */
 const TOUR=[
- ['out','09:30','Castelo de São Jorge','Place tes envies','Ajoute un lieu : il prend sa place dans la journée et sur la carte. Mapstep calcule le trajet entre chaque étape.','jour'],
- ['out','11:15','Miradouro de Santa Luzia','Pars à la bonne heure','Profite de la vue. Mapstep te dit quand partir et où aller. Tes étapes sont en photo sur la carte, et ta journée se lit comme une ligne de métro.','jour'],
- ['eat','12:30','Déjeuner à Alfama','Trouve autour de toi','Un resto, un café, une pharmacie : cherche à deux pas, regarde les horaires, puis ajoute le lieu à ta journée.','jour'],
- ['in','14:15','Museu do Aljube','Décidez ensemble','Invite tes proches avec un lien ou un QR code. Chacun voit et modifie le même programme.','voyage'],
+ ['out','09:30','Castelo de São Jorge','Place tes envies','Ajoute un lieu : il prend sa place dans la journée et sur la carte. Mapstep calcule les trajets.','jour'],
+ ['out','11:15','Miradouro de Santa Luzia','Pars à la bonne heure','Mapstep te dit quand partir et où aller. Ta journée se lit comme une ligne de métro.','jour'],
+ ['eat','12:30','Déjeuner à Alfama','Trouve autour de toi','Un resto, un café, une pharmacie à deux pas, avec les horaires.','jour'],
+ ['in','14:15','Museu do Aljube','Décidez ensemble','Invite tes proches avec un lien ou un QR code. Chacun voit et modifie le programme.','voyage'],
  ['out','16:00','Praça do Comércio','Monte dans le bon tram','Le nom de la ligne, sa couleur et sa direction, dans beaucoup de villes.','jour'],
  ['soir','20:00','Le soir, à l’hôtel','Fais les comptes en un regard','Chacun note ce qu’il a payé, dans la monnaie du pays. Mapstep dit qui doit combien à qui.','outils']];
 const demoNav=on=>`<span class="nav_" aria-hidden="true">${TABS.map(([k,i,l])=>`<i class="${k===on?'sel':''}">${ic(i,20)}${l}</i>`).join('')}</span>`;
-const EXTRAS=[['check','Une liste à préparer','Passeport, chargeur, réservations : coche au fur et à mesure.','out'],['sort','Un convertisseur','Le prix dans ta monnaie, avant de sortir ta carte.','in'],['save','Utile sans réseau','Ton programme et tes comptes restent sur ton téléphone.','eat'],['lock','Des voyages chiffrés','Le contenu est chiffré avant l’envoi. Ajoute un mot de passe à un voyage si tu veux.','out']];
+const EXTRAS=[['check','Une liste à préparer','Coche au fur et à mesure.','out'],['sort','Un convertisseur','Le prix dans ta monnaie, avant de sortir ta carte.','in'],['save','Utile sans réseau','Ton programme et tes comptes restent sur ton téléphone.','eat'],['lock','Des voyages chiffrés','Le contenu est chiffré avant l’envoi : dans la base de données, il est illisible. Ajoute un mot de passe si tu veux.','out']];
 /* les cinq points du M sont les cinq étapes de la journée : abscisse et ordonnée sur la grille du logo, type, heure, photo */
 const HALTES=[[5,18,'out','09:30','castelo'],[5,5,'out','11:15','luzia'],[12,12,'eat','12:30','alfama'],[19,5,'in','14:15',''],[19,18,'out','16:00','']],DAY_STOPS=['Castelo','Santa Luzia','Déjeuner à Alfama','Museu do Aljube','Praça do Comércio','Hôtel'];
 function landing(){
@@ -195,9 +195,9 @@ function landing(){
 <div class="signe" role="img" aria-label="Une journée de cinq étapes, reliées par un trait qui dessine le M de Mapstep.">${HALTES.map(([x,y,c,h,p])=>`<span class="halte bub" style="left:${(x-2.5)/19*100}%;top:${(y-2.5)/18*100}%">${shot(c+' rond',p)}<b class="${c}">${hm(h)}</b></span>`).join('')}</div></section>
 <section class="tour"><div class="vue"><h2 class="intro">Une journée à Lisbonne, avec Mapstep</h2></div><div class="journee"><ol>${TOUR.map(([c,h,where,t,p],i)=>`<li class="${c}" id="tour-${i}"><i class="num" aria-hidden="true">${c==='soir'?ic('bed',22):i+1}</i><div><small>${hm(h)}, ${where.replace(/^Le/,'le')}</small><h3 tabindex="-1">${t}</h3><p>${p}</p>${essais.hint(i)}</div><figure data-demo="${i}">${essais.html(i)}</figure></li>`).join('')}</ol>
 <div class="fil" aria-hidden="true"><i></i></div><div class="fil heure_" aria-hidden="true"><i><b>9 h 30</b></i></div><div class="tel"><div>${TOUR.map(([,h,,,,on],i)=>`<div class="ecran_${i?'':' vu'}"><small class="heure">${hm(h)}</small><div data-demo="${i}">${essais.html(i)}</div>${demoNav(on)}</div>`).join('')}</div></div></div></section>
-<section class="extras suite"><h2>Et dans ta poche</h2><ul>${EXTRAS.map(([i,t,p,c])=>`<li class="${c}"><i class="num" aria-hidden="true">${ic(i,22)}</i><h3>${t}</h3><p>${p}</p></li>`).join('')}</ul></section>
+<section class="extras suite"><h2>Et dans ta poche</h2><ul>${EXTRAS.map(([i,t,p,c],k)=>`<li class="${c}"><i class="num" aria-hidden="true">${ic(i,22)}</i><div><h3>${t}</h3><p>${p}</p></div><div class="mini_" data-demo="${k+6}">${essais.html(k+6)}</div></li>`).join('')}</ul></section>
 ${installSection()}
-<section class="last"><svg class="pli" viewBox="0 0 360 350" aria-hidden="true"></svg><h2>Où pars-tu ?</h2><p>Crée ton premier voyage. Tu le retrouveras sur ton téléphone, ta tablette et ton ordinateur.</p><form id="depart"><input id="ou" name="ou" aria-label="Où pars-tu ?" placeholder="Rome, Lisbonne…" autocomplete="off" enterkeyhint="go" maxlength="60"><button type="button" class="big" data-a="signup">Créer mon voyage</button></form>${tryButton()}<small>Photos de Lisbonne : <a href="https://commons.wikimedia.org/wiki/File:Alfama-CCBY.jpg" target="_blank" rel="noopener">Alfama</a> par Miguel Vieira (<a href="https://creativecommons.org/licenses/by/2.0/deed.fr" target="_blank" rel="noopener">CC BY 2.0</a>), <a href="https://commons.wikimedia.org/wiki/File:CastleSaintGeorge.jpg" target="_blank" rel="noopener">le château</a> par Massimo Catarinella (<a href="https://creativecommons.org/licenses/by/3.0/deed.fr" target="_blank" rel="noopener">CC BY 3.0</a>), <a href="https://commons.wikimedia.org/wiki/File:Lisbao-Miradouro_Santa_Luzia.jpg" target="_blank" rel="noopener">Santa Luzia</a> par Hansfotos (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noopener">CC BY-SA 4.0</a>), recadrées.</small><small>${LEGAL}</small></section><button class="flotte" data-a="signup" tabindex="-1" aria-hidden="true">Créer mon voyage</button></div>`;
+<section class="last"><svg class="pli" viewBox="0 0 360 350" aria-hidden="true"></svg><h2>Où pars-tu ?</h2><p class="mot_">Crée ton premier voyage. Tu le retrouveras sur ton téléphone, ta tablette et ton ordinateur.</p><form id="depart"><input id="ou" name="ou" aria-label="Où pars-tu ?" placeholder="Rome, Lisbonne…" autocomplete="off" enterkeyhint="go" maxlength="60"><button type="button" class="big" data-a="signup">Créer mon voyage</button></form>${tryButton()}<small>Photos de Lisbonne : <a href="https://commons.wikimedia.org/wiki/File:Alfama-CCBY.jpg" target="_blank" rel="noopener">Alfama</a> par Miguel Vieira (<a href="https://creativecommons.org/licenses/by/2.0/deed.fr" target="_blank" rel="noopener">CC BY 2.0</a>), <a href="https://commons.wikimedia.org/wiki/File:CastleSaintGeorge.jpg" target="_blank" rel="noopener">le château</a> par Massimo Catarinella (<a href="https://creativecommons.org/licenses/by/3.0/deed.fr" target="_blank" rel="noopener">CC BY 3.0</a>), <a href="https://commons.wikimedia.org/wiki/File:Lisbao-Miradouro_Santa_Luzia.jpg" target="_blank" rel="noopener">Santa Luzia</a> par Hansfotos (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noopener">CC BY-SA 4.0</a>), recadrées.</small><small>${LEGAL}</small></section><button class="flotte" data-a="signup" tabindex="-1" aria-hidden="true">Créer mon voyage</button></div>`;
  try{$('#ou').value=sessionStorage.getItem('depart')||''}catch{}
  drawTrait();
 }
@@ -211,8 +211,9 @@ function strand(svg,d,track){
  return{L,els:[bg,ink],draw(a,b,hue,k,from=track){dash(bg,Math.max(from,a),L);dash(ink,a,b);const w=Math.min(260,b-a);tail.forEach((e,i)=>{e.style.display=k>.01?'':'none';if(k<=.01)return;dash(e,b-w*(1-i/PARTS),b-w*(1-(i+1)/PARTS)+(i<PARTS-1?1:0));e.style.stroke=`color-mix(in oklab,var(--${hue}) ${(k*100*((i+1)/PARTS)**1.4).toFixed(0)}%,var(--ink))`})}};
 }
 function drawTrait(){
- const box=$('.landing'),[up,down]=box.querySelectorAll('.trait'),col=$('.montant'),calm=geste.calm.matches,last=$('.pli'),fold=folding(last,DAY_STOPS),END=2900,halts=[...box.querySelectorAll('.halte')],posts=[...box.querySelectorAll('.num')],tours=posts.filter(e=>e.closest('.tour'));
+ const box=$('.landing'),[up,down]=box.querySelectorAll('.trait'),col=$('.montant'),calm=geste.calm.matches,last=$('.pli'),END=2900,halts=[...box.querySelectorAll('.halte')],posts=[...box.querySelectorAll('.num')],tours=posts.filter(e=>e.closest('.tour'));
  /* a : le M puis le premier virage (0 à 1 chacun) ; b : le virage du bas ; gone : la fin du trait filée dans la dernière journée */
+ let fold=folding(last,DAY_STOPS);
  const me=trait={box,posts,tours,a:calm?1:0,a2:calm?1:0,b:calm?1:0,gone:calm?1:0,glow:0};
  const play=(ms,f,end)=>{let t0=0;const g=now=>{if(!box.isConnected)return;t0||=now;const t=Math.min(ms,now-t0);f(t);t<ms?requestAnimationFrame(g):end?.()};requestAnimationFrame(g)};
  const paint=()=>{
@@ -235,11 +236,13 @@ function drawTrait(){
  new ResizeObserver(()=>{if(box.isConnected)me.shape()}).observe(box);
  /* premier virage : dès qu'il est à l'écran, le M fini */
  me.leave=()=>{if(me.left||me.a<1)return;me.left=true;play(1000,t=>{me.a2=geste.ease(t/800);me.glow=1-geste.lin(t,750,1000);paint()})};
+ /* la journée pliée en bas est celle que le visiteur a composée, s'il a touché aux exemples */
+ me.again=()=>{if(me.off)return;const l=essais.stops();fold=folding(last,l||DAY_STOPS);fold(0);$('.mot_').textContent=l?'Voilà ta journée à Lisbonne. À toi de choisir la prochaine ville.':'Crée ton premier voyage. Tu le retrouveras sur ton téléphone, ta tablette et ton ordinateur.'};
  /* arrivé en bas : le trait prend le virage, file dans la première station, puis la journée se plie en M, une fois */
  me.arrive=()=>{if(me.off)return;me.off=true;play(450,t=>{me.b=geste.ease(t/450);paint()},()=>{me.sucking=true;col.style.height=me.ly-me.y0+'px';play(END,t=>{if(me.gone<1){me.gone=geste.ease(geste.lin(t,60,760));paint()}fold(t);last.style.translate=`0 ${geste.ease(geste.lin(t,1500,2300))*13}%`})})};
  const scenes=new IntersectionObserver(l=>l.forEach(e=>{if(e.isIntersecting){scenes.unobserve(e.target);plays(e.target,true)}}),{rootMargin:'0px 0px -28%'});box.querySelectorAll('.tour li figure').forEach(e=>scenes.observe(e));
  if(calm){me.off=me.left=true;halts.forEach(e=>e.classList.add('vu'));fold(END);last.style.translate='0 13%';me.shape();return elastic(me,halts)}
- fold(0);me.shape();elastic(me,halts);
+ fold(0);if(essais.stops())me.again();me.shape();elastic(me,halts);
  play(1800,t=>{me.a=geste.ease(geste.lin(t,250,1750));const h=me.a*me.dM;let n=0;halts.forEach((e,i)=>{if(i)n+=Math.hypot(me.m[i][0]-me.m[i-1][0],me.m[i][1]-me.m[i-1][1]);if(h>=n-30&&t>120)e.classList.add('vu')});paint()},()=>{me.a=1;let n=0;play(500,t=>{if(me.left)return;me.glow=1-t/500;paint()},tourMove);tourMove()});
 }
 /* une somme qui se compte */
@@ -253,6 +256,8 @@ function tourMove(){
  set('clock',hm(q<.03?toMin(TOUR[k][1]):Math.round(m/5)*5),v=>$('.fil b').textContent=v);
  set('screen',q>.55?n:k,v=>document.querySelectorAll('.ecran_').forEach((e,i)=>{e.classList.toggle('vu',i===v);plays(e,i===v)}));
  set('reach',foot?at.length:at.filter(v=>v<=here+16).length,v=>{me.posts.forEach((e,i)=>e.classList.toggle('vu',i<v));const c=v>=at.length?'eat':['in','out','eat'].find(x=>me.posts[v].closest('.'+x))||'eat';me.box.style.setProperty('--feu',`var(--${c})`)});
+ /* l'heure s'efface quand elle passerait sur un numéro */
+ set('hush',at.some(v=>v-here>6&&v-here<58),v=>$('.heure_').classList.toggle('tait',v));
  set('onway',me.reach>0&&here<at[N_-1]+60,v=>me.box.querySelectorAll('.fil').forEach(e=>e.classList.toggle('vu',v)));
  set('full',foot,v=>$('.montant').classList.toggle('plein',v));
  /* le bouton revient quand on remonte franchement, jamais par-dessus la lecture */
