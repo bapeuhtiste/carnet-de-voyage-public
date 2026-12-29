@@ -4,7 +4,7 @@ const ls={get:(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{re
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const day_=s=>new Date(s+'T12:00'),add=(s,n)=>{const d=day_(s);d.setDate(d.getDate()+n);return iso(d)};
 const fr=(s,o={weekday:'long',day:'numeric',month:'long'})=>day_(s).toLocaleDateString('fr-FR',o).replace(/(^|\s)1(?=\s|$)/,'$11er');
-const cats=['Visite','Musée','Activité','Restaurant','Épicerie','Pause','Transport','Hôtel','Logement'],colors=['#e8432f','#2f5bf0','#c77700','#0f8a5f','#b03a9b'];
+const cats=['Visite','Musée','Activité','Restaurant','Supermarché','Pause','Transport','Hôtel','Logement'],colors=['#e8432f','#2f5bf0','#c77700','#0f8a5f','#b03a9b'];
 let published={},T=null,id='',secret=null,tab='jour',sel='',edit=false,sim=iso(new Date());
 const local=()=>ls.get('trips',{});
 const save=()=>{if(guest())T.sample='essai';if(syncs()[id])ensureIds(T);keepVersion(id);const l=local();l[id]=T;ls.set('trips',l);touched()};
@@ -93,7 +93,7 @@ const MONEY={GB:'GBP',US:'USD',CH:'CHF',JP:'JPY',CA:'CAD',DK:'DKK',SE:'SEK',NO:'
 'FR BE DE ES IT PT NL IE AT GR FI LU CY MT SK SI EE LV LT HR BG ME XK GP MQ RE GF YT AD MC SM VA'.split(' ').forEach(c=>MONEY[c]='EUR');
 /* monnaie du voyage ; les anciens voyages à Londres n'en ont pas */
 const curOf=()=>T.currency||(norm(T.city)==='londres'||T.days.some(d=>d.steps.some(s=>placed(s)&&inLondon(s)))?'GBP':'EUR');
-const KIND_OF={};for(const[c,l]of Object.entries({Restaurant:'restaurant cafe pub bar fast_food food_court ice_cream bakery biergarten',Musée:'museum gallery',Hôtel:'hotel hostel guest_house',Épicerie:'supermarket convenience greengrocer deli grocery',Pause:'park garden',Transport:'station aerodrome'}))l.split(' ').forEach(x=>KIND_OF[x]=c);
+const KIND_OF={};for(const[c,l]of Object.entries({Restaurant:'restaurant cafe pub bar fast_food food_court ice_cream bakery biergarten',Musée:'museum gallery',Hôtel:'hotel hostel guest_house',Supermarché:'supermarket convenience greengrocer deli grocery',Pause:'park garden',Transport:'station aerodrome'}))l.split(' ').forEach(x=>KIND_OF[x]=c);
 const photonOnly=async(q,more='')=>(await json(`https://photon.komoot.io/api/?limit=5&lang=fr${more}&q=${encodeURIComponent(q)}`,8000)).features.map(f=>{const p=f.properties;return{name:p.name,cat:KIND_OF[p.osm_value],key:p.osm_key,type:p.type,cc:p.countrycode,lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0],label:[...new Set([p.name,[p.housenumber,p.street].filter(Boolean).join(' '),[p.postcode,p.city].filter(Boolean).join(' '),p.country].filter(Boolean))].join(', ')}});
 /* relais automatique quand Photon est en panne ou trop lent : Transitous accepte aussi la recherche à chaque lettre */
 const MINOR=/^(office|shop|laundry|medical|books|variety|butcher|parking|bicycle|post_office|pharmacy|atm|bank|hairdresser)/,RELAY_SIGHT=/^(monument|museum|castle|viewpoint|attraction|artwork|peak|park|marketplace|theatre|memorial|ruins|zoo)/,latin=t=>/^[\u0000-\u024f\u1e00-\u1eff\u2000-\u206f]+$/.test(t);
@@ -198,12 +198,12 @@ function form(title,fields,done,extra='',ok='Enregistrer'){
  S.staying=null;const geo={};S.querySelectorAll('[data-addr]').forEach(i=>suggest(i,geo));
  S.showModal();
 }
-function newTrip(){form('Nouveau voyage',[...whereFields(),['start','Date de départ',add(sim,30),'date'],['end','Date de retour',add(sim,33),'date'],{more:'Vol, hôtel et autres options'},['tname','Nom du voyage (facultatif)'],['cur','Monnaie (remplie automatiquement)'],...travelFields()],async(v,geo)=>{
- let c=geo.city;const city=v.city.split(',')[0].trim(),land=v.mode==='pays';if(!c)try{c=await cityPoint(v.city,land?'country':'city')}catch{}
+function newTrip(){form('Nouveau voyage',[...whereFields(),['start','Date de départ',add(sim,30),'date'],['end','Date de retour',add(sim,33),'date'],likeField(),{more:'Vol, hôtel et autres options'},['tname','Nom du voyage (facultatif)'],['cur','Monnaie (remplie automatiquement)'],...travelFields()],async(v,geo)=>{
+ const likes=[...S.querySelectorAll('[name=likes]:checked')].map(x=>x.value);let c=geo.city;const city=v.city.split(',')[0].trim(),land=v.mode==='pays';if(!c)try{c=await cityPoint(v.city,land?'country':'city')}catch{}
  const start=v.start||sim,n=Math.min(60,Math.max(1,Math.round((day_(v.end||start)-day_(start))/864e5)+1)),k='v'+Date.now();
- const l=local();l[k]={name:v.tname||`${city} ${start.slice(0,4)}`,...(land?{country:city,cc:c?.cc}:{city}),lat:c?.lat,lng:c?.lng,currency:v.cur.toUpperCase().trim()||MONEY[c?.cc]||'EUR',days:Array.from({length:n},(_,i)=>({date:add(start,i),title:'',steps:[]})),checklist:['Papiers d’identité','Billets','Chargeur'],info:[]};
+ const l=local();l[k]={name:v.tname||`${city} ${start.slice(0,4)}`,...(land?{country:city,cc:c?.cc}:{city}),lat:c?.lat,lng:c?.lng,currency:v.cur.toUpperCase().trim()||MONEY[c?.cc]||'EUR',...(likes.length?{likes}:{}),days:Array.from({length:n},(_,i)=>({date:add(start,i),title:'',steps:[]})),checklist:['Papiers d’identité','Billets','Chargeur'],info:[]};
  delete geo.city;applyTravel(l[k],v,geo);
- if(ls.set('trips',l)){await open_(k);if(land&&id===k)cityForm(T.days[0],true)}
+ if(ls.set('trips',l)){await open_(k);if(id===k){if(land)cityForm(T.days[0],true);else if(likes.length)ideaActions.ideas()}}
 },'','Créer le voyage');
  whereMode();const a=S.querySelector('[name=start]'),z=S.querySelector('[name=end]');a.onchange=()=>{if(a.value&&z.value<a.value)z.value=add(a.value,3)};
 }
@@ -263,7 +263,7 @@ function insert(steps,o){const i=steps.findIndex(x=>later(x,o));steps.splice(i<0
 /* garde les réservations cochées quand une étape change de nom ou de date */
 const recheck=f=>{ls.set('check-'+id,checks().map(f));touched()};
 /* type deviné d'après le nom, tant qu'il n'a pas été choisi à la main */
-const CAT_WORDS=[['Musée',/\b(musees?|museums?|museo|galerie|gallery)\b/],['Hôtel',/^(l['’ ])?(hotel(?! de ville)|hostel|auberge de jeunesse|airbnb)\b/],['Transport',/^(train|vol|avion|bus|eurostar|navette|metro|taxi|ferry|gare|aeroport|decollage|atterrissage)\b/],['Épicerie',/\b(epicerie|superette|supermarche|supermarket|hypermarche|grocery|tesco|sainsbury|waitrose|morrisons|lidl|aldi|carrefour (city|express|market)|monoprix|franprix|co-op|mercadona|pingo doce)\b/],['Restaurant',/\b(restaurant|ristorante|trattoria|brasserie|bistrot?|pizzeria|cafe|pub|dejeuner|diner|brunch)\b/],['Activité',/\b(concert|spectacle|comedie musicale|match|croisiere|karaoke|escape game|bowling)\b/]];
+const CAT_WORDS=[['Musée',/\b(musees?|museums?|museo|galerie|gallery)\b/],['Hôtel',/^(l['’ ])?(hotel(?! de ville)|hostel|auberge de jeunesse|airbnb)\b/],['Transport',/^(train|vol|avion|bus|eurostar|navette|metro|taxi|ferry|gare|aeroport|decollage|atterrissage)\b/],['Supermarché',/\b(epicerie|superette|supermarche|supermarket|hypermarche|grocery|tesco|sainsbury|waitrose|morrisons|lidl|aldi|carrefour (city|express|market)|monoprix|franprix|co-op|mercadona|pingo doce)\b/],['Restaurant',/\b(restaurant|ristorante|trattoria|brasserie|bistrot?|pizzeria|cafe|pub|dejeuner|diner|brunch)\b/],['Activité',/\b(concert|spectacle|comedie musicale|match|croisiere|karaoke|escape game|bowling)\b/]];
 const guessCat=n=>CAT_WORDS.find(([,r])=>r.test(norm(n)))?.[0]||'Visite';
 /* pour ajouter, le lieu et le jour suffisent : le type se devine et le reste est replié */
 function stepForm(d,s,wish=false){
@@ -347,7 +347,7 @@ const typed=()=>[...S.querySelector('form')?.elements||[]].some(x=>x.tagName==='
 let downOut=false;S.addEventListener('pointerdown',e=>{downOut=outside(e)});
 S.addEventListener('click',e=>{if(downOut&&outside(e)&&(!typed()||confirm('Quitter sans enregistrer ?')))S.close()});
 /* fiche plein écran : un doigt posé sur la flèche retour la ferme toujours, même si l'iPad vise ce qui défile dessous */
-let onBack=null;const backHit=t=>{const q=S.firstElementChild?.matches('.cover')&&S.querySelector(':scope>.round')?.getBoundingClientRect();return!!q&&t.clientX<q.right+10&&t.clientY<q.bottom+10};
+let onBack=null;const backHit=t=>{const q=S.firstElementChild?.matches('.cover,#nearmap')&&S.querySelector(':scope>.round,.nhead>.round')?.getBoundingClientRect();return!!q&&t.clientX<q.right+10&&t.clientY<q.bottom+10};
 S.addEventListener('touchstart',e=>{const t=e.touches[0];onBack=e.touches.length===1&&backHit(t)?[t.clientX,t.clientY]:null},{capture:true,passive:true});
 S.addEventListener('touchend',e=>{const t=e.changedTouches[0],a=onBack;onBack=null;if(!a||!backHit(t)||Math.hypot(t.clientX-a[0],t.clientY-a[1])>14)return;e.preventDefault();e.stopPropagation();S.close()},{capture:true,passive:false});
 let timerToast;
@@ -410,7 +410,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  share,amt:()=>{$('#g').value=v;V.ge()},
  export:()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(T,null,1)],{type:'application/json'}));a.download=(published[id]?id:'voyage-'+T.days[0].date)+'.json';a.click()},
  remove:()=>{const l=local(),k=id,t=l[k],y=syncs()[k];if(!confirm(`Supprimer « ${t.name} » ${account()?'de tous tes appareils':'de cet appareil'} ?${shared(k)?' Les autres membres le gardent.':''}`))return;delete l[k];ls.set('trips',l);setSync(k);forget(k);keepCopies();home();vaultSoon();toast('Voyage supprimé.',()=>{const m=local();m[k]=t;ls.set('trips',m);if(y)setSync(k,y);home();vaultSoon()})}})[a]?.();
- mapActions[a]?.(b,v);routeActions[a]?.(b,v);wayActions[a]?.(b,v);tradeActions[a]?.(b,v);movingActions[a]?.(b,v);dayBoxActions[a]?.(b,v);groupActions[a]?.(b,v);accountActions[a]?.(b,v);historyActions[a]?.(b,v);placeActions[a]?.(b,v);wishActions[a]?.(b,v);ideaActions[a]?.(b,v);cityActions[a]?.(b,v);dayActions[a]?.(b,v);orderActions[a]?.(b,v);viewActions[a]?.(b,v);toolActions[a]?.(b,v);
+ mapActions[a]?.(b,v);routeActions[a]?.(b,v);wayActions[a]?.(b,v);tradeActions[a]?.(b,v);movingActions[a]?.(b,v);dayBoxActions[a]?.(b,v);groupActions[a]?.(b,v);accountActions[a]?.(b,v);historyActions[a]?.(b,v);placeActions[a]?.(b,v);nearActions[a]?.(b,v);wishActions[a]?.(b,v);ideaActions[a]?.(b,v);cityActions[a]?.(b,v);dayActions[a]?.(b,v);orderActions[a]?.(b,v);viewActions[a]?.(b,v);toolActions[a]?.(b,v);
 });
 document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.k&&T){const k=t.dataset.k,l=checks().filter(x=>x!==k);if(t.checked)l.push(k);ls.set('check-'+id,l);count();touched();if(t.checked&&todos().filter(x=>!x.past).length>1&&todos().every(x=>x.past||l.includes(x.k)))party();if(k.startsWith('resa|')||tab==='outils'&&(!tool||wideScreen.matches)){const y=scrollY;render();scrollTo(0,y)}}});

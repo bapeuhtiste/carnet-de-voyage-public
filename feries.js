@@ -98,7 +98,7 @@ function paintFeries(){
  if(onDay())paintTips(curDay());
 }
 /* lieux dont les horaires peuvent changer : musées, restaurants, et tout ce qui a des horaires connus */
-const toVerify=d=>d.steps.filter(s=>['Visite','Musée','Activité','Pause','Restaurant','Épicerie'].includes(s.cat)&&placed(s)&&(['in','eat'].includes(typeOf(s))||hoursOf(s)?.h));
+const toVerify=d=>d.steps.filter(s=>['Visite','Musée','Activité','Pause','Restaurant','Supermarché'].includes(s.cat)&&placed(s)&&(['in','eat'].includes(typeOf(s))||hoursOf(s)?.h));
 function ferieBox(d){
  const f=d.date>=today_()&&ferie(d);if(!f)return'';const n=toVerify(d).length;
  return`<button class="info movebox" data-a="ferie">${ic('alert')}<span><b>${cap(onDate(d))} est férié ${f.where}</b><small>${n?`${n>1?`${n} lieux à vérifier, leurs`:'Un lieu à vérifier, ses'} horaires peuvent changer`:'Magasins et transports peuvent changer d’horaires'}</small></span>${ic('next',18)}</button>`;

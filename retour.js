@@ -47,7 +47,7 @@ const homeOf=d=>d.date<add(sim,-1)?null:wayHome(d);
 /* le retour en carte, comme celles des étapes ; « more » : avec la ligne du dernier départ */
 function returnRow(d,more){
  const w=homeOf(d);if(!w)return'';
- return`<div class="return" data-day="${d.date}"><div class="phead"><span class="thumb move">${ic('bed',26)}</span><div class="txt"><b>${w.listed?'Pour rentrer':'Retour à l’hôtel'}</b><span class="when"><span class="at" data-hometime="${d.date}">${homeTime(d,w)}</span><small>${travelText(w.leg)}</small></span><span class="rettxt" data-day="${d.date}" ${more?'':'data-short'}>${returnText(d,w,!more)}</span></div></div><span class="livebox" data-i="-1" hidden></span><div class="row"><a class="btn big" target="_blank" rel="noopener" href="${goto_(w.to,GMODE[w.leg.mode])}">Rentrer ${ic('out',20)}</a><button data-a="homeway">Le trajet</button></div></div>`;
+ return`<div class="return" data-day="${d.date}"><div class="phead"><span class="thumb move">${ic('bed',26)}</span><div class="txt"><b>${w.listed?'Pour rentrer':'Retour à l’hôtel'}</b><span class="when"><span class="at" data-hometime="${d.date}">${homeTime(d,w)}</span><small>${travelText(w.leg)}</small></span><span class="rettxt" data-day="${d.date}" ${more?'':'data-short'}>${returnText(d,w,!more)}</span></div></div><span class="livebox" data-i="-1" hidden></span><div class="row"><a class="btn big" target="_blank" rel="noopener" href="${goto_(w.to,GMODE[w.leg.mode])}">Rentrer ${ic('out',20)}</a><button data-a="homeway">Le trajet</button><button data-a="aroundbed">Autour</button></div></div>`;
 }
 /* le retour, dernière station de la ligne ; si l'hôtel est déjà noté comme étape, seul le dernier départ s'ajoute */
 const homeSeg=d=>d.date===today_()&&timed(d)&&nextIndex(d)<0&&nowIndex(d)<0?'go':'rest';
@@ -58,7 +58,7 @@ function homeStop(d){
  const w=homeOf(d);if(!w)return'';const s=homeSeg(d),txt=`<span class="rettxt" data-day="${d.date}">${returnText(d,w)}</span>`;
  if(w.listed)return`<div class="way a-none homenote">${txt}</div>`;
  return`<div class="way a-${s}"><div class="hop" data-leg="${legKey(w.from,w.to)}" data-home data-day="${d.date}">${legText(w.from,w.to)}</div><span class="livebox" data-i="-1" hidden></span></div>
- <div class="item st homestop ${s==='go'?'go':''} a-${s} b-none"><i class="dot"></i><div class="stop"><span class="txt"><b>Retour à l’hôtel</b><span class="when"><span class="at" data-hometime="${d.date}">${homeTime(d,w)}</span></span>${txt}</span><span class="thumb move rond">${ic('bed',24)}</span></div>${s==='go'?`<a class="btn big" target="_blank" rel="noopener" href="${goto_(w.to,GMODE[w.leg.mode])}">Rentrer ${ic('out',20)}</a>`:''}</div>`;
+ <div class="item st homestop ${s==='go'?'go':''} a-${s} b-none"><i class="dot"></i><div class="stop"><span class="txt"><b>Retour à l’hôtel</b><span class="when"><span class="at" data-hometime="${d.date}">${homeTime(d,w)}</span></span>${txt}<button class="plain autbed" data-a="aroundbed">Autour de l’hôtel</button></span><span class="thumb move rond">${ic('bed',24)}</span></div>${s==='go'?`<a class="btn big" target="_blank" rel="noopener" href="${goto_(w.to,GMODE[w.leg.mode])}">Rentrer ${ic('out',20)}</a>`:''}</div>`;
 }
 function paintReturn(d){document.querySelectorAll('.rettxt').forEach(e=>{if(e.dataset.day===d.date)e.innerHTML=returnText(d,wayHome(d),'short'in e.dataset)});paintHome();paintPassing()}
 /* entre minuit et 4 h, on rentre encore de la veille */

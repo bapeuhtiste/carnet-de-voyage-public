@@ -15,8 +15,39 @@ async function sights(p){
  l=l.filter((x,i)=>l.findIndex(y=>y.t===x.t)===i).slice(0,40);
  if(l.length)quiet('idees',Object.fromEntries([[k,{at:Date.now(),l}],...Object.entries(kept).filter(x=>x[0]!==k)].slice(0,8)));return l;
 }
+/* thèmes choisis pour le voyage : chacun a sa recherche, et son propre tri des réponses */
+const LIKES={
+ musees:['Musées','musée OR galerie OR pinacothèque',/\b(musees?|museum|museu|museo|galerie d.art|gallery|pinacotheque|centre d.art)\b/],
+ monuments:['Monuments','cathédrale OR basilique OR palais OR château OR monument OR tour OR abbaye',/\b(monument|cathedrale|basilique|palais|palace|chateau|tour|abbaye|eglise|temple|mosquee|arc|colonne|forteresse|pont|statue|memorial|pantheon|chapelle|batiment historique|edifice religieux|site archeologique)\b/],
+ activites:['Activités','zoo OR aquarium OR océanarium OR "parc d’attractions" OR "parc à thème" OR téléphérique OR funiculaire OR "grande roue" OR planétarium OR thermes OR "parc aquatique" OR patinoire',/\b(zoo|parc zoologique|jardin zoologique|aquarium|oceanarium|parc d.attractions?|parc a themes?|parc aquatique|telepherique|telecabine|funiculaire|ascenseur|grande roue|planetarium|bains|thermes|patinoire|attraction|piscine|plage)\b/],
+ insolite:['Insolite','insolite OR catacombes OR souterrain OR crypte OR "street art" OR "art urbain" OR "passage couvert" OR ossuaire OR cimetière OR bunker OR labyrinthe OR curiosité',/\b(insolite|catacombes?|souterraine?s?|crypte|street art|art urbain|passage|ossuaire|cimetiere|bunker|abri|labyrinthe|curiosite|carrieres?|cabinet|fresque|graffiti|tunnel|horloge|phare)\b/],
+ nature:['Nature et parcs','parc OR jardin OR "jardin botanique" OR lac OR forêt OR colline OR plage',/\b(parc|jardins?|square|lac|foret|bois|collines?|plage|ile|reserve|espace vert|park|gardens?)\b/],
+ vues:['Belles vues','belvédère OR miradouro OR "point de vue" OR panorama OR panoramique OR observatoire OR gratte-ciel',/\b(belvedere|miradouro|point de vue|panorama|panoramique|observatoire|gratte-ciel|tour|collines?|toit|terrasse|mirador|butte|mont)\b/],
+ marches:['Marchés et boutiques','marché OR halles OR "grand magasin" OR "centre commercial" OR "rue commerçante"',/\b(marche|marches|halles?|grands? magasins?|centre commercial|galerie marchande|rue commercante|market|mercado|mercato|librairie|passage couvert)\b/],
+ spectacles:['Spectacles','théâtre OR opéra OR cabaret OR "salle de concert" OR "salle de spectacle"',/\b(theatre|teatro|opera|cabaret|salle de (concert|spectacle)s?|music-hall|cirque|philharmonie|auditorium)\b/],
+ quartiers:['Quartiers et places','quartier OR place OR esplanade OR promenade OR "vieille ville"',/\b(quartiers?|places?|esplanade|promenade|vieille ville|centre historique|quais?)\b/]};
+const NOT_LIKE=/\b(station|gare|metro|aeroport|accident|attentats?|bataille|capitale|pays|communes?|municipalite|ville|district|freguesia|borough|ecole|universite|entreprise|societe|association|ministere|ambassade|club|equipe|film|roman|serie|evenement|festival|exposition|ligne|prison|hopital|journal|personnalite|architecte|peintre|voie|incendie|etablissement|archidiocese|diocese|paroisse|voirie|projet|stade|traite)\b/,GONE=/\b(detruite?s?|disparue?s?|demolie?s?|ferme[es]? en|jusqu'en)\b/;
+const likesOf=()=>(T.likes||[]).filter(k=>LIKES[k]);
+/* le nom compte d'abord, puis le début de la description */
+const fitsLike=(k,title,desc)=>{const t=norm(title),d=norm(desc),s=d.slice(0,60);return!NOT_LIKE.test(d.slice(0,24))&&!GONE.test(d)&&!/\((metro|gare|film|station)|^(accident|gare|station|metro|liste|incendie|attentat)|exposition universelle/.test(t)&&(LIKES[k][2].test(t)||LIKES[k][2].test(s))};
+async function sightsFor(p,k){
+ const key=(+p.lat).toFixed(2)+','+(+p.lng).toFixed(2)+','+k,kept=ls.get('idees',{}),old=kept[key];if(old?.at>Date.now()-30*864e5)return old.l;
+ const ask=r=>calm(`https://fr.wikipedia.org/w/api.php?origin=*&format=json&action=query&generator=search&gsrnamespace=0&gsrlimit=50&gsrsearch=${encodeURIComponent(`nearcoord:${r}km,${(+p.lat).toFixed(4)},${(+p.lng).toFixed(4)} (${LIKES[k][1]})`)}&prop=description%7Cpageimages%7Ccoordinates&piprop=thumbnail&pithumbsize=640&pilimit=50&colimit=50`)
+  .then(j=>{if(j.error)throw Error(j.error.code);return j}).then(j=>Object.values(j.query?.pages||{}).sort((a,b)=>a.index-b.index).filter(x=>x.coordinates?.[0]&&fitsLike(k,x.title,x.description)).map(x=>({n:x.title.replace(/ \([^)]*\)$/,''),t:x.title,d:x.description?cap(x.description.slice(0,160)):'',lat:+x.coordinates[0].lat.toFixed(5),lng:+x.coordinates[0].lon.toFixed(5),u:x.thumbnail?.source,k})));
+ let l;try{l=await ask(6);if(l.length<5)l=l.concat(await ask(20).catch(()=>[]))}catch(e){if(old)return old.l;throw e}
+ /* à pertinence proche, un lieu avec photo passe devant */
+ l=l.filter((x,i)=>l.findIndex(y=>y.t===x.t)===i).map((x,i)=>[i+(x.u?0:8),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).slice(0,20);
+ const now_=ls.get('idees',{});if(l.length)quiet('idees',Object.fromEntries([[key,{at:Date.now(),l}],...Object.entries(now_).filter(x=>x[0]!==key)].slice(0,24)));return l;
+}
+/* un lieu de chaque thème à tour de rôle, sans doublon ; un thème en panne n'arrête pas les autres */
+async function themed(p,ks,alive){
+ const l=[];let err=null;for(const k of ks){if(!alive())return[];try{l.push(await sightsFor(p,k))}catch(e){err=e}}
+ if(err&&!l.length)throw err;const out=[];for(let i=0;l.some(x=>x[i]);i++)for(const x of l)if(x[i]&&!out.some(y=>y.t===x[i].t))out.push(x[i]);return out.slice(0,60);
+}
+const likeChips=()=>{const on=likesOf(),all=Object.keys(LIKES);return`<div class="likes" role="group" aria-label="Thèmes">${[...all.filter(k=>on.includes(k)),...all.filter(k=>!on.includes(k))].map(k=>`<button class="chip small ${on.includes(k)?'on':''}" data-a="like" data-v="${k}" aria-pressed="${on.includes(k)}">${LIKES[k][0]}</button>`).join('')}</div>`};
+const likeField=()=>({html:`<div class="field"><span>Qu’est-ce qui te plaît ? (facultatif)</span><div class="chips" role="group" aria-label="Qu’est-ce qui te plaît ?">${Object.entries(LIKES).map(([k,x])=>`<label><input type="checkbox" name="likes" value="${k}"><span>${x[0]}</span></label>`).join('')}</div></div>`});
 let ideas=null;
-const ideaStep=x=>({cat:/\b(musees?|museum|galerie|gallery|pinacotheque)\b/.test(norm(x.n+' '+x.d.slice(0,45)))?'Musée':'Visite',time:'',name:x.n,lat:x.lat,lng:x.lng,...(x.d?{desc:x.d}:{}),...(x.u?{photo:{u:x.u,by:'Wikipédia',l:wikiPage(x)}}:{})});
+const ideaStep=x=>({cat:/\b(musees?|museum|galerie|gallery|pinacotheque)\b/.test(norm(x.n+' '+x.d.slice(0,45)))?'Musée':x.k==='activites'?'Activité':'Visite',time:'',name:x.n,lat:x.lat,lng:x.lng,...(x.d?{desc:x.d}:{}),...(x.u?{photo:{u:x.u,by:'Wikipédia',l:wikiPage(x)}}:{})});
 const wikiPage=x=>'https://fr.wikipedia.org/wiki/'+encodeURIComponent(x.t.replace(/ /g,'_'));
 /* même lieu : même nom, ou même endroit */
 const sameSpot=(x,s)=>norm(s.name)===norm(x.n)||placed(s)&&km(s,x)<.04;
@@ -26,13 +57,14 @@ function ideaTools(x,i){
 }
 const ideaBox=(d=curDay())=>{const b=baseOf(d);return b||T.country||placed(T)?`<button class="wide ideas" data-a="${b||!T.country?'ideas':'daycity'}">${ic('site',20)} ${b||!T.country?`Idées de visite${b?` : ${esc(b.name)}`:''}`:'Choisir une ville'}</button>`:''};
 const ideaActions={
- ideas:async()=>{
+ like:(b,v)=>{const l=likesOf(),on=!l.includes(v),x=S.querySelector('.likes').scrollLeft;T.likes=on?[...l,v]:l.filter(k=>k!==v);save();ideaActions.ideas('like');const e=S.querySelector('.likes');if(!on)e.scrollLeft=x;S.querySelector(`[data-v="${v}"]`)?.focus({preventScroll:true})},
+ ideas:async b=>{
   const d=curDay(),town=baseOf(d)?.name,me=ideas={d,trip:T,l:[]},alive=()=>ideas===me&&S.open&&T===me.trip,put=h=>{const b=$('#ideas');if(b)b.innerHTML=h};
-  S.innerHTML=`<h2 tabindex="-1" autofocus>Idées de visite${town?` : ${esc(town)}`:''}</h2><p>«\u00a0Ajouter\u00a0» met le lieu au ${fr(d.date)}. «\u00a0Garder\u00a0» le met dans tes envies.</p><div id="ideas" role="status">${waitM('Recherche…')}</div><button class="ghost" data-a="close">Fermer</button>`;if(!S.open)S.showModal();S.scrollTop=0;
+  S.innerHTML=`<h2 tabindex="-1" autofocus>Idées de visite${town?` : ${esc(town)}`:''}</h2><p>«\u00a0Ajouter\u00a0» met le lieu au ${fr(d.date)}. «\u00a0Garder\u00a0» le met dans tes envies.</p>${likeChips()}<div id="ideas" role="status">${waitM('Recherche…')}</div><button class="ghost" data-a="close">Fermer</button>`;if(!S.open)S.showModal();if(b!=='like')S.scrollTop=0;
   try{
    const known=placed(baseOf(d)||T),p=await pointOf(d);if(!alive())return;if(!p)return put('<p>Ville introuvable. Vérifie son nom dans « Gérer ce voyage ».</p>');if(!known)save();
-   const l=await sights(p);if(!alive())return;me.l=l;
-   put(l.length?l.map((x,i)=>`<div class="found">${x.u?`<div class="shots"><figure><img alt="Photo de ${esc(x.n)}" loading="lazy" src="${esc(x.u)}"></figure></div>`:''}<div><b>${esc(x.n)}</b>${x.d?`<p class="about">${esc(x.d)}</p>`:''}</div><div class="row"><span class="row" data-idea="${i}">${ideaTools(x,i)}</span><a class="btn" target="_blank" rel="noopener" href="${esc(wikiPage(x))}">En savoir plus</a></div></div>`).join('')+'<p><small>Textes et photos : Wikipédia (CC BY-SA). Les lieux les plus cités viennent en premier.</small></p>':'<p>Aucune idée trouvée ici. « Ajouter » permet de chercher un lieu par son nom.</p>');
+   const ks=likesOf(),l=ks.length?await themed(p,ks,alive):await sights(p);if(!alive())return;me.l=l;
+   put(l.length?l.map((x,i)=>`<div class="found">${x.u?`<div class="shots"><figure><img alt="Photo de ${esc(x.n)}" loading="lazy" src="${esc(x.u)}"></figure></div>`:''}<div><b>${esc(x.n)}</b>${x.k&&ks.length>1?`<small>${LIKES[x.k][0]}</small>`:''}${x.d?`<p class="about">${esc(x.d)}</p>`:''}</div><div class="row"><span class="row" data-idea="${i}">${ideaTools(x,i)}</span><a class="btn" target="_blank" rel="noopener" href="${esc(wikiPage(x))}">En savoir plus</a></div></div>`).join('')+`<p><small>Textes et photos : Wikipédia (CC BY-SA). ${ks.length?'Touche un thème pour l’ajouter ou l’enlever.':'Les lieux les plus cités viennent en premier. Choisis un thème pour affiner.'}</small></p>`:ks.length?'<p>Rien trouvé ici pour ces thèmes. Essaie un autre thème.</p>':'<p>Aucune idée trouvée ici. « Ajouter » permet de chercher un lieu par son nom.</p>');
    document.querySelectorAll('#ideas img').forEach(i=>i.onerror=()=>i.closest('.shots').remove());
   }catch(e){console.warn('idées',e);if(alive())put('<p>Les idées sont indisponibles pour le moment. Réessaie dans une minute.</p><button data-a="ideas">Réessayer</button>')}
  },

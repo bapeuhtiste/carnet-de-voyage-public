@@ -6,7 +6,7 @@ function movable(d){
  const today=iso(new Date());if(d.date<today)return[];
  let from=0;if(d.date===today){from=timed(d)?nextIndex(d):0;if(from<0)return[]}
  const done=checks();
- return d.steps.flatMap((s,i)=>i>=from&&placed(s)&&!s.meal&&['Visite','Musée','Activité','Pause','Épicerie'].includes(s.cat)&&LOOSE.test(norm(s.time))&&!held(s)&&!(s.booking&&done.includes(resa(d,s)))?[i]:[]);
+ return d.steps.flatMap((s,i)=>i>=from&&placed(s)&&!s.meal&&['Visite','Musée','Activité','Pause','Supermarché'].includes(s.cat)&&LOOSE.test(norm(s.time))&&!held(s)&&!(s.booking&&done.includes(resa(d,s)))?[i]:[]);
 }
 /* déroulé estimé d'une journée : minutes de trajet, attente et problèmes */
 function trial(d,steps,go=leg){
