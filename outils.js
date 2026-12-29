@@ -77,7 +77,7 @@ function toolCards(){
 }
 function renderTools(){
  const wide=wideScreen.matches,k=tool||(wide?'depenses':''),[html,side='']=k?({liste:listTool,convert:convTool}[k]||billTool)():[];
- V.innerHTML=`${sampleBar()}<div class="toolbox${k?' open':''}">${!k||wide?`<section class="hub"><small>Outils</small><h1>${toolPhrase()}</h1>${toolCards()}</section>`:''}${k?`<div class="tool"><section>${wide?'':`<button class="plain backto" data-a="tool" data-v="">${ic('back',20)} Outils</button>`}${html}</section>${side}</div>`:''}</div>`;
+ V.innerHTML=`${sampleBar()}<div class="toolbox${k?' open':''}">${!k||wide?`<section class="hub"><small>Outils</small><h1>${toolPhrase()}</h1>${toolCards()}<div class="oldone">${swapLine()}</div></section>`:''}${k?`<div class="tool"><section>${wide?'':`<button class="plain backto" data-a="tool" data-v="">${ic('back',20)} Outils</button>`}${html}</section>${side}</div>`:''}</div>`;
  if(k==='liste')count();if(k==='convert')converter(convCur());
 }
 function listTool(){

@@ -57,7 +57,7 @@ function sunSheet(d){
  const x=sunIdea(d);if(!x)return paintTips(d);sunPlan={x,d,trip:T,was:JSON.stringify(d.steps)};
  const day={...d,_of:d,steps:x.steps},t=schedule(day);
  S.innerHTML=`<div id="sunbox"><h2 tabindex="-1" autofocus>${esc(x.s.name)} au soleil couchant</h2><p>Tu y serais vers ${sunClock(x.at)}. Le soleil se couche à ${sunClock(x.sun)}.</p><div class="sunpic" aria-hidden="true"><i></i></div>
- <div class="choice"><h3>${cap(onDate(d))}, dans ce nouvel ordre</h3><ol class="order">${x.steps.map((s,i)=>`<li><small>${fixedTime(day,i)||clock(Math.round(t[i]/5)*5%1440)}</small><b>${esc(s.name)}</b>${s.name===x.s.name&&hour(s)===clock(x.at)?'<em>au coucher</em>':''}</li>`).join('')}</ol></div>
+ <div class="choice"><h3>${cap(onDate(d))}, dans ce nouvel ordre</h3><ol class="order">${x.steps.map((s,i)=>`<li><small>${hm(fixedTime(day,i))||hm(Math.round(t[i]/5)*5%1440)}</small><b>${esc(s.name)}</b>${s.name===x.s.name&&hour(s)===clock(x.at)?'<em>au coucher</em>':''}</li>`).join('')}</ol></div>
  ${x.free>=45?`<p><small>Il te resterait environ ${mins(Math.round(x.free/15)*15)} libres avant d’y aller.</small></p>`:''}${hoursOf(x.s)?.h?'':'<p><small>Vérifie que le lieu est accessible le soir.</small></p>'}
  <button class="big" data-a="sunyes">Adopter cet ordre</button><button class="ghost" data-a="sunno">Garder mon ordre</button></div>`;if(!S.open)S.showModal();S.scrollTop=0;
 }

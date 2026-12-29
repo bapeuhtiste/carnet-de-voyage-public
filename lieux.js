@@ -4,7 +4,7 @@ let server=0; /* dernier serveur qui a répondu */
 /* serveurs souvent saturés : un refus immédiat est fréquent, on réessaie donc après une courte pause */
 async function overpass(q,tries=5){
  let err;for(let n=0;n<tries;n++){if(n)await new Promise(r=>setTimeout(r,n===1?300:2500));const i=(server+n)%OVERPASS.length,u=OVERPASS[i];const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);
-  try{const r=await fetch(u,{method:'POST',body:new URLSearchParams({data:q}),signal:c.signal});if(!r.ok)throw Error(r.status);const l=(await r.json()).elements||[];server=i;return l}catch(e){err=e}finally{clearTimeout(t)}}
+  try{const r=await fetch(u,{method:'POST',body:new URLSearchParams({data:q}),signal:c.signal});if(!r.ok)throw Error(r.status);const a=await r.json(),l=a.elements||[];/* recherche interrompue : ce n'est pas « rien trouvé » */if(a.remark&&!l.length)throw Error(a.remark);server=i;return l}catch(e){err=e}finally{clearTimeout(t)}}
  throw err;
 }
 const spot=e=>({lat:e.lat??e.center?.lat,lng:e.lon??e.center?.lon});
@@ -33,7 +33,9 @@ function slots(hours,date,p){
  memo.set(k,out);return out;
 }
 const clock=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
-const slotText=l=>!l.length?'fermé':l[0][0]===0&&l[0][1]>=1440?'ouvert 24 h/24':l.map(([a,b])=>`${clock(a)}–${b>=2880?'nuit':clock(b)}`).join(' et ');
+/* une heure montrée s'écrit partout « 9 h 30 » ; « 09:30 » reste la forme gardée dans le voyage */
+const hm=t=>(typeof t==='number'?clock(t):String(t??'')).replace(/\b(\d?\d):(\d\d)\b/g,(x,h,m)=>`${+h}\u00a0h${m==='00'?'':'\u00a0'+m}`);
+const slotText=l=>!l.length?'fermé':l[0][0]===0&&l[0][1]>=1440?'ouvert 24 h/24':l.map(([a,b])=>b>=2880?`de ${hm(a)} jusque tard`:`de ${hm(a)} à ${hm(b)}`).join(' et ');
 
 /* horaires des étapes : on cherche un lieu du même nom à proximité */
 let hoursBy=ls.get('horaires',{});
@@ -68,19 +70,21 @@ async function hoursDay(d,again=true){
 function tooLate(d,s,i,l,when){
  if(!timed(d)||(d.date===today_()&&when[i]<nowMin()))return[];
  const t=when[i],need=Math.min(stay(s),30),end=l.at(-1)[1];if(end>=t+need)return[];
- const about=clock(Math.round(t/5)*5),left=Math.floor((end-t)/5)*5;
- return[{i,late:true,t:`À ce rythme, tu arriverais vers ${about} à « ${s.name} », qui ferme à ${clock(end)}${left>=5?` : il resterait ${left} min`:''}. À vérifier.`}];
+ const about=hm(Math.round(t/5)*5),left=Math.floor((end-t)/5)*5;
+ return[{i,late:true,t:`À ce rythme, tu arriverais vers ${about} à « ${s.name} », qui ferme à ${hm(end)}${left>=5?` : il resterait ${left} min`:''}. À vérifier.`}];
 }
 function hoursAlerts(d){
  const when=schedule(d);return d.steps.flatMap((s,i)=>{const h=wanted(s)&&hoursOf(s)?.h,l=h&&slots(h,d.date,s);if(!l)return[];
   if(!l.length)return[{i,t:`« ${s.name} » semble fermé ${fr(d.date,{weekday:'long',day:'numeric',month:'long'})}. À vérifier sur le site officiel.`}];
   const f=fixedTime(d,i),p=f?[f,f]:span(s);if(!p)return tooLate(d,s,i,l,when);const a=toMin(p[0]),b=toMin(p[1]);
-  return l.some(([x,y])=>x<=b&&(a===b?y>a:y>a+15))?(f?[]:tooLate(d,s,i,l,when)):[{i,t:`« ${s.name} » est prévu ${f?'à '+f:`« ${s.time} »`}, mais les horaires connus sont ${slotText(l)}. À vérifier.`}];
+  return l.some(([x,y])=>x<=b&&(a===b?y>a:y>a+15))?(f?[]:tooLate(d,s,i,l,when)):[{i,t:`« ${s.name} » est prévu ${f?'à '+hm(f):`« ${s.time} »`}, mais les horaires connus sont ${slotText(l)}. À vérifier.`}];
  });
 }
-function hoursLine(d,s){const x=hoursOf(s),l=x?.h&&slots(x.h,d.date,s);if(!l)return'';
+/* rien de connu : on le dit, pour un musée ou un restaurant ; une place ou un parc n'a souvent pas d'horaires */
+const noHours=(d,s)=>wanted(s)&&['in','eat'].includes(typeOf(s))&&!s.hours?`<p><b>Horaires inconnus</b><small>${hoursOf(s)?'Ils ne sont pas renseignés pour ce lieu.':'Mapstep ne les a pas encore trouvés.'} <a target="_blank" rel="noopener" href="${esc(/^https?:\/\//i.test(hoursOf(s)?.site)?hoursOf(s).site:`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.name+', '+whereOf(d))}`)}">Vérifier</a></small></p>`:'';
+function hoursLine(d,s){const x=hoursOf(s),l=x?.h&&slots(x.h,d.date,s);if(!l)return noHours(d,s);
  const site=/^https?:\/\//i.test(x.site)?` · <a target="_blank" rel="noopener" href="${esc(x.site)}">Site officiel</a>`:'';
- return`<p><b>Horaires ce jour-là</b><br>${l.length?slotText(l):'Semble fermé'}<small>D’après OpenStreetMap, à vérifier${site}</small></p>`}
+ return`<p><b>Horaires ce jour-là</b><br>${l.length?cap(slotText(l)):'Semble fermé'}<small>D’après OpenStreetMap, à vérifier${site}</small></p>`}
 
 /* autour d'un point */
 const KINDS={cafe:['Café','[amenity~"^(cafe|ice_cream)$"]','Restaurant'],resto:['Restaurant','[amenity=restaurant]','Restaurant'],rapide:['Sur le pouce','[~"^(amenity|shop)$"~"^(fast_food|food_court|bakery|sandwich)$"]','Restaurant'],pub:['Pub ou bar','[amenity~"^(pub|bar)$"]','Restaurant'],voir:['À visiter','[tourism~"^(museum|attraction|gallery|viewpoint)$"][name]','Visite'],parc:['Parc','[leisure~"^(park|garden)$"][name]','Pause'],wc:['Toilettes','[amenity=toilets][access!~"^(private|customers|no)$"]','Pause'],courses:['Supermarché','[shop~"^(supermarket|convenience)$"]','Pause'],pharma:['Pharmacie','[amenity=pharmacy]','Pause'],argent:['Distributeur','[amenity=atm]','Pause']};
@@ -175,7 +179,7 @@ let around=null,search=0;
 const filters={open:false,veg:false,price:''};
 function aroundSheet(){
  const a=around,m=a.meal;
- S.innerHTML=`<h2 tabindex="-1" autofocus>${m?`Pause déjeuner vers ${clock(m.at)}`:a.step?`Autour de «\u00a0${esc(a.step.name)}\u00a0»`:'Autour de moi'}</h2>${m?`<p>Près de «\u00a0${esc(m.s.name)}\u00a0»${m.to?`, sur le chemin de «\u00a0${esc(m.to.name)}\u00a0»`:''}</p>`:''}${a.kind||m?'':'<p>Que cherches-tu ?</p>'}<div class="row">${(m?['resto','rapide','courses','cafe']:Object.keys(KINDS)).map(k=>`<button data-a="kind" data-v="${k}" class="chip ${a.kind===k?'on':''}">${KINDS[k][0]}</button>`).join('')}</div><div id="found" role="status">${a.html||''}</div><button class="ghost" data-a="close">Fermer</button>`;
+ S.innerHTML=`<h2 tabindex="-1" autofocus>${m?`Pause déjeuner vers ${hm(m.at)}`:a.step?`Autour de «\u00a0${esc(a.step.name)}\u00a0»`:'Autour de moi'}</h2>${m?`<p>Près de «\u00a0${esc(m.s.name)}\u00a0»${m.to?`, sur le chemin de «\u00a0${esc(m.to.name)}\u00a0»`:''}</p>`:''}${a.kind||m?'':'<p>Que cherches-tu ?</p>'}<div class="row">${(m?['resto','rapide','courses','cafe']:Object.keys(KINDS)).map(k=>`<button data-a="kind" data-v="${k}" class="chip ${a.kind===k?'on':''}">${KINDS[k][0]}</button>`).join('')}</div><div id="found" role="status">${a.html||''}</div><button class="ghost" data-a="close">Fermer</button>`;
  if(!S.open)S.showModal();
 }
 function setFound(html){around.html=html;const b=$('#found');if(b)b.innerHTML=html}

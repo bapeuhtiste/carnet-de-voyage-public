@@ -73,7 +73,7 @@ function showPin(d,i){
   if(k!==map.getZoom()||Math.abs(dx)+Math.abs(dy)>1){const c=map.unproject(map.project(map.getCenter(),k).add([dx,dy]),k),animate=!lessMotion.matches;map.once('moveend',placePics);return k===map.getZoom()?map.panBy([dx,dy],{animate,duration:.3}):map.setView(c,k,{animate})}}
  placePics();
 }
-const pinIcon=(d,i,c)=>{const x=d.steps[i],s=c?'':stepState(d,i),t=typeOf(x);return L.divIcon({className:'pinbox',html:c?`<span class="pin" style="--c:${c}"></span>`:`<span class="pin st ${t} ${s}${pickOf(d)===i?' sel':''}"><em>${i+1}</em></span><span class="bub"><u>${i+1}</u>${thumb(x,'rond')}<b class="${s==='done'?'':s==='go'?'go':t}">${s==='done'?'Fait':s==='here'?'Sur place':fixedTime(d,i)||clock(Math.round(schedule(d)[i]/5)*5%1440)}</b></span>`,iconSize:[44,44],iconAnchor:[22,22],popupAnchor:[0,-14]})};
+const pinIcon=(d,i,c)=>{const x=d.steps[i],s=c?'':stepState(d,i),t=typeOf(x);return L.divIcon({className:'pinbox',html:c?`<span class="pin" style="--c:${c}"></span>`:`<span class="pin st ${t} ${s}${pickOf(d)===i?' sel':''}"><em>${i+1}</em></span><span class="bub"><u>${i+1}</u>${thumb(x,'rond')}<b class="${s==='done'?'':s==='go'?'go':t}">${s==='done'?'Fait':s==='here'?'Sur place':hm(fixedTime(d,i))||hm(Math.round(schedule(d)[i]/5)*5%1440)}</b></span>`,iconSize:[44,44],iconAnchor:[22,22],popupAnchor:[0,-14]})};
 
 function drawMap(d,cur=-1){
  const groups=(mapAll?T.days:[d]).map(day=>({day,c:mapAll?colors[T.days.indexOf(day)%5]:wayColor(),di:T.days.indexOf(day)}));
@@ -113,7 +113,7 @@ function drawMap(d,cur=-1){
    .addTo(over);popPin(pins[k],i);
   /* « Tout » : une bulle ; sur une journée, la carte de l'étape */
   if(!mapAll){const go=e=>{if(!placing)pick(i,{focus:e.type==='keypress'})};pins[k].on('click',go).on('keypress',e=>e.originalEvent.key==='Enter'&&go(e));return}
-  pins[k].bindPopup(`<b>${esc(x.name)}</b>${x.time?`<small>${esc(x.time)}</small>`:''}<div class="row"><a class="btn" target="_blank" rel="noopener" href="${goto_(x,GMODE[leg(before_(day,i),x)?.mode]||'transit')}">Y aller</a><button data-a="mapstep" data-v="${k}">La fiche</button></div>`,pop)});
+  pins[k].bindPopup(`<b>${esc(x.name)}</b>${x.time?`<small>${esc(hm(x.time))}</small>`:''}<div class="row"><a class="btn" target="_blank" rel="noopener" href="${goto_(x,GMODE[leg(before_(day,i),x)?.mode]||'transit')}">Y aller</a><button data-a="mapstep" data-v="${k}">La fiche</button></div>`,pop)});
  drawLegs();
 }
 

@@ -49,7 +49,7 @@ function lunchGap(d){
  const to=d.steps[i+1];return{i,s,to:to&&placed(to)?to:null,at:Math.min(14*60,Math.max(12*60,Math.round(end(i)/15)*15))};
 }
 function lunchBox(d){
- const g=lunchGap(d);return g?`<div class="lunch">${ic('food',22)}<div><b>Pas de pause déjeuner prévue</b><small>Vers ${clock(g.at)}, près de « ${esc(g.s.name)} »</small><div class="row"><button data-a="lunch" data-v="resto">Restaurant</button><button data-a="lunch" data-v="rapide">Sur le pouce</button><button class="plain" data-a="lunch" data-v="no">Pas besoin</button></div></div></div>`:'';
+ const g=lunchGap(d);return g?`<div class="lunch">${ic('food',22)}<div><b>Pas de pause déjeuner prévue</b><small>Vers ${hm(g.at)}, près de « ${esc(g.s.name)} »</small><div class="row"><button data-a="lunch" data-v="resto">Restaurant</button><button data-a="lunch" data-v="rapide">Sur le pouce</button><button class="plain" data-a="lunch" data-v="no">Pas besoin</button></div></div></div>`:'';
 }
 const wishActions={
  wish:(b,v)=>wishSheet(+v),

@@ -113,6 +113,16 @@ async function relay(q,more='',near=null){
  /* près de la ville d'abord, puis les lieux avant les commerces */
  const rank=x=>(x.far?2:0)+(x.minor?1:0);return out.sort((a,b)=>rank(a)-rank(b)).slice(0,5);
 }
+/* « Marché de Camden » : le nom français, dans la langue du pays */
+const LOCAL_FR={en:'market museum tower bridge palace cathedral abbey park gardens square station castle gallery theatre church cemetery library fountain',es:'mercado museo torre puente palacio catedral abadía parque jardines plaza estación castillo galería teatro iglesia cementerio biblioteca fuente',it:'mercato museo torre ponte palazzo cattedrale abbazia parco giardini piazza stazione castello galleria teatro chiesa cimitero biblioteca fontana',de:'markt museum turm brücke palast dom abtei park garten platz bahnhof schloss galerie theater kirche friedhof bibliothek brunnen',pt:'mercado museu torre ponte palácio sé abadia parque jardim praça estação castelo galeria teatro igreja cemitério biblioteca fonte',nl:'markt museum toren brug paleis kathedraal abdij park tuin plein station kasteel galerie theater kerk begraafplaats bibliotheek fontein'},TONGUE={gb:'en',ie:'en',us:'en',ca:'en',au:'en',nz:'en',za:'en',sg:'en',mt:'en',es:'es',mx:'es',ar:'es',cl:'es',co:'es',pe:'es',uy:'es',cu:'es',it:'it',de:'de',at:'de',pt:'pt',br:'pt',nl:'nl'};
+const FR_WORDS='marche musee tour pont palais cathedrale abbaye parc jardins? place gare chateau galerie theatre eglise cimetiere bibliotheque fontaine'.split(' ');
+function localName(q,cc){
+ const l=LOCAL_FR[TONGUE[(cc||'').toLowerCase()]],n=norm(q).replace(/’/g,"'").replace(/\s+/g,' ').trim();if(!l)return'';
+ const i=FR_WORDS.findIndex(w=>new RegExp(`^${w}\\s`).test(n));if(i<0)return'';const rest=n.replace(/^\S+\s+/,'').replace(/^(?:de la |de l'|du |des |de |d'|la |le |les |l')/,''),w=l.split(' ')[i];if(!rest)return'';
+ return TONGUE[cc.toLowerCase()]==='en'?`${rest} ${w}`:`${w} ${rest}`;
+}
+/* adresse courte dans la liste, quand le lieu est dans la ville du voyage : ni pays, ni formule administrative */
+const shortLabel=r=>{const l=r.label.split(', ').map(x=>x.replace(/^(?:London Borough of |Royal Borough of |Borough londonien de |Borough royal de |Cité de |Arrondissement de )/,''));return[...new Set(l.length>2?l.slice(0,-1):l)].join(', ')};
 /* Photon d'abord ; après un échec, le relais répond seul pendant 5 min. alt : {q,near} pour le relais, qui préfère une position au nom de la ville */
 let photonOff=0;
 function photon(q,more='',alt={}){
@@ -135,7 +145,9 @@ function suggest(input,geo){
   if(kind==='place'){input.value=r.name||r.label;const a=field('address');a.value=r.label;if(r.cat&&field('cat')&&S.querySelector('[name=cat]:checked')?.value==='Visite')S.querySelector(`[name=cat][value="${r.cat}"]`).checked=true;geo.address={lat:r.lat,lng:r.lng};if($('#pick'))pickMap(S.current.d,{name:input.value,...geo.address});return}
   input.value=r.label;geo[input.name]={lat:r.lat,lng:r.lng,cc:r.cc};
   const cur=field('cur');if(kind==='city'&&cur&&MONEY[r.cc])cur.value=MONEY[r.cc]};
- const show=list=>{box.innerHTML='';list.forEach(r=>{const b=document.createElement('button');b.type='button';b.textContent=r.label;b.onclick=()=>pick(r);box.append(b)})};
+ const show=list=>{box.innerHTML='';const c=kind==='place'||kind==='addr'?nearAt():null,near=r=>c&&placed(r)&&km(c,r)<=60,txt=list.map(r=>near(r)?shortLabel(r):r.label);list.forEach((r,i)=>{const b=document.createElement('button');b.type='button';
+  /* deux adresses écrites pareil : la distance les départage */
+  const m=near(r)&&txt.filter(x=>x===txt[i]).length>1?km(c,r):0;b.textContent=txt[i]+(m?`, à ${m<1?Math.round(m*10)*100+' m':m.toFixed(1).replace('.0','').replace('.',',')+' km'} du centre`:'');b.onclick=()=>pick(r);box.append(b)})};
  /* jamais de silence : attente, rien trouvé ou service en panne sont dits */
  const say=(t,q)=>{box.innerHTML=`<p>${t}</p>`;if(q)other(q)};
  const other=q=>{const b=document.createElement('button'),me=n;b.type='button';b.textContent="Chercher avec un autre service";b.onclick=async()=>{say('Recherche…');try{const l=await nominatim(kind==='place'&&near_()?q+', '+near_():kind==='city'&&T?.country&&!field('mode')?q+', '+T.country:q);if(me!==n)return;l.length?show(l):say(NONE)}catch{if(me===n)say('Recherche impossible pour le moment. Tu peux enregistrer quand même et placer le lieu plus tard sur la carte.')}};box.append(b)};
@@ -150,6 +162,8 @@ function suggest(input,geo){
     if(!r.length&&me===n&&w)r=await photon(q,'',alt);
     /* inconnu de l'un, peut-être connu de l'autre */
     if(!r.length&&me===n)r=await relay(q,more,alt.near).catch(()=>[]);
+    /* rien dans la ville : le même lieu sous son nom local */
+    if(me===n&&kind==='place'&&alt.near&&r.every(x=>km(alt.near,x)>60)){r.forEach(x=>x.far=true);const l=localName(q,inLondon(alt.near)?'gb':address(alt.near).country_code||T.cc);if(l)r=[...(await relay(l,'',alt.near).catch(()=>[])).filter(x=>!x.far),...r].slice(0,5)}
     if(me===n){if(!r.length)say(NONE,q);else{show(r);/* rien près de la ville */if(r.every(x=>x.far))other(q)}}}
    catch{if(me===n)say(navigator.onLine?'La recherche ne répond pas.':'Pas de réseau : la recherche reprendra plus tard.',navigator.onLine?q:'')}finally{clearTimeout(wait)}},350)};
 }

@@ -48,8 +48,12 @@ function legRow(l){
  const c=lineColor(l),name=lineName(l);
  return`<span class="ride"><span class="ln" style="background:${c};color:${ink(c)}">${esc(name)}</span><span>${l.dir?`<b>Direction ${esc(l.dir)}</b>`:''}<small>${esc(l.from)} → ${esc(l.to)}</small><small>${l.stops?`${l.stops} arrêt${l.stops>1?'s':''} · `:''}${mins(l.min)}</small></span></span>`;
 }
-function legText(a,b){const l=leg(a,b);if(!l)return'';
- return`<button class="plain topath" data-a="openhop">${ic(HOWIC[l.mode],18)} ${l.sure?'':'environ '}${mins(l.min)}${['bike','car'].includes(l.mode)?' '+HOW[l.mode]:''}${l.mode!=='walk'&&l.walk!=null&&l.walk<=60?` (à pied : ${mins(l.walk)})`:''} ${ic('next',15)}</button>${l.legs?`<span class="rides">${l.legs.map(legRow).join('')}</span>`:''}${l.mine?'<button class="plain minepath" data-a="openhop">Choisi par toi. <u>Changer</u></button>':''}`}
+/* une ligne par trajet : durée et lignes prises ; le détail s'ouvre au toucher. Le prochain trajet du jour reste déplié : on a besoin de la direction */
+const goingLeg=(a,b)=>{const d=curDay(),i=d.date===today_()&&timed(d)?nextIndex(d):-1;return i>=0&&d.steps[i]===b&&before_(d,i)===a};
+const linePills=l=>{const r=ridesOf(l);return r.length?`<span class="lns">${r.map(x=>{const c=lineColor(x);return`<span class="ln" style="background:${c};color:${ink(c)}">${esc(lineName(x))}</span>`}).join('')}</span>`:''};
+function legText(a,b){
+ const l=leg(a,b);if(!l)return'';const open=l.legs&&goingLeg(a,b),foot=open&&l.mode!=='walk'&&l.walk!=null&&l.walk<=60?` (à pied : ${mins(l.walk)})`:'';
+ return`<button class="plain topath" data-a="openhop">${ic(HOWIC[l.mode],18)} ${l.sure?'':'environ '}${mins(l.min)}${['bike','car'].includes(l.mode)?' '+HOW[l.mode]:''}${foot}${open?'':linePills(l)} ${ic('next',15)}</button>${open?`<span class="rides">${l.legs.map(legRow).join('')}</span>`:''}${l.mine?'<button class="plain minepath" data-a="openhop">Choisi par toi. <u>Changer</u></button>':''}`}
 const hop=(a,b)=>linked(a,b)?`<div class="hop" data-leg="${legKey(a,b)}">${legText(a,b)}</div>`:'';
 /* les horaires publiés s'arrêtent à quelques semaines : au-delà, on prend le même jour d'une semaine proche, hors fêtes */
 function serviceDay(date){
@@ -162,9 +166,9 @@ function alertsOf(d){
   if(last>=0){
    const a=d.steps[last],mine=fixedTime(d,i),his=fixedTime(d,last),gap=toMin(mine)-toMin(his),early=ahead(s);let travel=0,stay=0;
    for(let k=last;k<i;k++){travel+=leg(d.steps[k],d.steps[k+1])?.min||0;stay+=duration(d.steps[k].duration)||0}
-   const names=`« ${s.name} » (${mine})`;
-   if(gap<0)push(i,`${names} est placé après « ${a.name} » (${his}) : l’ordre est à revoir.`);
-   else if(gap===0||gap<travel+stay+early)push(i,`${names} sera difficile à tenir : ${gap?mins(gap)+' seulement':'aucun écart'} après « ${a.name} » (${his})${travel+stay+early?`, pour ${[stay&&mins(stay)+' sur place',travel&&mins(travel)+' de trajet',early&&mins(early)+' d’avance à l’aéroport'].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' et $1')}`:''}.`);
+   const names=`« ${s.name} » (${hm(mine)})`;
+   if(gap<0)push(i,`${names} est placé après « ${a.name} » (${hm(his)}) : l’ordre est à revoir.`);
+   else if(gap===0||gap<travel+stay+early)push(i,`${names} sera difficile à tenir : ${gap?mins(gap)+' seulement':'aucun écart'} après « ${a.name} » (${hm(his)})${travel+stay+early?`, pour ${[stay&&mins(stay)+' sur place',travel&&mins(travel)+' de trajet',early&&mins(early)+' d’avance à l’aéroport'].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' et $1')}`:''}.`);
   }
   last=i});
  if(total>11*60)push(undefined,`Journée très chargée : environ ${Math.round(total/60)} h de visites et de trajets.`);
@@ -175,12 +179,12 @@ function refreshAlerts(d){
  const l=alertsOf(d);paintTips(d,l);
  V.querySelectorAll('[data-al]').forEach(p=>{const w=l.filter(x=>x.i===+p.dataset.al);p.hidden=!w.length;p.innerHTML=w.length?ic('alert',16)+' '+w.map(x=>esc(x.t)).join('<br>')+(!edit&&w.some(x=>x.late)&&movable(d).length>1?'<button data-a="opt">Voir d’autres ordres</button>':''):''});
  paintReturn(d);
- const go=$('#deptxt');if(go)go.innerHTML=departText(d);
+ paintStart(d);
  const sum=$('#total');if(sum)sum.textContent=dayTotal(d);
  {const t=schedule(d);V.querySelectorAll('[data-at]').forEach(x=>{if(d.steps[+x.dataset.at])x.innerHTML=startAt(d,+x.dataset.at,t)})}
  V.querySelectorAll('[data-sub]').forEach(x=>{const s=d.steps[+x.dataset.sub];if(s)x.textContent=rowText(d,s)});
  V.querySelectorAll('.days [data-a=day],.dlist [data-a=openday]').forEach(b=>{const x=T.days.find(y=>y.date===b.dataset.v),e=b.querySelector('em');if(!x)return;const bad=alertsOf(x).length>0;if(bad&&!e)b.insertAdjacentHTML('beforeend','<em title="Alerte ce jour"></em>');else if(!bad&&e)e.remove()});
- if(onDay()){const x=curDay();V.querySelectorAll('[data-goto]').forEach(e=>{if(x.steps[+e.dataset.goto])e.textContent=goText(x,+e.dataset.goto)});tick()}
+ if(onDay()){const x=curDay();V.querySelectorAll('[data-goto]').forEach(e=>{if(x.steps[+e.dataset.goto])e.textContent=goText(x,+e.dataset.goto)});/* les vrais temps de trajet changent aussi la phrase du haut */if(!edit)paintLead(x);tick()}
 }
 function dayWarn(d,l){
  const now=d.date===iso(new Date())&&lineNews.at>Date.now()-18e5?lineNews.list:[],all=[...now,...l.filter(x=>x.i==null).map(x=>x.t)];

@@ -29,32 +29,47 @@ function nowIndex(d){
  if(d.date!==today_()||!timed(d))return-1;const now=nowMin(),t=schedule(d);let k=-1;t.forEach((x,i)=>{if(x<=now)k=i});
  return k>=0&&now<t[k]+stay(d.steps[k])?k:-1;
 }
-const untilText=(d,k)=>`jusqu’à ${clock(Math.round((schedule(d)[k]+stay(d.steps[k]))/5)*5%1440)}${fixedTime(d,k)&&d.steps[k].duration?'':' environ'}`;
+const untilText=(d,k)=>`jusqu’à ${hm(Math.round((schedule(d)[k]+stay(d.steps[k]))/5)*5%1440)}${fixedTime(d,k)&&d.steps[k].duration?'':' environ'}`;
 /* nombre d'étapes déjà passées */
 function pastCount(d){const t=today_();if(d.date!==t)return d.date<t?d.steps.length:0;if(!timed(d))return 0;const c=nowIndex(d),i=nextIndex(d);return c>=0?c:i<0?d.steps.length:i}
 const before_=(d,i)=>d.steps.slice(0,i).filter(placed).at(-1)||origin(d);
 /* départ de l'hôtel, calculé d'après l'heure d'arrivée voulue à la première activité */
 const leaving=d=>hotel(d)||(T.days.indexOf(d)>0&&d.steps[1]&&sleeps(d.steps[0])?d.steps[0]:null);
-function departText(d){
- const h=leaving(d),i=firstOf(d.steps),s=d.steps[i];if(!h||!s)return'';const l=placed(h)?leg(h,s):null,f=fixedTime(d,i),t=f?toMin(f):schedule(d)[i];
- return`<b>Départ de l’hôtel${l?` ${f?'à':'vers'} ${clock((t-l.min-ahead(s)+1440)%1440)}`:''}</b><small>${!placed(h)?'Touche ici pour indiquer son adresse et calculer l’heure de départ':l?`${cap(travelText(l))} jusqu’à « ${esc(s.name)} »${ahead(s)?', pour y être 2 h avant':''}`:placed(s)?`Vers « ${esc(s.name)} », dans une autre ville`:`Trajet inconnu : place « ${esc(s.name)} » sur la carte`}</small>`;
+/* heure de départ pour commencer la première activité à l'heure f (sinon à l'heure estimée) ; null si le trajet est inconnu */
+function departAt(d,f=fixedTime(d,firstOf(d.steps))){
+ const h=leaving(d),i=firstOf(d.steps),s=d.steps[i],l=placed(h)&&s?leg(h,s):null;return l?((f?toMin(f):schedule(d)[i])-l.min-ahead(s)+1440)%1440:null;
 }
+/* ce qui manque pour calculer le départ, sinon la marge avant un avion */
+function departNote(d){
+ const h=leaving(d),s=d.steps[firstOf(d.steps)];if(!h||!s)return'';
+ return!placed(h)?'Touche ici pour indiquer son adresse et calculer l’heure de départ':departAt(d)!=null?ahead(s)?'Pour y être 2 h avant':'':placed(s)?`Vers « ${esc(s.name)} », dans une autre ville`:`Trajet inconnu : place « ${esc(s.name)} » sur la carte`;
+}
+const departChip=d=>{const f=fixedTime(d,firstOf(d.steps)),t=departAt(d);return`<span class="at">${t==null?f?`Début à ${hm(f)}`:'Heure de début':`${f?'':'<small>vers</small> '}<b>${hm(f?t:Math.round(t/5)*5%1440)}</b>`} ${ic('edit',15)}</span>`};
+function paintStart(d){const e=$('#depnote'),c=$('#depat');if(e)put(e,departNote(d));if(c)put(c,departChip(d))}
 /* journée dont la première étape est déjà le départ de l'hôtel */
 const bedFirst=d=>!!d.steps[1]&&sleeps(d.steps[0])&&!!leaving(d);
-const startRow=d=>leaving(d)?`<div class="start st ${legState(d,firstOf(d.steps))==='done'?'gone done':''} a-none b-${seg(d,bedFirst(d)?1:0)}"><i class="dot"></i><button class="dep" ${bedFirst(d)&&placed(d.steps[0])?'data-a="step" data-v="0"':'data-a="hotel"'}><span class="txt" id="deptxt">${departText(d)}</span><span class="thumb move rond">${ic('bed',24)}</span></button><label class="arrive"><span>${(x=>ahead(x)?'Heure du décollage':x?.cat==='Transport'?'Heure du premier trajet':'J’arrive à la première activité à')(d.steps[firstOf(d.steps)])}</span><input type="time" id="arrive" value="${fixedTime(d,firstOf(d.steps))}"></label></div>`:'';
-/* sans tout redessiner : sur iPhone, l'heure change pendant que la molette tourne */
-document.addEventListener('change',e=>{if(e.target.id!=='arrive'||!T)return;const d=T.days.find(x=>x.date===sel)||T.days[0],s=d.steps[firstOf(d.steps)],v=e.target.value;if(!s)return;
- if(hour(s))s.time=v||'Matin';else if(v)d.start=v;else delete d.start;save();refreshAlerts(d)});
+const startRow=d=>leaving(d)?`<div class="start st ${legState(d,firstOf(d.steps))==='done'?'gone done':''} a-none b-${seg(d,bedFirst(d)?1:0)}"><i class="dot"></i><button class="dep" ${bedFirst(d)&&placed(d.steps[0])?'data-a="step" data-v="0"':'data-a="hotel"'}><span class="txt"><b>Départ de l’hôtel</b><small id="depnote">${departNote(d)}</small></span><span class="thumb move rond">${ic('bed',24)}</span></button><button class="leaveat" id="depat" data-a="leaveat" aria-label="Changer l’heure de départ">${departChip(d)}</button></div>`:'';
+/* heure de départ : on choisit quand commencer, le départ s'en déduit */
+function leaveSheet(){
+ const d=T.days.find(x=>x.date===sel)||T.days[0],i=firstOf(d.steps),s=d.steps[i];if(!s)return;const f=fixedTime(d,i),fly=ahead(s)||s.cat==='Transport';
+ const say=v=>{const t=v?departAt(d,v):null,e=$('#leavesay');e.textContent=t==null?'':`Il faut partir de l’hôtel à ${hm(t)}${ahead(s)?', pour y être 2 h avant':''}.`};
+ S.innerHTML=`<form><h2 tabindex="-1" autofocus>Heure de départ</h2><label class="field"><span>${ahead(s)?'Heure du décollage':fly?'Heure du premier trajet':`Commencer « ${esc(s.name)} » à`}</span><input type="time" id="arrive" required value="${f||clock(Math.round(schedule(d)[i]/5)*5%1440)}"></label><p id="leavesay"></p><div class="foot"><button class="big">Enregistrer</button></div>${f&&!fly?'<button type="button" class="ghost" data-a="leavefree">Laisser l’app choisir</button>':''}</form>`;
+ const e=$('#arrive');say(e.value);e.oninput=()=>say(e.value);S.querySelector('form').onsubmit=x=>{x.preventDefault();if(e.value)setLeave(e.value)};S.showModal();
+}
+function setLeave(v){
+ const d=T.days.find(x=>x.date===sel)||T.days[0],s=d.steps[firstOf(d.steps)],undo=undoAll();if(!s)return;
+ if(hour(s))s.time=v||'Matin';else if(v)d.start=v;else delete d.start;S.close();save();render();toast(v?'Heure enregistrée.':'L’app choisit l’heure.',undo);
+}
 const NOWS={matin:'Ce matin',midi:'À midi','apres-midi':'Cet après-midi','fin de journee':'En fin de journée',soir:'Ce soir'};
 function leaveText(d,i){
- const s=d.steps[i],h=fixedTime(d,i);if(!h)return NOWS[norm(s.time)]||`Vers ${clock(Math.round(schedule(d)[i]/5)*5%1440)}`;
+ const s=d.steps[i],h=fixedTime(d,i);if(!h)return NOWS[norm(s.time)]||`Vers ${hm(Math.round(schedule(d)[i]/5)*5%1440)}`;
  const m=toMin(h)-nowMin(),t=(leg(before_(d,i),s)?.min||0)+ahead(s),r=m-t;
- return t?r<=0?'Pars maintenant':r<180?`Pars dans ${mins(r)}`:`Pars à ${clock(toMin(h)-t)}`:m<180?`Dans ${mins(m)}`:`À ${h}`;
+ return t?r<=0?'Pars maintenant':r<180?`Pars dans ${mins(r)}`:`Pars à ${hm(toMin(h)-t)}`:m<180?`Dans ${mins(m)}`:`À ${hm(h)}`;
 }
 const travelText=l=>l?`${l.sure?'':'environ '}${mins(l.min)} ${HOW[l.mode]}`:'';
-function openText(d,s){const l=slots(hoursOf(s)?.h,d.date,s);return!l?'':!l.length?'Semble fermé ce jour-là':slotText(l).startsWith('ouvert')?'Ouvert 24 h/24':`Ouvert jusqu’à ${l.at(-1)[1]>=2880?'tard':clock(l.at(-1)[1])}`}
+function openText(d,s){const l=slots(hoursOf(s)?.h,d.date,s);return!l?'':!l.length?'Semble fermé ce jour-là':slotText(l).startsWith('ouvert')?'Ouvert 24 h/24':`Ouvert jusqu’à ${l.at(-1)[1]>=2880?'tard':hm(l.at(-1)[1])}`}
 /* heure de début à côté de chaque étape : choisie, ou estimée d'après les trajets et le temps sur place */
-const startAt=(d,i,t=schedule(d))=>{const f=fixedTime(d,i);return f?`<b>${f}</b>`:`<small>vers</small> ${clock(Math.round(t[i]/5)*5%1440)}`};
+const startAt=(d,i,t=schedule(d))=>{const f=fixedTime(d,i);return f?`<b>${hm(f)}</b>`:`<small>vers</small> ${hm(Math.round(t[i]/5)*5%1440)}`};
 const subText=(d,s)=>[hour(s)?'':s.time,stayText(s),openText(d,s)].filter(Boolean).map((x,i)=>i?x[0].toLowerCase()+x.slice(1):x[0].toUpperCase()+x.slice(1)).join(', ');
 const goText=(d,i)=>{const l=leg(before_(d,i),d.steps[i]);return`Y aller${l?', '+travelText(l):''}`};
 const goLink=(d,i,c='',short)=>{const s=d.steps[i],l=leg(before_(d,i),s);return`<a class="btn ${c||'big'}" target="_blank" rel="noopener" href="${goto_(s,GMODE[l?.mode]||'transit')}"><span ${short?'':`data-goto="${i}"`}>${short?'Y aller':goText(d,i)}</span>${ic('out',20)}</a>`};
@@ -69,7 +84,7 @@ function render(){
  /* fondu seulement quand on change d'écran ou de jour, pas à chaque mise à jour */
  arriving([tab,sel,edit].join());
  const d=T.days.find(x=>x.date===sel)||T.days[0],here=onDay()?'jour':tab;document.body.dataset.tab=tab;
- N.innerHTML=TABS.map(([k,i,l])=>`<button data-a="tab" data-v="${k}" class="${k===here?'on':''}" ${k===here?'aria-current="page"':''}>${ic(i,24)}${l}</button>`).join('')+swapButton();
+ N.innerHTML=TABS.map(([k,i,l])=>`<button data-a="tab" data-v="${k}" class="${k===here?'on':''}" ${k===here?'aria-current="page"':''}>${ic(i,24)}${l}</button>`).join('');
  if(tab==='outils')return run++,renderTools();
  if(onDay())renderDay(d);else renderTrip(d);
  photos();refreshAlerts(d);weather(d);ferieZones();
@@ -142,8 +157,8 @@ S.addEventListener('close',()=>{if(!S.open)S.staying=null});
 function sheet(d,i){
  const s=d.steps[i],p=before_(d,i),q=d.steps.slice(i+1).find(placed),a=leg(p,s),b=q&&leg(s,q);
  const rows=[['Avant',a&&`${esc(p.name)}, ${travelText(a)}`],['Après',b&&`${esc(q.name)}, ${travelText(b)}`],['Réserver',esc(s.booking)],['Notes',esc(s.tip)],['Horaires notés',esc(s.hours)],['Prix',esc(s.price)],['Prix et options',esc(s.eat)],['Adresse',esc(s.address)],['Code',esc(secret?.[s.ref])],['Description',esc(s.desc)],['Histoire',esc(s.story)]].filter(x=>x[1]);
- const t=typeOf(s),from=schedule(d)[i],f=fixedTime(d,i),m=stay(s),h=f||clock(Math.round(from/5)*5%1440);
- S.innerHTML=`<div class="cover ${t}" ${s.photo?`data-p="${esc(s.photo.u)}"`:pic(s)?`data-w="${esc(s.name)}" data-big`:''}>${ic(stepIcon(s),64)}</div><button class="round" data-a="close" aria-label="Fermer">${ic('back')}</button><div class="inner"><section class="card glass"><small>${cap(fr(d.date))}${m?`, ${h} à ${clock(Math.round((from+m)/5)*5%1440)}`:''}</small><h1 tabindex="-1" autofocus class="${sized(s.name)}">${esc(s.name)}, ${key_(t,`${f?'à':'vers'} ${h}`)}.</h1><p class="warn" hidden id="ficheal"></p><div id="wk">${s.about?`<p>${esc(s.about)}</p>`:''}${s.photo?`<span class="by">Photo : ${credit(s.photo)}</span>`:''}</div>${goLink(d,i)}
+ const t=typeOf(s),from=schedule(d)[i],f=fixedTime(d,i),m=stay(s),h=hm(f||Math.round(from/5)*5%1440);
+ S.innerHTML=`<div class="cover ${t}" ${s.photo?`data-p="${esc(s.photo.u)}"`:pic(s)?`data-w="${esc(s.name)}" data-big`:''}>${ic(stepIcon(s),64)}</div><button class="round" data-a="close" aria-label="Fermer">${ic('back')}</button><div class="inner"><section class="card glass"><small>${cap(fr(d.date))}${m?`, de ${h} à ${hm(Math.round((from+m)/5)*5%1440)}`:''}</small><h1 tabindex="-1" autofocus class="${sized(s.name)}">${esc(s.name)}, ${key_(t,`${f?'à':'vers'} ${h}`)}.</h1><p class="warn" hidden id="ficheal"></p><div id="wk">${s.about?`<p>${esc(s.about)}</p>`:''}${s.photo?`<span class="by">Photo : ${credit(s.photo)}</span>`:''}</div>${goLink(d,i)}
   ${placed(s)?'':`<button class="wide" data-a="place" data-v="${T.days.indexOf(d)}-${i}">Placer sur la carte</button>`}${guessStay(s)||s.duration?`<div class="field"><span>Temps sur place</span>${stepper(s)}</div>`:''}${hoursLine(d,s)}<dl>${rows.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>${placed(s)?`<button class="plain" data-a="place" data-v="${T.days.indexOf(d)}-${i}">${ic('map',20)} Corriger l’endroit sur la carte</button>`:''}<details class="more"><summary>Autres itinéraires</summary><b>Depuis ma position</b>${routes(s)}${p?`<b>Depuis « ${esc(p.name)} »</b>${routes(s,p)}`:''}</details></section></div>
   <div class="tiles glass">${placed(s)?`<button data-a="around" data-v="${i}">Autour</button>`:''}<button data-a="edit" data-v="${i}">Modifier</button>${folk().length?`<button data-a="stepcost">Dépense</button>`:''}</div>`;
  const w=alertsOf(d).filter(x=>x.i===i).map(x=>x.t);if(w.length){const e=$('#ficheal');e.hidden=false;e.innerHTML=ic('alert',16)+' '+w.map(esc).join('<br>')}
@@ -165,6 +180,7 @@ function hotelForm(){
   save();render();toast('Tes journées partent maintenant de l’hôtel.')});
 }
 const viewActions={
+ leaveat:leaveSheet,leavefree:()=>setLeave(''),
  openday:(b,v)=>{sel=v;edit=false;tab='prog';mapAll=false;lastDay='';render();scrollTo(0,0)},
  hotel:hotelForm,moves:()=>{if(S.open)S.close();movesForm()},stay:changeStay,organize:()=>{tab='prog';edit=true;mapAll=false;render();scrollTo(0,0)},
  toprep:()=>{tab='outils';tool='liste';render();scrollTo(0,0)},...dayScreen

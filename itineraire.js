@@ -1,6 +1,6 @@
 /* Un trajet en détail : où marcher, où monter, dans quelle direction, combien d'arrêts, où descendre.
    S'ouvre en touchant une ligne ou son nom sur la carte, le trajet dans la vue Ligne, ou celui de l'étape choisie. */
-const about5=t=>clock(((Math.round(t/5)*5)%1440+1440)%1440),arrets=n=>n?`${n} arrêt${n>1?'s':''}`:'';
+const about5=t=>hm(((Math.round(t/5)*5)%1440+1440)%1440),arrets=n=>n?`${n} arrêt${n>1?'s':''}`:'';
 /* fin de visite, donc départ possible, puis arrivée */
 function routeTimes(d,i,l){
  const s=d.steps[i];if(!timed(d)||!s)return'';const a=before_(d,i);let at;try{trying=a&&{k:routeKey(a,s),l};at=schedule(d)[i]-ahead(s)}finally{trying=null}return`Pars vers ${about5(at-l.min)} pour y être vers ${about5(at)}.`;
@@ -17,7 +17,7 @@ function oddWhens(d){
 }
 function whenBox(d){
  const l=oddWhens(d);if(!l.length)return'';const x=l[0];
- return`<div class="whenfix">${ic('sort',22)}<div><b>${l.length>1?`${l.length} moments ne suivent plus l’ordre`:`« ${esc(x.s.name)} » est noté ${esc(x.s.time)}`}</b><small>${l.length>1?l.map(x=>`« ${esc(x.s.name)} » : ${esc(x.s.time)}, mais vers ${about5(x.at)}`).join('<br>'):`Dans ta journée, tu y arrives vers ${about5(x.at)}.`}</small><button data-a="fixwhen">${l.length>1?'Corriger les moments':`Passer à « ${esc(x.to)} »`}</button></div></div>`;
+ return`<div class="whenfix">${ic('sort',22)}<div><b>${l.length>1?`${l.length} moments ne suivent plus l’ordre`:`« ${esc(x.s.name)} » est noté ${esc(hm(x.s.time))}`}</b><small>${l.length>1?l.map(x=>`« ${esc(x.s.name)} » : ${esc(x.s.time)}, mais vers ${about5(x.at)}`).join('<br>'):`Dans ta journée, tu y arrives vers ${about5(x.at)}.`}</small><button data-a="fixwhen">${l.length>1?'Corriger les moments':`Passer à « ${esc(x.to)} »`}</button></div></div>`;
 }
 const routeActions={
  route:(b,v)=>{const d=curDay(),i=+v,s=d.steps[i],a=s&&before_(d,i);if(a)routeSheet(d,a,s,i)},
