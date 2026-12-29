@@ -125,6 +125,9 @@ S.addEventListener('close',()=>setTimeout(syncAll,50));
 
 /* écrans */
 const invite=s=>location.origin+location.pathname+'#g='+s.id+'.'+s.key.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+/* le message envoyé avec le lien, comme un petit mot. Un voyage protégé n'en dit pas plus que son nom */
+const tripSize=t=>{const n=t.days.reduce((a,d)=>a+d.steps.filter(s=>typeOf(s)!=='move').length,0);return cap(days_(t.days.length))+(n?', '+steps_(n):'')};
+const inviteText=()=>sealedTrip(syncs()[id])?`Rejoins le voyage « ${T.name} »`:`${myName()?myName()+' t’invite dans':'Rejoins'} le voyage « ${T.name} ». ${range(T)}. ${tripSize(T)}. Ouvre-le pour voir le programme et ajouter tes idées.`;
 const nameField=()=>`<label class="field"><span>Ton prénom, visible par les membres</span><input id="prenom" value="${esc(myName())}" maxlength="30" autocomplete="given-name"></label>`;
 document.addEventListener('change',e=>{if(e.target.id==='prenom')setName(e.target.value)});
 function groupSheet(){
@@ -154,7 +157,7 @@ async function join(text){
 const groupActions={
  group:groupSheet,startgroup:startGroup,
  copyinvite:b=>navigator.clipboard.writeText(S.querySelector('textarea').value).then(()=>b.textContent='Copié ✓').catch(()=>S.querySelector('textarea').select()),
- sendinvite:()=>navigator.share({title:T.name,text:`Rejoins le voyage « ${T.name} »`,url:S.querySelector('textarea').value}).catch(()=>{}),
+ sendinvite:()=>navigator.share({title:T.name,text:inviteText(),url:S.querySelector('textarea').value}).catch(()=>{}),
  endgroup:async()=>{if(!confirm('Arrêter le partage pour tous les membres ? Chacun gardera sa copie.'))return;
   try{const r=await call(syncs()[id].id,null,'DELETE');if(!r.ok)throw Error(r.status);release(id);closeStream();S.close();render();toast('Partage arrêté pour tous.')}catch{toast('Impossible pour le moment. Vérifie ta connexion.')}},
  join:()=>form('Rejoindre un voyage',[['link','Colle ici le lien d’invitation']],async x=>{const k=await join(x.link);if(k)open_(k)},'','Rejoindre')

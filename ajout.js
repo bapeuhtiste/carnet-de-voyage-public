@@ -53,9 +53,11 @@ function addFit(){
 }
 /* une idée posée sur le trajet à pied entre deux étapes qui se suivent : le détour, en minutes de marche */
 const WAY_MAX=10;
+/* trajet pas encore calculé : la distance décide, pour que l'ordre des idées ne change pas d'une fois à l'autre */
+const onFoot=(a,b)=>{const l=leg(a,b);return l?l.mode==='walk':km(a,b)*1.3*13<=walkMax()};
 function onWay(d,x){
  if(adding?.wish||!placed(x))return null;const l=d.steps,from=d.date===today_()?pastCount(d):0;let best=null;
- for(let i=Math.max(1,from);i<l.length;i++){const a=l[i-1],b=l[i];if(!placed(a)||!placed(b)||[a,b].some(s=>typeOf(s)==='move'||sleeps(s))||leg(a,b)?.mode!=='walk')continue;
+ for(let i=Math.max(1,from);i<l.length;i++){const a=l[i-1],b=l[i];if(!placed(a)||!placed(b)||[a,b].some(s=>typeOf(s)==='move'||sleeps(s))||!onFoot(a,b))continue;
   const more=(km(a,x)+km(x,b)-km(a,b))*1.3*13;if(more<=WAY_MAX&&(!best||more<best.more))best={a,b,more}}
  return best;
 }
@@ -80,9 +82,9 @@ async function addLoad(k,from){
   }
   l=l.filter(x=>!T.days.some(y=>y.steps.some(s=>sameSpot(x,s)))&&!(a.wish&&wishes().some(w=>sameSpot(x,w))));
   if(!from)l=l.map((x,i)=>({x,i,w:onWay(d,x),n:nearStep(d,x)})).sort((p,q)=>!p.w-!q.w||(p.w&&q.w?p.w.more-q.w.more:0)||!p.n-!q.n||(p.n&&q.n?p.n.km-q.n.km:0)||p.i-q.i).map(x=>x.x);
-  a.list=l.slice(0,24);if(!a.list.length){addPaint();return addSay('<p>Rien trouvé ici. Essaie un autre filtre, ou écris ton lieu en haut.</p>')}
+  a.list=l.slice(0,24);if(!a.list.length){addPaint();return addSay('<p>Rien à cet endroit. Change de filtre, ou écris ton lieu en haut.</p>')}
   addCards();addFit();
- }catch(e){console.warn('ajout',e);if(alive()){addPaint();addSay(`<p>Les idées sont indisponibles pour le moment. Tu peux quand même écrire ton lieu en haut.</p><button data-a="addkind" data-v="${k}">Réessayer</button>`)}}
+ }catch(e){console.warn('ajout',e);if(alive()){addPaint();addSay(`<p>Les idées ne chargent pas. Tu peux quand même écrire ton lieu en haut.</p><button data-a="addkind" data-v="${k}">Réessayer</button>`)}}
 }
 const addSay=h=>{const b=$('#found');b.innerHTML=`<div class="nsay">${h}</div>${addMine()}`;b.classList.remove('vaste');addFit()};
 const addMine=()=>`<button class="wide amine" data-a="addown">${ic('edit',20)} Écrire mon étape moi-même</button>`;

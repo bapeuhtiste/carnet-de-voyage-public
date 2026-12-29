@@ -11,7 +11,7 @@ function nearby(l){
  const r=l.filter(x=>km(c,x)<100);return r.length?r:l;
 }
 function closeMap(){map?.remove();map=null;pins={};meLayer=over=null;mapKey='';fit=()=>{};drawLegs=()=>{}}
-const NO_TILES='Fond de carte injoignable. Tes étapes restent affichées. <button data-a="mapretry">Réessayer</button>';
+const NO_TILES='La carte ne charge pas. Tes étapes sont là quand même. <button data-a="mapretry">Réessayer</button>';
 let noted='',noTiles=false;
 function notice(html){noted=html;const n=$('#mapnote');if(n){n.innerHTML=html;n.hidden=!html}}
 /* place laissée libre autour des étapes : les panneaux posés sur la carte, plus la hauteur des photos */

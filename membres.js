@@ -103,13 +103,13 @@ async function peek(){
  try{const r=await call(s.id);if(!r.ok)return;const x=await r.json();
   if(!x||movedText(x.d)){localStorage.removeItem('invitation');const e=$('#invited');if(e)e.innerHTML=`<p>${DEAD_LINK}</p>`;return}
   if(lockedText(x.d))return put('<p><b>Un voyage protégé t’attend.</b> Connecte-toi ou crée un compte. Il te faudra aussi le mot de passe du voyage.</p>');
-  const d=await unseal(s,x.d),by=host(d);put(`<p>${by?`${esc(by)} t’invite à rejoindre`:'Tu es invité à rejoindre'}</p><h2>${esc(d.trip.name)}</h2><p>${range(d.trip)}</p><p>Connecte-toi ou crée un compte pour le rejoindre.</p>`);
+  const d=await unseal(s,x.d),by=host(d);put(`<p>${by?`${esc(by)} t’invite à rejoindre`:'Tu es invité à rejoindre'}</p><h2>${esc(d.trip.name)}</h2><p>${range(d.trip)}<br>${tripSize(d.trip)}</p><p>Connecte-toi ou crée un compte pour le rejoindre.</p>`);
  }catch(e){console.warn('invitation',e)}
 }
 const firstName=()=>`<label class="field"><span>Ton prénom, visible par les membres</span><input name="me" value="${esc(myName())}" maxlength="30" autocomplete="given-name"></label>`;
 const giveName=v=>{if(v.me?.trim())setName(v.me)};
 function joinSheet(k,s,d,n){
- const by=host(d);secureForm(`Rejoindre « ${esc(d.trip.name)} »`,`<p>${range(d.trip)}.${by?` Invitation de ${esc(by)}.`:''}</p>${firstName()}`,'Rejoindre le voyage',async v=>{
+ const by=host(d);secureForm(`Rejoindre « ${esc(d.trip.name)} »`,`<p>${range(d.trip)}. ${tripSize(d.trip)}.${by?` Invitation de ${esc(by)}.`:''}</p>${firstName()}`,'Rejoindre le voyage',async v=>{
   giveName(v);const{by:_,...rest}=d;if(!storeTrip(k,s,rest,n))throw refuse('Plus de place sur cet appareil.');vaultSoon();return()=>open_(k)});
 }
 

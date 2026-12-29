@@ -38,7 +38,7 @@ async function data_(path,body,method=body?'PUT':'GET'){
 }
 const must=async p=>{const r=await p;if(!r.ok)throw Error('base '+r.status);return r.json()};
 const WHY=[[/EMAIL_EXISTS/,'Un compte existe déjà avec cet e-mail. Connecte-toi.'],[/INVALID_LOGIN|EMAIL_NOT_FOUND|INVALID_PASSWORD/,'E-mail ou mot de passe incorrect.'],[/TOO_MANY/,'Trop d’essais. Attends quelques minutes.'],[/INVALID_EMAIL/,'Cet e-mail n’est pas valide.'],[/WEAK_PASSWORD/,'Ce mot de passe est trop simple.'],[/USER_DISABLED/,'Ce compte est bloqué.']];
-const whyNot=e=>e.say||WHY.find(([r])=>r.test(e.message))?.[1]||'Impossible pour le moment. Vérifie ta connexion.';
+const whyNot=e=>e.say||WHY.find(([r])=>r.test(e.message))?.[1]||'Ça n’a pas marché. Vérifie ta connexion.';
 const refuse=t=>Object.assign(Error(t),{say:t});
 
 /* ---- clé du compte, en deux endroits ---- */

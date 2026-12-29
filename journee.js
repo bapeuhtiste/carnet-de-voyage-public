@@ -17,11 +17,13 @@ const nextWhere=(d,i)=>{const s=d.steps[i],l=leg(before_(d,i),s);return esc(s.na
 function legState(d,i){if(d.date!==today_()||!timed(d))return'';const n=nextIndex(d);return n<0||i<n?'done':i===n?'go':''}
 const stepState=(d,i)=>d.date===today_()&&i===nowIndex(d)?'here':legState(d,i);
 const endOf=d=>{const t=schedule(d),i=d.steps.length-1;return t[i]+stay(d.steps[i])};
+/* journée finie : ce qui a été fait, sans félicitations */
+const doneText=d=>{const n=d.steps.filter(s=>typeOf(s)!=='move'&&!sleeps(s)).length;return n?`${cap(steps_(n))} faite${n>1?'s':''}`:'Journée finie'};
 /* résumé d'une journée : ce qu'il reste aujourd'hui, ou tout le programme */
 function dayPhrase(d,named=true){
  const n=d.steps.length,name=cap(fr(d.date,{weekday:'long',day:'numeric'})),done=d.date===sim?pastCount(d):0,left=n-done,t=n&&typeOf(d.steps[Math.min(done,n-1)]);
  if(!n)return named?`${name}, ${key_('out','journée libre')}.`:`${key_('out','Journée libre')}.`;
- if(d.date===sim&&timed(d))return left?`Encore ${key_(t,steps_(left))}, fini vers ${oclock(endOf(d))}.`:`${key_('eat','Journée terminée')}.`;
+ if(d.date===sim&&timed(d))return left?`Encore ${key_(t,steps_(left))}, fini vers ${oclock(endOf(d))}.`:`${key_('eat',doneText(d))}.`;
  const s=named?steps_(n):cap(steps_(n));return`${named?name+', ':''}${key_(t,s)}${timed(d)?`, ${named?`de ${oclock(schedule(d)[0])} à`:'fini vers'} ${oclock(endOf(d))}`:''}.`;
 }
 /* ---- haut du panneau ---- */
@@ -32,7 +34,7 @@ function leadOf(d){
  if(mapAll)return{top:when,h:`${esc(T.name)}, ${key_('out',days_(T.days.length))}.`,go:bigBtn('tab','Voir le programme','voyage')};
  if(i>=0)return{top:c>=0?`<button class="plain nowline" data-a="step" data-v="${c}">En ce moment : <b>${esc(d.steps[c].name)}</b>, ${untilText(d,c)}</button>`:'',h:nextPhrase(d,i),sub:nextWhere(d,i),al:i};
  if(today&&d.steps.length&&timed(d)){const s=d.steps[c];
-  return{top:'',h:s?`${key_(typeOf(s),esc(s.name))}, ${untilText(d,c)}.`:next?`Journée terminée, la suite ${key_('eat',next.date===add(sim,1)?'demain':fr(next.date))}.`:`${key_('eat','Voyage terminé')}, bon retour.`,go:next?bigBtn('openday',next.date===add(sim,1)?'Voir demain':'Voir la suite',next.date):'',home:true}}
+  return{top:'',h:s?`${key_(typeOf(s),esc(s.name))}, ${untilText(d,c)}.`:next?`${doneText(d)}. ${next.date===add(sim,1)?'Demain':cap(fr(next.date))}, ${key_('eat',esc(next.title)||'la suite')}.`:`${key_('eat','Voyage terminé')}, bon retour.`,go:next?bigBtn('openday',next.date===add(sim,1)?'Voir demain':'Voir la suite',next.date):'',home:true}}
  return{top:when,h:dayPhrase(d),go:d.steps.length||wideScreen.matches?'':bigBtn('add','Ajouter une étape'),empty:!d.steps.length,end:sim>z};
 }
 const put=(e,h)=>{if(e&&e._h!==h){e._h=h;e.innerHTML=h}};
