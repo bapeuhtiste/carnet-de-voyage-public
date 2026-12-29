@@ -369,3 +369,4 @@ html{-webkit-tap-highlight-color:transparent}:where(button,a,summary):active{opa
 .start .at:empty,.when #depnote:empty{display:none}
 /* l'heure de la première activité se règle là où elle est écrite ; la zone à toucher déborde de la pastille */
 .sethour{position:relative;display:inline-flex;align-items:center;gap:5px;padding-right:9px;border-radius:10px;background:var(--move-t);color:var(--move-d);cursor:pointer}.sethour:after{content:'';position:absolute;inset:-9px -6px}.sethour .at{padding-right:0!important}.sethour.out{background:var(--out-t);color:var(--out-d)}.sethour.eat{background:var(--eat-t);color:var(--eat-d)}.sethour.in{background:var(--in-t);color:var(--in-d)}
+.sethour .at .ic{display:none}
