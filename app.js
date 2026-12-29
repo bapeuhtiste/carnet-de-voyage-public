@@ -21,11 +21,11 @@ function sharper(u,box,full){
 }
 /* la petite photo d'abord, puis la version nette si la place est grande */
 async function paint(el,u,full){
- if(!/^https:/.test(u||''))return;let sharp=false;const t0=performance.now(),put=x=>{if(!el.classList.contains('has')&&performance.now()-t0>120)el.classList.add('fade');el.style.backgroundImage=cssUrl(x);el.classList.add('has')},box=el.getBoundingClientRect();
- loadPic(u).then(ok=>{if(ok&&!sharp)put(u)});if(!('big' in el.dataset)&&box.height<150)return;
+ if(!/^https:/.test(u||''))return;let sharp=false;const t0=performance.now(),put=x=>{if(!el.classList.contains('has')&&performance.now()-t0>120)el.classList.add('fade');el.style.backgroundImage=cssUrl(x);el.classList.add('has');el.classList.remove('nopic')},box=el.getBoundingClientRect();
+ loadPic(u).then(ok=>{if(ok&&!sharp)put(u);if(!ok&&!sharp)el.classList.add('nopic')});if(!('big' in el.dataset)&&box.height<150)return;
  for(const x of sharper(u,box,full)){if(!el.isConnected)return;if(await loadPic(x)){sharp=true;return put(x)}}
 }
-const portray=async el=>{if(el.dataset.p)return paint(el,el.dataset.p);const w=await wiki(el.dataset.w);paint(el,w?.thumbnail?.source,w?.originalimage)};
+const portray=async el=>{if(el.dataset.p)return paint(el,el.dataset.p);const w=await wiki(el.dataset.w);if(!w?.thumbnail?.source)el.classList.add('nopic');paint(el,w?.thumbnail?.source,w?.originalimage)};
 /* les bandes de photos d'un long voyage se chargent quand elles approchent de l'écran */
 const soonSeen=new IntersectionObserver(l=>{for(const x of l)if(x.isIntersecting){soonSeen.unobserve(x.target);portray(x.target)}},{rootMargin:'400px'});
 function photos(){document.querySelectorAll('[data-p],[data-w]').forEach(el=>el.closest('.strip')?soonSeen.observe(el):portray(el))}
@@ -147,7 +147,7 @@ function suggest(input,geo){
  const near_=()=>T?whereOf(T.days.find(x=>fr(x.date)===S.querySelector('[name=day]:checked')?.value)||curDay()):'';
  const nearAt=()=>{if(!T)return null;const d=T.days.find(x=>fr(x.date)===S.querySelector('[name=day]:checked')?.value)||curDay(),b=baseOf(d)||T;return placed(b)?b:null};
  const pick=r=>{n++;box.innerHTML='';
-  if(kind==='place'){input.value=r.name||r.label;const a=field('address');a.value=r.label;if(r.cat&&field('cat')&&S.querySelector('[name=cat]:checked')?.value==='Visite')S.querySelector(`[name=cat][value="${r.cat}"]`).checked=true;geo.address={lat:r.lat,lng:r.lng};if($('#pick'))pickMap(S.current.d,{name:input.value,...geo.address});return}
+  if(kind==='place'){input.value=r.name||r.label;const a=field('address');a.value=r.label;const c=field('cat')?.closest('.field'),k=r.cat||guessCat(input.value);if(c&&!c.dataset.mine&&(S.querySelector('[name=cat]:checked')?.value==='Visite'||c.classList.contains('guess')&&r.cat)){const x=S.querySelector(`[name=cat][value="${k}"]`);if(x)x.checked=true;S.querySelector('form').dispatchEvent(new Event('input'))}geo.address={lat:r.lat,lng:r.lng};if($('#pick'))pickMap(S.current.d,{name:input.value,...geo.address});return}
   input.value=r.label;geo[input.name]={lat:r.lat,lng:r.lng,cc:r.cc};
   const cur=field('cur');if(kind==='city'&&cur&&MONEY[r.cc])cur.value=MONEY[r.cc]};
  const show=list=>{box.innerHTML='';const c=kind==='place'||kind==='addr'?nearAt():null,near=r=>c&&placed(r)&&km(c,r)<=60,txt=list.map(r=>near(r)?shortLabel(r):r.label);list.forEach((r,i)=>{const b=document.createElement('button');b.type='button';
@@ -241,8 +241,13 @@ function slotFor(steps,o){
 function insert(steps,o){const i=steps.findIndex(x=>later(x,o));steps.splice(i<0?slotFor(steps,o):i,0,o)}
 /* garde les réservations cochées quand une étape change de nom ou de date */
 const recheck=f=>{ls.set('check-'+id,checks().map(f));touched()};
+/* type deviné d'après le nom, tant qu'il n'a pas été choisi à la main */
+const CAT_WORDS=[['Musée',/\b(musees?|museums?|museo|galerie|gallery)\b/],['Hôtel',/^(l['’ ])?(hotel(?! de ville)|hostel|auberge de jeunesse|airbnb)\b/],['Transport',/^(train|vol|avion|bus|eurostar|navette|metro|taxi|ferry|gare|aeroport|decollage|atterrissage)\b/],['Restaurant',/\b(restaurant|ristorante|trattoria|brasserie|bistrot?|pizzeria|cafe|pub|dejeuner|diner|brunch)\b/],['Activité',/\b(concert|spectacle|comedie musicale|match|croisiere|karaoke|escape game|bowling)\b/]];
+const guessCat=n=>CAT_WORDS.find(([,r])=>r.test(norm(n)))?.[0]||'Visite';
+/* pour ajouter, le lieu et le jour suffisent : le type se devine et le reste est replié */
 function stepForm(d,s,wish=false){
- form(s?wish?'Modifier l’envie':'Modifier l’étape':wish?'Ajouter une envie':'Ajouter une étape',[['name','Quel lieu ?',s?.name,'place'],{html:'<div id="pick" hidden></div>'},['cat','Quel type ?',s?.cat||'Visite','cats'],['day','Quel jour ?',wish?'envie':fr(d.date),'days'],['time','À quel moment ?',s?.time||'','when'],['duration','Combien de temps sur place ?',s||{name:'',cat:'Visite'},'stay'],{more:'Ajouter une note, une réservation…',open:!!(s?.tip||s?.booking)},['tip','Note',s?.tip,'area'],['booking','Billet ou réservation à préparer',s?.booking],['address','Adresse',s?.address,'addr'],['lieu','Intérieur ou extérieur',s?.lieu||'Automatique',['Automatique','Intérieur','Extérieur']]],async(v,geo)=>{
+ const when_=['time','À quel moment ?',s?.time||'','when'],stay_=['duration','Combien de temps sur place ?',s||{name:'',cat:'Visite'},'stay'];
+ form(s?wish?'Modifier l’envie':'Modifier l’étape':wish?'Ajouter une envie':'Ajouter une étape',[['name','Quel lieu ?',s?.name,'place'],{html:'<div id="pick" hidden></div>'},['cat',s?'Quel type ?':'Type',s?.cat||'Visite','cats'],['day','Quel jour ?',wish?'envie':fr(d.date),'days'],...(s?[when_,stay_,{more:'Ajouter une note, une réservation…',open:!!(s.tip||s.booking)}]:[{more:'Plus d’options'},when_,stay_]),['tip','Note',s?.tip,'area'],['booking','Billet ou réservation à préparer',s?.booking],['address','Adresse',s?.address,'addr'],['lieu','Intérieur ou extérieur',s?.lieu||'Automatique',['Automatique','Intérieur','Extérieur']]],async(v,geo)=>{
   const later_=v.day==='envie',to=T.days.find(x=>fr(x.date)===v.day)||d,from=wish?T.wishes??=[]:d.steps,into=later_?T.wishes??=[]:to.steps;delete v.day;
   v.time=v.when==='heure'?cleanTime(v.time):v.when||'';delete v.when;const old=s&&!wish&&resa(d,s),retime=s&&s.time!==v.time&&!!moment(v);
   const moved=!s||s.name!==v.name||(s.address||'')!==v.address,renamed=s&&s.name!==v.name,o=s||{};Object.assign(o,v);if(o.lieu==='Automatique')delete o.lieu;
@@ -254,6 +259,9 @@ function stepForm(d,s,wish=false){
   if(moved&&!geo.address){const k=id;busy++;try{await locate(o,to)}finally{busy--}if(k!==id)return;save();render()}
  },s&&!wish?'<button type="button" class="ghost danger" data-a="del">Supprimer l’étape</button>':'');
  S.current={d,s};if(s&&placed(s))pickMap(d,s);
+ if(!s){const f=S.querySelector('[name=cat]').closest('.field'),nm=S.querySelector('[name=name]'),set=c=>{const x=f.querySelector(`[value="${c}"]`);if(x)x.checked=true};f.classList.add('guess');
+  f.insertAdjacentHTML('beforeend','<button type="button" class="plain" data-more-types>Changer</button>');f.querySelector('[data-more-types]').onclick=()=>{f.classList.remove('guess');f.dataset.mine=1;f.querySelector(':checked').focus()};
+  nm.addEventListener('input',()=>{if(!f.dataset.mine)set(guessCat(nm.value))})}
  const F=S.querySelector('form'),dur=F.elements.duration,est=()=>{const m=guessStay({name:F.elements.name.value,cat:F.elements.cat.value});dur.dataset.est=m;dur.placeholder='environ '+mins(m);dur.closest('.field').hidden=!m&&!dur.value};F.addEventListener('input',est);F.addEventListener('click',est);est();
  if(!s){const b=S.querySelector('.foot .big'),name=()=>{const v=S.querySelector('[name=day]:checked')?.value||'';b.textContent=v==='envie'?'Garder dans mes envies':'Ajouter au '+v.replace(/ [^ ]+$/,'')};S.querySelectorAll('[name=day]').forEach(x=>x.onchange=name);name()}
 }
