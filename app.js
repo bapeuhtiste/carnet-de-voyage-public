@@ -213,7 +213,7 @@ function pickMap(d,s){
  const box=$('#pick');if(!box||!window.L)return;pickM?.remove();box.hidden=false;
  try{const m=pickM=L.map(box,{fadeAnimation:false,zoomControl:false,scrollWheelZoom:false});m.attributionControl.setPrefix(false);const near=d.steps.filter(x=>placed(x)&&km(x,s)<15&&x.name!==s.name);
   m.fitBounds([at(s),...near.map(at)],{padding:[34,34],maxZoom:15,animate:false});
-  softTiles({attribution:'© OpenStreetMap',maxZoom:19}).addTo(m);
+  plainTiles({attribution:'OpenFreeMap © OpenMapTiles © OpenStreetMap',maxZoom:19}).addTo(m);
   near.forEach(x=>L.circleMarker(at(x),{radius:7,color:'#fff',weight:2,fillColor:'#7f8f80',fillOpacity:1,interactive:false}).addTo(m));
   L.circleMarker(at(s),{radius:12,color:'#fff',weight:4,fillColor:TYPES[typeOf(s)][1],fillOpacity:1,interactive:false}).addTo(m)}catch(e){console.warn(e);box.hidden=true}
 }

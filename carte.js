@@ -1,7 +1,7 @@
 /* Carte de l'écran « Jour ». Utilise T, V, colors, esc, toast, save, render… définis dans app.js.
    La carte reste en place d'un affichage à l'autre : seuls les tracés et les points sont redessinés. */
 const darkMap=matchMedia('(prefers-color-scheme:dark)'),wayColor=()=>darkMap.matches?'#f3f7ef':'#1b2a1c',haloColor=()=>darkMap.matches?'#14211a':'#fff',doneColor=()=>darkMap.matches?'#73897a':'#a9b8a1',homeColor=()=>darkMap.matches?'#b9c9ba':'#4c5a4d';
-let map=null,drawLegs=()=>{},mapAll=false,placing=null,pins={},fit=()=>{},meLayer=null,over=null,mapKey='',ways=[];
+let map=null,drawLegs=()=>{},mapAll=false,placing=null,pins={},fit=()=>{},meLayer=null,over=null,mapKey='',ways=[],areas=null,raster=false,mapWait=0;
 const placed=x=>x.lat!=null&&x.lng!=null&&Number.isFinite(+x.lat)&&Number.isFinite(+x.lng);
 const at=x=>[+x.lat,+x.lng];
 /* écarte les points très éloignés (aéroport de départ…) pour ne pas dézoomer sur un continent */
@@ -21,48 +21,50 @@ function room(){
  const p=lowBox(),t=$('.topbar')?.getBoundingClientRect(),h=innerHeight,air=mapAll?30:Math.min(84,h*.1);
  if(!p)return{padding:[40,40]};
  if(wideScreen.matches)return{paddingTopLeft:[p.right+80,air+30],paddingBottomRight:[80,air+40]};
- return{paddingTopLeft:[56,(t?.bottom||60)+air],paddingBottomRight:[56,Math.max(40,Math.min((tab==='prog'?0:h-p.top)+air*.7,h-(t?.bottom||60)-air-70))]};
+ return{paddingTopLeft:[56,(t?.bottom||60)+air],paddingBottomRight:[56,Math.max(40,Math.min((tab==='prog'?0:h-p.top+50)+air*.6,h-(t?.bottom||60)-air-70))]};
 }
 function newMap(){
  if(!window.L)throw Error('Leaflet absent');
  const m=map=L.map('map',{fadeAnimation:false,zoomControl:false,attributionControl:false});
  if(matchMedia('(pointer:fine)').matches)L.control.zoom({position:'topright',zoomInTitle:'Zoomer',zoomOutTitle:'Dézoomer'}).addTo(m);
  /* crossOrigin : le cache hors ligne ne garde ainsi que les tuiles réellement valides */
- let ok=false,bad=0;noTiles=false;
- softTiles({maxZoom:19})
+ let ok=false,bad=0,g=null;noTiles=raster=false;
+ const lay=t=>{g?.remove();bad=0;g=t({maxZoom:19})
   .on('tileload',()=>{ok=true;if(noTiles&&map===m&&!placing){noTiles=false;notice('')}})
-  .on('tileerror',()=>{if(ok||noTiles||++bad<3||map!==m||placing)return;noTiles=true;notice(NO_TILES)}).addTo(m);
+  .on('tileerror',()=>{if(ok||noTiles||++bad<3||map!==m)return;
+   /* fond habituel injoignable : l'ancien prend le relais */if(!raster){raster=true;return setTimeout(()=>{if(map===m)lay(softTiles)})}if(placing)return;noTiles=true;notice(NO_TILES)}).addTo(m)};lay(plainTiles);
  m.on('click',e=>{if(!placing)return unpick();const{s}=placing,before=structuredClone(T.days);placing=null;
   const p=e.latlng.wrap();s.lat=+p.lat.toFixed(5);s.lng=+p.lng.toFixed(5);save();render();toast(`« ${s.name} » est sur la carte.`,before)});
  m.on('locationfound',e=>{meLayer?.remove();meLayer=L.layerGroup([L.circle(e.latlng,{radius:e.accuracy,weight:0,color:'#2f7bff',fillOpacity:.2,interactive:false}),L.circleMarker(e.latlng,{radius:9,color:'#fff',weight:3,fillColor:'#2f7bff',fillOpacity:1}).bindTooltip('Tu es ici')]).addTo(m);m.fitBounds([e.latlng,e.latlng],{...room(),maxZoom:15,animate:false})});
  m.on('locationerror',()=>toast('Position indisponible. Vérifie l’autorisation de localisation.'));
- m.on('zoomend',placePics);
+ m.on('moveend',()=>{clearTimeout(mapWait);mapWait=setTimeout(()=>{if(map===m)placePics()},60)});
  /* rotation de l'iPad, barre de Safari : la carte suit sa taille réelle, et se recadre quand la largeur change */
  let wide=0;const ro=new ResizeObserver(()=>{if(map!==m)return;m.invalidateSize({animate:false});const w=m.getSize().x;if(wide&&w!==wide)fit();wide=w});ro.observe($('#map'));m.on('unload',()=>ro.disconnect());
  return m;
 }
-/* une photo par étape, à côté de sa station : d'abord la prochaine, puis la suite, puis ce qui est fait. Là où il n'y a pas la place, la station reste seule jusqu'au zoom */
+/* une photo par étape, posée à son endroit avec son numéro : d'abord la prochaine, puis la suite, puis ce qui est fait.
+   Deux étapes presque au même endroit : la photo se décale juste assez, et un point marque l'endroit exact. Sans place, il reste le numéro seul jusqu'au zoom */
 function placePics(){
  if(!map||mapAll)return;const z=map.getSize(),x0=wideScreen.matches?$('.panel').getBoundingClientRect().right:0,top=wideScreen.matches?0:$('.topbar').getBoundingClientRect().bottom,low=wideScreen.matches||tab==='prog'?z.y:lowBox().top;
  const cross=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1],l=Object.values(pins).map(p=>({e:p.getElement(),q:map.latLngToContainerPoint(p.getLatLng())})).filter(x=>x.e?.querySelector('.bub')).map(x=>({...x,s:x.e.querySelector('.st')}));
- const rank=x=>x.s.matches('.sel')?-1:x.s.matches('.go')?0:x.s.matches('.done')?2:1,small=low-top<330||z.x-x0<360,dots=l.map(({q})=>[q.x-13,q.y-13,q.x+13,q.y+13]),card=wideScreen.matches&&$('.picking .picks')?.getBoundingClientRect(),taken=card?[[card.left,card.top,card.right,card.bottom]]:[];
- const road=ways.flatMap(w=>{const p=w.map(a=>map.latLngToContainerPoint(a));return p.slice(1).flatMap((b,i)=>{const a=p[i],n=Math.min(40,Math.ceil(a.distanceTo(b)/14)||1);return Array.from({length:n},(_,k)=>[a.x+(b.x-a.x)*k/n,a.y+(b.y-a.y)*k/n])})});
+ const rank=x=>x.s.matches('.sel')?-1:x.s.matches('.go')?0:x.s.matches('.done')?2:1,small=low-top<330||z.x-x0<360,taken=[...(wideScreen.matches?document.querySelectorAll('.picking .picks'):[]),...document.querySelectorAll('.mapfoot .round,.mapfoot small a,.bedbox')].map(e=>e.getBoundingClientRect()).filter(r=>r.width).map(r=>[r.left-2,r.top-2,r.right+2,r.bottom+2]);
  for(const x of l.sort((a,b)=>rank(a)-rank(b))){
-  const cur=rank(x)<1,s=(rank(x)<0?92:cur?84:58)*(small?.8:1),h=s/2,seen=x.q.x>x0&&x.q.x<z.x&&x.q.y>top&&x.q.y<low;let best=null;
-  for(const far of[16,34])for(let k=0;k<16;k++){const a=k*Math.PI/8,cx=x.q.x+Math.sin(a)*(h+far),cy=x.q.y-Math.cos(a)*(h+far),w=Math.max(h,31),b=[cx-w,cy-h,cx+w,cy+h+12];
-   if(taken.some(o=>cross(b,o))||dots.some(o=>cross(b,o))||seen&&(b[0]<x0+6||b[2]>z.x-6||b[1]<top+4||b[3]>low-4))continue;
-   const cost=road.filter(p=>p[0]>b[0]&&p[0]<b[2]&&p[1]>b[1]&&p[1]<b[3]).length*3+Math.min(k,16-k)*.6+far/6;if(!best||cost<best.cost)best={cost,b,dx:cx-x.q.x,dy:cy-x.q.y}}
+  const big=rank(x)<1||x.s.matches('.here'),s=(rank(x)<0?80:big?68:48)*(small?.8:1),h=s/2,seen=x.q.x>x0&&x.q.x<z.x&&x.q.y>top&&x.q.y<low;let best=null;
+  for(const r of[0,8,16,24,34,46,60,78,96]){for(let k=0;k<(r?16:1)&&!best;k++){const dx=Math.sin(k*Math.PI/8)*r,dy=-Math.cos(k*Math.PI/8)*r,cx=x.q.x+dx,cy=x.q.y+dy,b=[cx-h-7,cy-h-7,cx+h+2,cy+h+(big?14:2)];
+   if(taken.some(o=>cross(b,o))||seen&&(b[0]<x0+4||b[2]>z.x-4||b[1]<top+4||b[3]>low-4))continue;best={b,dx,dy}}if(best)break}
   const e=x.e.querySelector('.bub');e.hidden=!best;x.s.classList.toggle('alone',!best);if(best){taken.push(best.b);e.style.cssText=`--s:${s.toFixed(0)}px;transform:translate(${best.dx.toFixed(1)}px,${best.dy.toFixed(1)}px)`}
+  else taken.push([x.q.x-15,x.q.y-15,x.q.x+15,x.q.y+15]);
  }
+ if(raster)return;if(!areas||areas._map!==map)areas=L.layerGroup().addTo(map);areaNames(map,areas,[...taken,wideScreen.matches?[0,0,x0,z.y]:[0,0,z.x,top],[0,low-4,z.x,z.y]],small?3:5);
 }
 /* étape choisie : sa photo grandit, et la carte se décale si elle est cachée */
 function showPin(d,i){
  if(!map)return;const n=T.days.indexOf(d),go=d.date===sim?nextIndex(d):-1;for(const[k,p]of Object.entries(pins)){const j=+k.split('-')[1],on=k===n+'-'+i;p.getElement()?.querySelector('.st')?.classList.toggle('sel',on);p.setZIndexOffset(on?1200:j===go?900:0)}
- const p=pins[n+'-'+i];if(p){const z=map.getSize(),wide=wideScreen.matches,box=wide?null:lowBox(),q=map.latLngToContainerPoint(p.getLatLng()),off=(v,a,b)=>a>b?v-(a+b)/2:v<a?v-a:v>b?v-b:0,x=off(q.x,(wide?$('.panel').getBoundingClientRect().right:0)+62,z.x-62),y=off(q.y,(wide?0:$('.topbar').getBoundingClientRect().bottom)+60,(wide?$('.picks').getBoundingClientRect().top:box.top)-60);
+ drawLegs();const p=pins[n+'-'+i];if(p){const z=map.getSize(),wide=wideScreen.matches,box=wide?null:lowBox(),q=map.latLngToContainerPoint(p.getLatLng()),off=(v,a,b)=>a>b?v-(a+b)/2:v<a?v-a:v>b?v-b:0,x=off(q.x,(wide?$('.panel').getBoundingClientRect().right:0)+62,z.x-62),y=off(q.y,(wide?0:$('.topbar').getBoundingClientRect().bottom)+60,(wide?$('.picks').getBoundingClientRect().top:box.top-54)-50);
   if(Math.abs(x)+Math.abs(y)>1){map.once('moveend',placePics);return map.panBy([x,y],{animate:!lessMotion.matches,duration:.3})}}
  placePics();
 }
-const pinIcon=(d,i,c)=>{const x=d.steps[i],s=c?'':stepState(d,i),t=typeOf(x);return L.divIcon({className:'pinbox',html:c?`<span class="pin" style="--c:${c}"></span>`:`<span class="pin st ${t} ${s}${pickOf(d)===i?' sel':''}"></span><span class="bub">${thumb(x,'rond')}<b class="${s==='done'?'':s==='go'?'go':t}">${s==='done'?'Fait':s==='here'?'Sur place':fixedTime(d,i)||clock(Math.round(schedule(d)[i]/5)*5%1440)}</b></span>`,iconSize:[44,44],iconAnchor:[22,22],popupAnchor:[0,-14]})};
+const pinIcon=(d,i,c)=>{const x=d.steps[i],s=c?'':stepState(d,i),t=typeOf(x);return L.divIcon({className:'pinbox',html:c?`<span class="pin" style="--c:${c}"></span>`:`<span class="pin st ${t} ${s}${pickOf(d)===i?' sel':''}"><em>${i+1}</em></span><span class="bub"><u>${i+1}</u>${thumb(x,'rond')}<b class="${s==='done'?'':s==='go'?'go':t}">${s==='done'?'Fait':s==='here'?'Sur place':fixedTime(d,i)||clock(Math.round(schedule(d)[i]/5)*5%1440)}</b></span>`,iconSize:[44,44],iconAnchor:[22,22],popupAnchor:[0,-14]})};
 
 function drawMap(d,cur=-1){
  const groups=(mapAll?T.days:[d]).map(day=>({day,c:mapAll?colors[T.days.indexOf(day)%5]:wayColor(),di:T.days.indexOf(day)}));
@@ -85,10 +87,10 @@ function drawMap(d,cur=-1){
  }
  /* rues réelles à pied quand elles sont connues, lignes de transport à leur couleur, sinon pointillés */
  const legs=L.layerGroup().addTo(over);
- drawLegs=()=>{if(map!==m)return;legs.clearLayers();ways=[];for(const{day,c:c0}of groups){const l=nearby([origin(day),...day.steps].filter(x=>x&&placed(x)));l.slice(1).forEach((b,i)=>{const a=l[i],x=leg(a,b),g=x?.geo,k=mapAll?'':legState(day,day.steps.indexOf(b)),c=k==='done'?doneColor():k==='go'?'#1fa971':c0;
-  if(x?.legs?.every(y=>y.way?.length>1)){ways.push(...x.legs.map(y=>y.way));for(const y of x.legs){const foot=y.mode==='walking';if(!foot)L.polyline(y.way,{color:haloColor(),weight:11,opacity:.95,interactive:false}).addTo(legs);L.polyline(y.way,foot?{color:c,weight:5,dashArray:'1 9',interactive:false}:{color:k==='done'?c:lineColor(y),weight:7}).addTo(legs)}return}
+ drawLegs=()=>{if(map!==m)return;legs.clearLayers();ways=[];for(const{day,c:c0}of groups){const l=nearby([origin(day),...day.steps].filter(x=>x&&placed(x)));l.slice(1).forEach((b,i)=>{const a=l[i],x=leg(a,b),g=x?.geo,k=mapAll?'':legState(day,day.steps.indexOf(b)),c=k==='done'?doneColor():k==='go'?'#1fa971':c0,pk=mapAll?-1:pickOf(day),dim=pk>=0&&day.steps.indexOf(b)!==pk?.28:1;
+  if(x?.legs?.every(y=>y.way?.length>1)){ways.push(...x.legs.map(y=>y.way));for(const y of x.legs){const foot=y.mode==='walking';if(!foot)L.polyline(y.way,{color:haloColor(),weight:8,opacity:.95*dim,interactive:false}).addTo(legs);L.polyline(y.way,foot?{color:c,weight:4,opacity:dim,dashArray:'1 8',interactive:false}:{color:k==='done'?c:lineColor(y),weight:4.5,opacity:dim}).addTo(legs)}return}
   const way=g?[at(a),...g,at(b)]:[at(a),at(b)];ways.push(way);
-  L.polyline(way,{color:haloColor(),weight:g?12:10,opacity:g?.95:.7,interactive:false}).addTo(legs);L.polyline(way,{color:c,weight:g?7:5,dashArray:g?null:'2 10',interactive:false}).addTo(legs)});
+  L.polyline(way,{color:haloColor(),weight:g?9:8,opacity:(g?.95:.7)*dim,interactive:false}).addTo(legs);L.polyline(way,{color:c,weight:g?5:4,opacity:dim,dashArray:g?null:'1 9',interactive:false}).addTo(legs)});
   /* retour à l'hôtel : même tracé, en tirets et plus léger */
   const w=!mapAll&&homeOf(day);if(!w||w.listed)continue;const x=w.leg,line=(p,color)=>L.polyline(p,{color,weight:4,opacity:.8,dashArray:'9 9',interactive:false,className:'homeway'}).addTo(legs);
   if(x.legs?.every(y=>y.way?.length>1))for(const y of x.legs)line(y.way,y.mode==='walking'?homeColor():lineColor(y));else line([at(w.from),...(x.geo||[]),at(w.to)],homeColor())}placePics()};
@@ -117,7 +119,7 @@ const mapActions={
  placeoff:()=>{placing=null;notice('');syncAll()}
 };
 
-/* fond de carte aux couleurs de Mapstep : chaque tuile OpenStreetMap est recolorée dans l'app, sans filtre CSS (Safari iPad peut alors ne plus rien dessiner).
+/* fond de secours, si celui de fond.js ne répond pas : chaque tuile OpenStreetMap est recolorée dans l'app, sans filtre CSS (Safari iPad peut alors ne plus rien dessiner).
    Couleurs d'OpenStreetMap, puis la nôtre en clair et en sombre ; les teintes intermédiaires sont mélangées. */
 const TINTS=[
  ['f2efe9','d3ecc0','22382b'],['e0dfdf','cfe9bb','24392d'],['d9d0c9','c3e0ae','2b4435'],['c4b6ab','b3d39c','34503f'],['eeeeee','dcefcd','263d30'],['f2dad9','dcefcd','263d30'],['ffd6d1','dcefcd','263d30'],['ebdbe8','d8ebca','263d30'],['dddde8','f3faec','2a4333'],['fafafa','fbfdf8','36503f'],

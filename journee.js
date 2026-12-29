@@ -87,7 +87,7 @@ const lessMotion=matchMedia('(prefers-reduced-motion:reduce)');
 function paintPicks(d){const i=pickOf(d),b=$('.picks');$('.dayview').classList.toggle('picking',i>=0);b.innerHTML=i<0?'':d.steps.map((s,k)=>pickCard(d,k)).join('');if(i>=0)aimPick(i)}
 function pick(i,{focus,slide}={}){
  const d=curDay(),open=pickOf(d)>=0;picked={k:id+d.date,i};
- if(!open){paintPicks(d);photos();refreshAlerts(d)}else if(!slide)aimPick(i,true);
+ if(!open){paintPicks(d);photos();refreshAlerts(d);/* des étapes sont passées sous la carte : on remonte le plan sans changer le zoom */if(!wideScreen.matches&&map&&!mapAll&&Object.keys(pins).length){const l=Object.values(pins).map(p=>map.latLngToContainerPoint(p.getLatLng()).y),low=lowBox().top-($('.mapfoot')?88:20),over=Math.max(...l)-low,room=Math.min(...l)-90;if(over>0&&room>0)map.panBy([0,Math.min(over,room)],{animate:!lessMotion.matches})}}else if(!slide)aimPick(i,true);
  if(focus)$('.picks').children[i]?.querySelector('h2').focus({preventScroll:true});
  showPin(d,i);
 }
@@ -100,7 +100,7 @@ let lastDay='';
 function renderDay(d){
  const wide=wideScreen.matches;if(mapAll&&!wide)tab='jour';const up=tab==='prog',line=(wide||up)&&!mapAll;
  const view=[id,sel,mapAll,line,edit].join(),fresh=view!==lastDay||!$('.dayview'),kept=fresh?0:$('.pane').scrollTop;lastDay=view;
- if(!$('.dayview'))V.innerHTML=`<div class="dayview"><div class="mapbox"><div id="map"></div></div><div class="dock"><div class="mapfoot"><small>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></small><button class="round" data-a="fit" aria-label="Tout voir">${ic('full')}</button><button class="round" data-a="me" aria-label="Ma position">${ic('me')}</button></div><section class="panel"></section><div class="picks" role="region" aria-label="Étapes de la journée"></div></div><div class="topbar"></div><div id="mapnote" role="status" hidden></div></div>`;
+ if(!$('.dayview'))V.innerHTML=`<div class="dayview"><div class="mapbox"><div id="map"></div></div><div class="dock"><div class="mapfoot"><small><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">©&nbsp;OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">©&nbsp;OpenStreetMap</a></small><button class="round" data-a="fit" aria-label="Tout voir">${ic('full')}</button><button class="round" data-a="me" aria-label="Ma position">${ic('me')}</button></div><section class="panel"></section><div class="picks" role="region" aria-label="Étapes de la journée"></div></div><div class="topbar"></div><div id="mapnote" role="status" hidden></div></div>`;
  const D=$('.dayview');D.classList.toggle('up',up&&!wide);D.classList.toggle('sorting',edit);
  $('.topbar').innerHTML=`${sampleBar()}<div class="tops">${strip(d)}${wide?'':switcher()}</div>`;notice(placing?noted:noTiles?NO_TILES:'');
  D.style.setProperty('--tops',$('.topbar').offsetHeight+'px');
