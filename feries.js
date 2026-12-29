@@ -95,7 +95,7 @@ async function ferieZones(){
 const ferieChip=d=>`<i class="ferie_" data-ferie="${esc(d.date)}" ${d.date>=today_()&&ferie(d)?'':'hidden'}>Férié</i>`;
 function paintFeries(){
  V.querySelectorAll('[data-ferie]').forEach(e=>{const d=T.days.find(x=>x.date===e.dataset.ferie);if(d)e.hidden=!(d.date>=today_()&&ferie(d))});
- if(onDay())paintDayBox(curDay());
+ if(onDay())paintTips(curDay());
 }
 /* lieux dont les horaires peuvent changer : musées, restaurants, et tout ce qui a des horaires connus */
 const toVerify=d=>d.steps.filter(s=>['Visite','Musée','Activité','Pause','Restaurant'].includes(s.cat)&&placed(s)&&(['in','eat'].includes(typeOf(s))||hoursOf(s)?.h));

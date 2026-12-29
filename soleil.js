@@ -44,14 +44,17 @@ function sunIdea(d){
  }
  return out.sort((a,b)=>a.free-b.free)[0]||null;
 }
-/* encadrés d'une journée : jour férié, puis soleil */
-function paintDayBox(d){
- const e=$('#daybox');if(!e)return;const l=$('#sunline');if(l)put(l,sunLine(d));if(edit)return put(e,'');
- const x=sunIdea(d);put(e,ferieBox(d)+(x?`<button class="info movebox" data-a="sunset">${ic('sunset')}<span><b>${esc(x.s.name)} au coucher du soleil ?</b><small>${x.before?'En y passant avant le dîner':'En y passant en dernier'}</small></span>${ic('next',18)}</button>`:''));
+/* conseils d'une journée, du plus important au plus léger : un seul est montré, les autres d'une touche */
+let tipsOpen='';
+const sunBox=d=>{const x=sunIdea(d);return x?`<button class="info movebox" data-a="sunset">${ic('sunset')}<span><b>${esc(x.s.name)} au coucher du soleil ?</b><small>${x.before?'En y passant avant le dîner':'En y passant en dernier'}</small></span>${ic('next',18)}</button>`:''};
+function paintTips(d,alerts){
+ const l=$('#sunline');if(l)put(l,sunLine(d));const e=$('#tips');if(!e)return;
+ const all=[dayWarn(d,alerts||alertsOf(d)),whenBox(d),...(edit?[]:[ferieBox(d),lunchBox(d),sunBox(d)])].filter(Boolean),n=all.length-1,key=id+d.date,open=tipsOpen===key;
+ put(e,(open?all:all.slice(0,1)).join('')+(n>0?`<button class="plain moretips" data-a="tips" aria-expanded="${open}">${open?'Montrer un seul conseil':n>1?`Et ${n} autres conseils`:'Et un autre conseil'}</button>`:''));
 }
 let sunPlan=null;
 function sunSheet(d){
- const x=sunIdea(d);if(!x)return paintDayBox(d);sunPlan={x,d,trip:T,was:JSON.stringify(d.steps)};
+ const x=sunIdea(d);if(!x)return paintTips(d);sunPlan={x,d,trip:T,was:JSON.stringify(d.steps)};
  const day={...d,_of:d,steps:x.steps},t=schedule(day);
  S.innerHTML=`<div id="sunbox"><h2 tabindex="-1" autofocus>${esc(x.s.name)} au soleil couchant</h2><p>Tu y serais vers ${sunClock(x.at)}. Le soleil se couche à ${sunClock(x.sun)}.</p><div class="sunpic" aria-hidden="true"><i></i></div>
  <div class="choice"><h3>${cap(onDate(d))}, dans ce nouvel ordre</h3><ol class="order">${x.steps.map((s,i)=>`<li><small>${fixedTime(day,i)||clock(Math.round(t[i]/5)*5%1440)}</small><b>${esc(s.name)}</b>${s.name===x.s.name&&hour(s)===clock(x.at)?'<em>au coucher</em>':''}</li>`).join('')}</ol></div>
@@ -59,6 +62,7 @@ function sunSheet(d){
  <button class="big" data-a="sunyes">Adopter cet ordre</button><button class="ghost" data-a="sunno">Garder mon ordre</button></div>`;if(!S.open)S.showModal();S.scrollTop=0;
 }
 const dayBoxActions={
+ tips:()=>{const d=curDay(),k=id+d.date;tipsOpen=tipsOpen===k?'':k;paintTips(d);$('.moretips')?.focus({preventScroll:true})},
  ferie:()=>ferieSheet(curDay()),
  sunset:()=>sunSheet(curDay()),
  sunyes:()=>{const p=sunPlan;sunPlan=null;S.close();if(!p||T!==p.trip||JSON.stringify(p.d.steps)!==p.was||!T.days.includes(p.d))return toast('Le programme a changé entre-temps. Recommence.');

@@ -267,7 +267,7 @@ dl{margin:14px 0}dl div{display:flex;gap:14px;border-top:1px solid var(--line);p
 .pinbox .bub{z-index:2}.pinbox .bub .thumb{border-width:3px}.pinbox .bub b{display:none}.pinbox :is(.sel,.go,.here)+.bub b{display:block}
 .bub u{display:grid;place-items:center;position:absolute;z-index:3;top:-5px;left:-5px;min-width:clamp(18px,calc(var(--s)*.46),22px);height:clamp(18px,calc(var(--s)*.46),22px);border-radius:11px;background:var(--ink);color:var(--on);font:700 clamp(11px,calc(var(--s)*.28),13px)/1 Gabarito,system-ui,sans-serif;text-decoration:none;box-shadow:0 0 0 2px var(--halo)}.done+.bub u,.pinbox .pin.st.alone.done{background:var(--done);color:var(--ink)}.go+.bub u,.here+.bub u{background:var(--go);color:#fff}
 @media(prefers-color-scheme:dark){.days,.flip,.mapfoot .round,.pick{border:1px solid #3a4d40}@media(max-width:899px){.dayview:not(.up) .panel{border:1px solid #3a4d40}}}
-.lost{display:flex;align-items:center;gap:8px;color:var(--mute);padding:4px 7px 0}#alerts .warn{margin-left:0}
+.lost{display:flex;align-items:center;gap:8px;color:var(--mute);padding:4px 7px 0}#tips .warn p{margin-left:0}
 .home .actions>.wide+.info{margin-top:14px}
 .facthead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}.facthead .facts{flex:1;min-width:0;padding-bottom:0}.facthead>button{flex:none;background:var(--soft);min-height:44px;padding:8px 16px}.facthead>.done{background:var(--ink);color:var(--bg)}
 .line:not(.compact)>*{display:flow-root}.lunch>div{flex:1;min-width:0}.lunch .row button{padding:8px 14px}
@@ -350,6 +350,6 @@ dialog::backdrop{opacity:0;transition:opacity .25s,display .25s allow-discrete,o
 
 /* jours fériés et coucher du soleil */
 .ferie_{font-style:normal;font-size:.85rem;font-weight:600;letter-spacing:0;background:var(--sun-t);border-radius:12px;padding:3px 10px;margin-left:8px;vertical-align:2px}
-#daybox .movebox{margin:6px 0 12px}#sunline{display:flex;align-items:center;gap:7px}#sunline:empty{display:none}
+#tips>*{margin:6px 0 8px}#tips:not(:empty){margin-bottom:10px}#tips .lunch .row{gap:6px}#tips .lunch .row button{padding:8px 12px;font-size:.95rem;white-space:nowrap}#tips .lunch .row .plain{padding:8px 4px}#tips .moretips{display:block;margin:-6px 0 -8px;padding:4px 6px;min-height:44px;color:var(--mute);font-weight:600}#sunline{display:flex;align-items:center;gap:7px}#sunline:empty{display:none}
 #sunbox>h2,#feriebox>h2{margin-top:0;overflow-wrap:anywhere}
 .sunpic{height:110px;border-radius:26px;margin:12px 0;background:#ffcf6b;position:relative;overflow:hidden}.sunpic i{position:absolute;left:50%;top:38px;width:92px;height:92px;margin-left:-46px;border-radius:50%;background:#ff5a4e}.sunpic:after{content:'';position:absolute;left:-10%;right:-10%;top:82px;height:120px;border-radius:50%/40px;background:#1fa971}

@@ -96,7 +96,31 @@ const MONEY={GB:'GBP',US:'USD',CH:'CHF',JP:'JPY',CA:'CAD',DK:'DKK',SE:'SEK',NO:'
 /* monnaie du voyage ; les anciens voyages à Londres n'en ont pas */
 const curOf=()=>T.currency||(norm(T.city)==='londres'||T.days.some(d=>d.steps.some(s=>placed(s)&&inLondon(s)))?'GBP':'EUR');
 const KIND_OF={};for(const[c,l]of Object.entries({Restaurant:'restaurant cafe pub bar fast_food food_court ice_cream bakery biergarten',Musée:'museum gallery',Hôtel:'hotel hostel guest_house',Pause:'park garden',Transport:'station aerodrome'}))l.split(' ').forEach(x=>KIND_OF[x]=c);
-const photon=async(q,more='')=>(await json(`https://photon.komoot.io/api/?limit=5&lang=fr${more}&q=${encodeURIComponent(q)}`,8000)).features.map(f=>{const p=f.properties;return{name:p.name,cat:KIND_OF[p.osm_value],key:p.osm_key,type:p.type,cc:p.countrycode,lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0],label:[...new Set([p.name,[p.housenumber,p.street].filter(Boolean).join(' '),[p.postcode,p.city].filter(Boolean).join(' '),p.country].filter(Boolean))].join(', ')}});
+const photonOnly=async(q,more='')=>(await json(`https://photon.komoot.io/api/?limit=5&lang=fr${more}&q=${encodeURIComponent(q)}`,8000)).features.map(f=>{const p=f.properties;return{name:p.name,cat:KIND_OF[p.osm_value],key:p.osm_key,type:p.type,cc:p.countrycode,lat:f.geometry.coordinates[1],lng:f.geometry.coordinates[0],label:[...new Set([p.name,[p.housenumber,p.street].filter(Boolean).join(' '),[p.postcode,p.city].filter(Boolean).join(' '),p.country].filter(Boolean))].join(', ')}});
+/* relais automatique quand Photon est en panne ou trop lent : Transitous accepte aussi la recherche à chaque lettre */
+const MINOR=/^(office|shop|laundry|medical|books|variety|butcher|parking|bicycle|post_office|pharmacy|atm|bank|hairdresser)/,RELAY_SIGHT=/^(monument|museum|castle|viewpoint|attraction|artwork|peak|park|marketplace|theatre|memorial|ruins|zoo)/,latin=t=>/^[\u0000-\u024f\u1e00-\u1eff\u2000-\u206f]+$/.test(t);
+const landName=cc=>{try{return new Intl.DisplayNames(['fr'],{type:'region'}).of(cc)}catch{return''}};
+async function relay(q,more='',near=null){
+ const at_=k=>more.match(new RegExp(`&${k}=([^&]+)`))?.[1],kind=/layer=country/.test(more)?'country':/layer=city/.test(more)?'city':/aerodrome/.test(more)?'air':'place',c=near&&placed(near)?near:at_('lat')?{lat:+at_('lat'),lng:+at_('lon')}:null,box=at_('bbox')?.split(',').map(Number);
+ const l=await json(`https://api.transitous.org/api/v1/geocode?language=fr&type=${kind==='place'?'PLACE,ADDRESS':'PLACE'}${c?`&place=${(+c.lat).toFixed(2)},${(+c.lng).toFixed(2)}&placeBias=5`:''}&text=${encodeURIComponent(q)}`,8000),seen=[],out=[];
+ for(const e of l){
+  const g=(e.category||'').replace(/_\d+$/,''),town=/^(place|city|town|village|municipality)$/.test(g),p={lat:e.lat,lng:e.lon};
+  if(kind==='country'?g!=='country':kind==='city'?!town:kind==='air'?!/aerodrome|airport/.test(g):g==='country')continue;
+  if(box&&(p.lng<box[0]||p.lat<box[1]||p.lng>box[2]||p.lat>box[3])||seen.some(x=>x.name===e.name&&km(x,p)<.3))continue;seen.push({name:e.name,...p});
+  const areas=e.areas||[],land=landName(e.country),area=kind==='country'?'':(kind==='city'?areas.find(a=>a.adminLevel===4):areas.find(a=>a.default))?.name.split(' / ').at(-1)||'',street=e.type==='ADDRESS'?'':[e.houseNumber,e.street].filter(Boolean).join(' ');
+  out.push({name:e.name,cat:KIND_OF[g],key:RELAY_SIGHT.test(g)?'tourism':'',type:town?'city':g,cc:e.country,...p,minor:MINOR.test(g),far:kind==='place'&&!!c&&km(c,p)>60,label:[...new Set([kind==='country'?land||e.name:e.name,street,latin(area)?area:'',land].filter(Boolean))].join(', ')});
+ }
+ /* près de la ville d'abord, puis les lieux avant les commerces */
+ const rank=x=>(x.far?2:0)+(x.minor?1:0);return out.sort((a,b)=>rank(a)-rank(b)).slice(0,5);
+}
+/* Photon d'abord ; après un échec, le relais répond seul pendant 5 min. alt : {q,near} pour le relais, qui préfère une position au nom de la ville */
+let photonOff=0;
+function photon(q,more='',alt={}){
+ const back=()=>relay(alt.q||q,more,alt.near),main=()=>photonOnly(q,more);if(photonOff>Date.now())return back().catch(main);
+ return new Promise((ok,ko)=>{let job=null,mainDown=false,backDown=false,none=null;
+  const go=()=>job??=back().then(r=>r.length||mainDown?ok(r):none=r,e=>{backDown=true;if(mainDown)ko(e)}),late=setTimeout(go,2500);
+  main().then(r=>{clearTimeout(late);photonOff=0;ok(r)},e=>{clearTimeout(late);mainDown=true;if(navigator.onLine)photonOff=Date.now()+3e5;if(none)ok(none);else if(backDown)ko(e);else go()})});
+}
 /* secours, seulement à la demande : ce service n'accepte pas la recherche à chaque lettre */
 const nominatim=async(q,n=5)=>(await json(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&accept-language=fr&limit=${n}&q=${encodeURIComponent(q)}`,10000)).map(r=>({name:r.name||r.display_name.split(',')[0],cat:KIND_OF[r.type],cc:(r.address?.country_code||'').toUpperCase(),lat:+r.lat,lng:+r.lon,label:r.display_name.split(', ').slice(0,4).join(', ')}));
 /* position d'une ville : service habituel, puis secours */
@@ -106,23 +130,27 @@ function suggest(input,geo){
  const field=k=>S.querySelector(`[name=${k}]`);
  /* ville du jour choisi dans le formulaire */
  const near_=()=>T?whereOf(T.days.find(x=>fr(x.date)===S.querySelector('[name=day]:checked')?.value)||curDay()):'';
+ const nearAt=()=>{if(!T)return null;const d=T.days.find(x=>fr(x.date)===S.querySelector('[name=day]:checked')?.value)||curDay(),b=baseOf(d)||T;return placed(b)?b:null};
  const pick=r=>{n++;box.innerHTML='';
   if(kind==='place'){input.value=r.name||r.label;const a=field('address');a.value=r.label;if(r.cat&&field('cat')&&S.querySelector('[name=cat]:checked')?.value==='Visite')S.querySelector(`[name=cat][value="${r.cat}"]`).checked=true;geo.address={lat:r.lat,lng:r.lng};if($('#pick'))pickMap(S.current.d,{name:input.value,...geo.address});return}
   input.value=r.label;geo[input.name]={lat:r.lat,lng:r.lng,cc:r.cc};
   const cur=field('cur');if(kind==='city'&&cur&&MONEY[r.cc])cur.value=MONEY[r.cc]};
  const show=list=>{box.innerHTML='';list.forEach(r=>{const b=document.createElement('button');b.type='button';b.textContent=r.label;b.onclick=()=>pick(r);box.append(b)})};
  /* jamais de silence : attente, rien trouvé ou service en panne sont dits */
- const say=(t,q)=>{box.innerHTML=`<p>${t}</p>`;if(q){const b=document.createElement('button'),me=n;b.type='button';b.textContent="Chercher avec un autre service";b.onclick=async()=>{say('Recherche…');try{const l=await nominatim(kind==='place'&&near_()?q+', '+near_():kind==='city'&&T?.country&&!field('mode')?q+', '+T.country:q);if(me!==n)return;l.length?show(l):say(NONE)}catch{if(me===n)say('Recherche impossible pour le moment. Tu peux enregistrer quand même et placer le lieu plus tard sur la carte.')}};box.append(b)}};
+ const say=(t,q)=>{box.innerHTML=`<p>${t}</p>`;if(q)other(q)};
+ const other=q=>{const b=document.createElement('button'),me=n;b.type='button';b.textContent="Chercher avec un autre service";b.onclick=async()=>{say('Recherche…');try{const l=await nominatim(kind==='place'&&near_()?q+', '+near_():kind==='city'&&T?.country&&!field('mode')?q+', '+T.country:q);if(me!==n)return;l.length?show(l):say(NONE)}catch{if(me===n)say('Recherche impossible pour le moment. Tu peux enregistrer quand même et placer le lieu plus tard sur la carte.')}};box.append(b)};
  const NONE=kind==='city'?'Aucun résultat. Vérifie l’orthographe.':'Rien trouvé. Vérifie l’orthographe, ou enregistre ce nom tel quel.';
  input.onfocus=()=>{if(kind==='air'&&input.name==='to'&&!input.value)show(airports(field('city')?.value||near_()))};
  input.oninput=()=>{delete geo[input.name];clearTimeout(timer);box.innerHTML='';const q=input.value.trim(),me=++n;
   if(kind==='air'){const found=airports(q);if(found.length)return show(found)}
   if(q.length<3)return;
   timer=setTimeout(async()=>{const wait=setTimeout(()=>{if(me===n)say('Recherche…')},900);
-   try{const w=kind==='place'?near_():'',more=kind==='city'?'&layer='+(inCountry()?'country':'city'):kind==='air'?'&osm_tag=aeroway:aerodrome':'';let r=await photon(w?q+' '+w:q,more);if(kind==='city'&&T?.cc&&T.country&&!field('mode')&&r.some(x=>x.cc===T.cc))r=r.filter(x=>x.cc===T.cc);
+   try{const w=kind==='place'?near_():'',more=kind==='city'?'&layer='+(inCountry()?'country':'city'):kind==='air'?'&osm_tag=aeroway:aerodrome':'';const alt=kind==='place'||kind==='addr'?{q,near:nearAt()}:{};let r=await photon(w?q+' '+w:q,more,alt);if(kind==='city'&&T?.cc&&T.country&&!field('mode')&&r.some(x=>x.cc===T.cc))r=r.filter(x=>x.cc===T.cc);
     /* excursion hors de la ville : même nom, sans la ville */
-    if(!r.length&&me===n&&w)r=await photon(q);
-    if(me===n)r.length?show(r):say(NONE,q)}
+    if(!r.length&&me===n&&w)r=await photon(q,'',alt);
+    /* inconnu de l'un, peut-être connu de l'autre */
+    if(!r.length&&me===n)r=await relay(q,more,alt.near).catch(()=>[]);
+    if(me===n){if(!r.length)say(NONE,q);else{show(r);/* rien près de la ville */if(r.every(x=>x.far))other(q)}}}
    catch{if(me===n)say(navigator.onLine?'La recherche ne répond pas.':'Pas de réseau : la recherche reprendra plus tard.',navigator.onLine?q:'')}finally{clearTimeout(wait)}},350)};
 }
 const travelFields=(t={})=>[['from','Aéroport de départ',t.from??ls.get('airport',''),'air'],['to','Aéroport d’arrivée',t.to,'air'],['dep','Aller : heure de départ',t.dep,'time'],['arr','Aller : heure d’arrivée',t.arr,'time'],['rdep','Retour : heure de départ',t.rdep,'time'],['rarr','Retour : heure d’arrivée',t.rarr,'time'],['hotel','Nom de l’hôtel',t.hotel],['hotelAddr','Adresse de l’hôtel',t.hotelAddr,'addr']];

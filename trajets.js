@@ -172,7 +172,7 @@ function alertsOf(d){
 }
 /* met à jour les alertes, les horaires et les points des jours sans tout redessiner */
 function refreshAlerts(d){
- const l=alertsOf(d),box=$('#alerts');if(box)box.innerHTML=alertBox(d,l);if(onDay())paintDayBox(d);
+ const l=alertsOf(d);paintTips(d,l);
  V.querySelectorAll('[data-al]').forEach(p=>{const w=l.filter(x=>x.i===+p.dataset.al);p.hidden=!w.length;p.innerHTML=w.length?ic('alert',16)+' '+w.map(x=>esc(x.t)).join('<br>')+(!edit&&w.some(x=>x.late)&&movable(d).length>1?'<button data-a="opt">Voir d’autres ordres</button>':''):''});
  paintReturn(d);
  const go=$('#deptxt');if(go)go.innerHTML=departText(d);
@@ -182,7 +182,7 @@ function refreshAlerts(d){
  V.querySelectorAll('.days [data-a=day],.dlist [data-a=openday]').forEach(b=>{const x=T.days.find(y=>y.date===b.dataset.v),e=b.querySelector('em');if(!x)return;const bad=alertsOf(x).length>0;if(bad&&!e)b.insertAdjacentHTML('beforeend','<em title="Alerte ce jour"></em>');else if(!bad&&e)e.remove()});
  if(onDay()){const x=curDay();V.querySelectorAll('[data-goto]').forEach(e=>{if(x.steps[+e.dataset.goto])e.textContent=goText(x,+e.dataset.goto)});tick()}
 }
-function alertBox(d,l){
+function dayWarn(d,l){
  const now=d.date===iso(new Date())&&lineNews.at>Date.now()-18e5?lineNews.list:[],all=[...now,...l.filter(x=>x.i==null).map(x=>x.t)];
- return whenBox(d)+(all.length?`<div class="warn">${all.map(x=>`<p>${ic('alert',16)} ${esc(x)}</p>`).join('')}</div>`:'');
+ return all.length?`<div class="warn">${all.map(x=>`<p>${ic('alert',16)} ${esc(x)}</p>`).join('')}</div>`:'';
 }
