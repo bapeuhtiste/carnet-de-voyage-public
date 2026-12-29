@@ -196,7 +196,7 @@ const EXTRAS=[['check','Une liste à préparer','Passeport, chargeur, réservati
 /* les cinq points du M sont les cinq étapes de la journée : abscisse et ordonnée sur la grille du logo, type, heure, photo */
 const HALTES=[[5,18,'out','09:30','castelo'],[5,5,'out','11:15','luzia'],[12,12,'eat','12:30','alfama'],[19,5,'in','14:15',''],[19,18,'out','16:00','']],DAY_STOPS=['Castelo','Santa Luzia','Déjeuner à Alfama','Museu do Aljube','Praça do Comércio','Hôtel'];
 function landing(){
- V.innerHTML=`<div class="homepage landing"><svg class="trait" aria-hidden="true"></svg><section class="hero"><header><b>${LOGO}Mapstep</b><button class="plain" data-a="signin">Se connecter</button></header>
+ V.innerHTML=`<div class="homepage landing"><svg class="trait" aria-hidden="true"></svg><svg class="trait" aria-hidden="true"></svg><div class="montant" aria-hidden="true"><s></s><i></i></div><section class="hero"><header><b>${LOGO}Mapstep</b><button class="plain" data-a="signin">Se connecter</button></header>
 <div class="welcome"><h1>Ton voyage, <span>étape par étape.</span></h1><p>Mapstep range ta journée sur une carte et te dit quand partir.</p><div class="cta"><button class="big" data-a="signup">Créer mon voyage</button>${tryButton()}</div><small>Gratuit et sans publicité. L’essai ouvre un voyage d’exemple à Lisbonne.</small></div>
 <div class="signe" role="img" aria-label="Une journée de cinq étapes, reliées par un trait qui dessine le M de Mapstep.">${HALTES.map(([x,y,c,h,p])=>`<span class="halte bub" style="left:${(x-2.5)/19*100}%;top:${(y-2.5)/18*100}%">${shot(c+' rond',p)}<b class="${c}">${hm(h)}</b></span>`).join('')}</div></section>
 <section class="tour"><div class="vue"><h2 class="intro">Une journée à Lisbonne, avec Mapstep</h2></div><div class="journee"><ol>${TOUR.map(([c,h,where,t,p,,demo],i)=>`<li class="${c}" id="tour-${i}"><i class="num" aria-hidden="true">${c==='soir'?ic('bed',22):i+1}</i><div><small>${hm(h)}, ${where.replace(/^Le/,'le')}</small><h3 tabindex="-1">${t}</h3><p>${p}</p></div><figure aria-hidden="true">${demo}</figure></li>`).join('')}</ol>
@@ -206,55 +206,64 @@ ${installSection()}
 <section class="last"><svg class="pli" viewBox="0 0 360 350" aria-hidden="true"></svg><h2>Où pars-tu ?</h2><p>Crée ton premier voyage. Tu le retrouveras sur ton téléphone, ta tablette et ton ordinateur.</p><button class="big" data-a="signup">Créer mon voyage</button>${tryButton()}<small>Photos de Lisbonne : <a href="https://commons.wikimedia.org/wiki/File:Alfama-CCBY.jpg" target="_blank" rel="noopener">Alfama</a> par Miguel Vieira (<a href="https://creativecommons.org/licenses/by/2.0/deed.fr" target="_blank" rel="noopener">CC BY 2.0</a>), <a href="https://commons.wikimedia.org/wiki/File:CastleSaintGeorge.jpg" target="_blank" rel="noopener">le château</a> par Massimo Catarinella (<a href="https://creativecommons.org/licenses/by/3.0/deed.fr" target="_blank" rel="noopener">CC BY 3.0</a>), <a href="https://commons.wikimedia.org/wiki/File:Lisbao-Miradouro_Santa_Luzia.jpg" target="_blank" rel="noopener">Santa Luzia</a> par Hansfotos (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noopener">CC BY-SA 4.0</a>), recadrées.</small><small>${LEGAL}</small></section><button class="flotte" data-a="signup" tabindex="-1" aria-hidden="true">Créer mon voyage</button></div>`;
  drawTrait();
 }
-/* un seul trait pour toute la page : il dessine le M en haut, passe derrière la photo, relie les étapes puis les réglages, et rejoint en bas la journée qui se plie en M. Le défilement le fait avancer, sa traîne prend la couleur de l'étape qui vient */
+/* un seul trait pour toute la page : il dessine le M en haut, passe derrière la photo, relie les étapes puis les réglages, et rejoint en bas la journée qui se plie en M.
+   La longue partie droite n'est pas dessinée par le script : son encre est « collante », tenue par le navigateur comme la pastille de l'heure, donc jamais en retard sur le doigt. Les deux virages se dessinent d'eux-mêmes, une fois */
 let trait=null;
+/* un bout de trait courbe : son tracé, son fond, sa traîne de couleur */
+function strand(svg,d,track){
+ const PARTS=30;svg.innerHTML=`<path class="fond_" d="${d}"/><path class="fait_" d="${d}"/>${`<path d="${d}"/>`.repeat(PARTS)}`;const[bg,ink,...tail]=svg.children,L=bg.getTotalLength(),dash=(e,a,b)=>e.style.strokeDasharray=`0 ${a} ${Math.max(0,b-a)} ${L+50}`;
+ /* encre de a à b ; k : force de la couleur en tête */
+ return{L,draw(a,b,hue,k,from=track){dash(bg,Math.max(from,a),L);dash(ink,a,b);const w=Math.min(260,b-a);tail.forEach((e,i)=>{e.style.display=k>.01?'':'none';if(k<=.01)return;dash(e,b-w*(1-i/PARTS),b-w*(1-(i+1)/PARTS)+(i<PARTS-1?1:0));e.style.stroke=`color-mix(in oklab,var(--${hue}) ${(k*100*((i+1)/PARTS)**1.4).toFixed(0)}%,var(--ink))`})}};
+}
 function drawTrait(){
- const box=$('.landing'),svg=$('.trait'),calm=geste.calm.matches,last=$('.pli'),fold=folding(last,DAY_STOPS),END=2900,me=trait={box,svg,intro:calm?1:0,glow:calm?0:1,gone:calm?1:0};
- const shape=()=>{
-  const o=box.getBoundingClientRect(),mid=e=>{const r=e.getBoundingClientRect();return[r.left-o.left+r.width/2,r.top-o.top+r.height/2]},sig=$('.signe').getBoundingClientRect(),end_=$('.last').getBoundingClientRect(),pw=last.clientWidth||last.getBoundingClientRect().width;
-  const m=HALTES.map(([x,y])=>[sig.left-o.left+(x-2.5)/19*sig.width,sig.top-o.top+(y-2.5)/18*sig.height]),at=[...box.querySelectorAll('.num')].map(mid),[fx,fy]=m[4],[nx]=at[0],ly=at.at(-1)[1],r=30;
-  /* px, py : première station de la journée dessinée tout en bas */
-  const px=end_.left-o.left+(end_.width-pw)/2+pw/6,py=end_.top-o.top+parseFloat(getComputedStyle($('.last')).paddingTop)+pw/9,yb=(sig.bottom+$('.tour').getBoundingClientRect().top)/2-o.top,yc=(box.querySelector('.onhome').getBoundingClientRect().bottom+end_.top)/2-o.top,q=Math.min(r,Math.abs(px-nx)/2),w=Math.sign(px-nx)||1;
-  const dM=m.slice(1).reduce((n,p,i)=>n+Math.hypot(p[0]-m[i][0],p[1]-m[i][1]),0),a=`M${m.map(p=>p.join(' ')).join('L')}V${yb-r}Q${fx} ${yb} ${fx-r} ${yb}H${nx+r}Q${nx} ${yb} ${nx} ${yb+r}`,d=`${a}V${yc-q}Q${nx} ${yc} ${nx+q*w} ${yc}H${px-q*w}Q${px} ${yc} ${px} ${yc+q}V${py}`;
-  svg.innerHTML=`<path d="${a}"/><path class="fond_" d="${d}"/><path class="fait_" d="${d}"/>${`<path class="feu_" d="${d}"/>`.repeat(36)}`;
-  const A=svg.firstChild.getTotalLength();svg.firstChild.remove();const L=svg.firstChild.getTotalLength(),n=y=>A+y-yb-r;
-  /* hauteur à l'écran, longueur parcourue ; chaque passage à l'horizontale s'étale un peu */
-  Object.assign(me,{m,at,dM,L,py,last:n(ly),keys:[[fy,dM],[yb-130,dM+yb-130-fy],[yb+130,n(yb+130)],[ly,n(ly)],[yc-60,n(yc-60)],[Math.max(yc-59,Math.min(yc+60,py-1)),L-(py-Math.min(yc+60,py-1))],[py,L]],parts:[...svg.querySelectorAll('.feu_')]});tourMove();
+ const box=$('.landing'),[up,down]=box.querySelectorAll('.trait'),col=$('.montant'),calm=geste.calm.matches,last=$('.pli'),fold=folding(last,DAY_STOPS),END=2900,halts=[...box.querySelectorAll('.halte')],posts=[...box.querySelectorAll('.num')],tours=posts.filter(e=>e.closest('.tour'));
+ /* a : le M puis le premier virage (0 à 1 chacun) ; b : le virage du bas ; gone : la fin du trait filée dans la dernière journée */
+ const me=trait={box,posts,tours,a:calm?1:0,a2:calm?1:0,b:calm?1:0,gone:calm?1:0,glow:0};
+ const play=(ms,f,end)=>{let t0=0;const g=now=>{if(!box.isConnected)return;t0||=now;const t=Math.min(ms,now-t0);f(t);t<ms?requestAnimationFrame(g):end?.()};requestAnimationFrame(g)};
+ const paint=()=>{
+  const{top,bot,dM,m}=me;let hue='out',h=me.a*dM;if(me.a<1){let s=0;const w=m.slice(1).findIndex((p,i)=>(s+=Math.hypot(p[0]-m[i][0],p[1]-m[i][1]))>=h);hue=HALTES[w<0?4:w+1][2]}else h+=me.a2*(top.L-dM);
+  up.firstChild.style.opacity=geste.lin(me.a,.94,1);top.draw(0,h,hue,me.a<1?1:me.glow,dM);
+  if(me.b>0)bot.draw(me.gone*bot.L,me.foot+(bot.L-me.foot)*me.b,'eat',me.gone<1?1:0,me.foot);else bot.draw(0,0,'eat',0,me.foot);
  };
- me.len=y=>{const k=me.keys,i=k.findIndex(p=>p[0]>=y);if(i===0)return me.dM;if(i<0)return me.L;const[a,b]=[k[i-1],k[i]];return a[1]+(b[1]-a[1])*(y-a[0])/(b[0]-a[0]||1)};
- new ResizeObserver(()=>{if(svg.isConnected)shape()}).observe(box);
- const halts=[...box.querySelectorAll('.halte')];
- /* arrivé en bas : le trait file dans la première station, puis la journée se plie en M, une fois */
- me.arrive=()=>{if(me.off)return;me.off=true;let t1=0;const g=now=>{if(!last.isConnected)return;t1||=now;const t=Math.min(END,now-t1);me.gone=geste.ease(geste.lin(t,150,900));fold(t);last.style.translate=`0 ${geste.ease(geste.lin(t,1500,2300))*13}%`;tourMove();if(t<END)requestAnimationFrame(g)};requestAnimationFrame(g)};
- if(calm){me.off=true;halts.forEach(e=>e.classList.add('vu'));fold(END);last.style.translate='0 13%';return shape()}
- fold(0);shape();
- let t0=0;const f=now=>{if(!svg.isConnected)return;t0||=now;const t=now-t0;me.intro=geste.ease(geste.lin(t,250,1750));me.glow=1-geste.lin(t,1900,2600);
-  const h=me.intro*me.dM;let n=0;halts.forEach((e,i)=>{if(i)n+=Math.hypot(me.m[i][0]-me.m[i-1][0],me.m[i][1]-me.m[i-1][1]);if(h>=n-30&&t>120)e.classList.add('vu')});tourMove();if(t<2600)requestAnimationFrame(f)};requestAnimationFrame(f);
+ me.shape=()=>{
+  const o=box.getBoundingClientRect(),mid=e=>{const r=e.getBoundingClientRect();return[r.left-o.left+r.width/2,r.top-o.top+r.height/2]},sig=$('.signe').getBoundingClientRect(),end_=$('.last').getBoundingClientRect(),pw=last.clientWidth||last.getBoundingClientRect().width;
+  const m=HALTES.map(([x,y])=>[sig.left-o.left+(x-2.5)/19*sig.width,sig.top-o.top+(y-2.5)/18*sig.height]),at=posts.map(mid),[fx,fy]=m[4],[nx]=at[0],ly=at.at(-1)[1],r=30;
+  /* px, py : première station de la journée dessinée tout en bas */
+  const px=end_.left-o.left+(end_.width-pw)/2+pw/6,py=end_.top-o.top+parseFloat(getComputedStyle($('.last')).paddingTop)+pw/9,yb=(sig.bottom+$('.tour').getBoundingClientRect().top)/2-o.top,yc=($('.onhome').getBoundingClientRect().bottom+end_.top)/2-o.top,q=Math.min(r,Math.abs(px-nx)/2),w=Math.sign(px-nx)||1;
+  const top=strand(up,`M${m.map(p=>p.join(' ')).join('L')}V${yb-r}Q${fx} ${yb} ${fx-r} ${yb}H${nx+r}Q${nx} ${yb} ${nx} ${yb+r}`,0),bot=strand(down,`M${nx} ${ly}V${yc-q}Q${nx} ${yc} ${nx+q*w} ${yc}H${px-q*w}Q${px} ${yc} ${px} ${yc+q}V${py}`,0);
+  Object.assign(me,{m,at:at.map(p=>p[1]),nx,ly,py,yb,top,bot,y0:yb+r,y1:yc-q,foot:yc-q-ly,dM:m.slice(1).reduce((n,p,i)=>n+Math.hypot(p[0]-m[i][0],p[1]-m[i][1]),0),page:o.top+scrollY,mid:$('.montant>s').offsetHeight});
+  col.style.left=nx+'px';col.style.top=me.y0+'px';col.style.height=(me.gone||me.sucking?ly:me.y1)-me.y0+'px';
+  /* la pastille de l'heure s'arrête sur la dernière étape */
+  const j=$('.journee').getBoundingClientRect();$('.fil').style.bottom=j.bottom-o.top-me.at[tours.length-1]-11+'px';paint();tourMove();
+ };
+ new ResizeObserver(()=>{if(box.isConnected)me.shape()}).observe(box);
+ /* premier virage : dès qu'il est à l'écran, le M fini */
+ me.leave=()=>{if(me.left||me.a<1)return;me.left=true;play(1000,t=>{me.a2=geste.ease(t/800);me.glow=1-geste.lin(t,750,1000);paint()})};
+ /* arrivé en bas : le trait prend le virage, file dans la première station, puis la journée se plie en M, une fois */
+ me.arrive=()=>{if(me.off)return;me.off=true;play(450,t=>{me.b=geste.ease(t/450);paint()},()=>{me.sucking=true;col.style.height=me.ly-me.y0+'px';play(END,t=>{if(me.gone<1){me.gone=geste.ease(geste.lin(t,60,760));paint()}fold(t);last.style.translate=`0 ${geste.ease(geste.lin(t,1500,2300))*13}%`})})};
+ const scenes=new IntersectionObserver(l=>l.forEach(e=>{if(e.isIntersecting){scenes.unobserve(e.target);plays(e.target,true)}}),{rootMargin:'0px 0px -28%'});box.querySelectorAll('.tour li figure').forEach(e=>scenes.observe(e));
+ if(calm){me.off=me.left=true;halts.forEach(e=>e.classList.add('vu'));fold(END);last.style.translate='0 13%';return me.shape()}
+ fold(0);me.shape();
+ play(1800,t=>{me.a=geste.ease(geste.lin(t,250,1750));const h=me.a*me.dM;let n=0;halts.forEach((e,i)=>{if(i)n+=Math.hypot(me.m[i][0]-me.m[i-1][0],me.m[i][1]-me.m[i-1][1]);if(h>=n-30&&t>120)e.classList.add('vu')});paint()},()=>{me.a=1;let n=0;play(500,t=>{if(me.left)return;me.glow=1-t/500;paint()},tourMove);tourMove()});
 }
 /* une somme qui se compte */
 function countUp(e){const n=+e.dataset.somme,t0=performance.now(),f=()=>{if(!e.isConnected)return;const k=geste.out((performance.now()-t0)/900);e.textContent=(n*k).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+'\u00a0€';if(k<1)requestAnimationFrame(f)};f()}
 /* un écran d'exemple qu'on atteint joue sa petite scène */
 function plays(e,on){if(e.classList.contains('joue')===on)return;e.classList.toggle('joue',on);if(on&&!geste.calm.matches)e.querySelectorAll('[data-somme]').forEach(countUp)}
-/* en faisant défiler, l'heure avance le long de la journée et le téléphone change d'écran */
+/* en faisant défiler : l'heure avance, les numéros s'allument, le téléphone change d'écran. Rien n'est mesuré ici (les places sont gardées par shape) et la page n'est touchée que si quelque chose change */
 function tourMove(){
- const l=[...document.querySelectorAll('.tour .num')];if(!l.length)return;const y=$('.fil>i').getBoundingClientRect().top+8,at=l.map(e=>{const r=e.getBoundingClientRect();return r.top+r.height/2}),k=Math.max(0,at.findLastIndex?.(v=>v<=y+2)??0),n=Math.min(k+1,l.length-1);
- const q=n>k?Math.min(1,Math.max(0,(y-at[k])/(at[n]-at[k]))):0,m=toMin(TOUR[k][1])+q*(toMin(TOUR[n][1])-toMin(TOUR[k][1]));$('.fil b').textContent=hm(q<.03?toMin(TOUR[k][1]):Math.round(m/5)*5);
- const on=q>.55?n:k;document.querySelectorAll('.ecran_').forEach((e,i)=>{e.classList.toggle('vu',i===on);plays(e,i===on)});
- const me=trait;if(!me?.parts||!me.svg.isConnected)return;
- const H=innerHeight,o=me.box.getBoundingClientRect().top,foot=scrollY>50&&scrollY+H>=document.documentElement.scrollHeight-6,eye=H/2+11,here=foot?me.py:eye-o,h=me.intro<1?me.intro*me.dM:Math.max(me.dM,me.len(here)),posts=[...me.box.querySelectorAll('.num')],reach=foot?posts.length:me.at.filter(p=>p[1]<=here+16).length;
- posts.forEach((e,i)=>e.classList.toggle('vu',i<reach));$('.fil').classList.toggle('vu',reach>0&&eye<at.at(-1)+60);
- document.querySelectorAll('.tour li figure').forEach(e=>{if(e.offsetWidth&&e.getBoundingClientRect().top<H*.72)plays(e,true)});
- const photo=$('.vue'),pr=photo.getBoundingClientRect();if(!geste.calm.matches&&pr.bottom>0&&pr.top<H)photo.style.setProperty('--vue',`${(geste.lin(pr.top,-pr.height,H)*36-18).toFixed(1)}px`);
- /* le bouton revient quand on remonte, jamais par-dessus la lecture */
- const dy=scrollY-(me.sy??scrollY);if(Math.abs(dy)>6||me.sy===undefined){me.up=dy<0;me.sy=scrollY}
- $('.flotte').classList.toggle('vu',me.up&&$('.cta').getBoundingClientRect().bottom<0&&$('.last').getBoundingClientRect().top>H*.8);
- if(h>=me.L-1&&me.intro===1)me.arrive();
- /* traîne : la couleur de l'étape vers laquelle on va */
- let c='out';if(me.intro<1){let s=0;const w=me.m.slice(1).findIndex((p,i)=>(s+=Math.hypot(p[0]-me.m[i][0],p[1]-me.m[i][1]))>=h);c=HALTES[w<0?4:w+1][2]}else c=reach===posts.length?'eat':['in','out','eat'].find(x=>posts[Math.min(reach,posts.length-1)].closest('.'+x))||'eat';
- const hue=`var(--${c})`,tail=Math.min(260,h),near=me.intro<1?1:Math.max(me.glow,geste.lin(h-me.dM,0,200)),N_=me.parts.length,from=me.last+(me.L-me.last)*me.gone,cut_=me.gone>0,dash=(a,b)=>`0 ${a} ${Math.max(0,b-a)} ${me.L+50}`;
- me.svg.children[0].style.opacity=geste.lin(me.intro,.94,1);me.svg.children[0].style.strokeDasharray=cut_?`0 ${me.dM} ${me.last-me.dM} ${from-me.last} ${me.L-from} ${me.L}`:`0 ${me.dM} ${me.L}`;
- me.svg.children[1].style.strokeDasharray=cut_&&h>me.last?`${me.last} ${from-me.last} ${Math.max(0,h-from)} ${me.L+50}`:`${h} ${me.L+50}`;
- me.parts.forEach((p,i)=>{const a=h-tail*(1-i/N_);p.style.strokeDasharray=dash(cut_&&a>me.last?Math.max(a,from):a,a+tail/N_+(i<N_-1?1:0));p.style.stroke=`color-mix(in oklab,${hue} ${(near*100*((i+1)/N_)**1.4).toFixed(0)}%,var(--ink))`});$('.fil').style.setProperty('--pin',hue);
+ const me=trait;if(!me?.at||!me.box.isConnected)return;const H=innerHeight,y=scrollY,all=document.documentElement.scrollHeight,foot=y>50&&y+H>=all-6,here=y-me.page+me.mid+11,at=me.at,N_=me.tours.length;
+ const k=Math.max(0,at.slice(0,N_).findLastIndex?.(v=>v<=here+3)??0),n=Math.min(k+1,N_-1),q=n>k?Math.min(1,Math.max(0,(here-at[k])/(at[n]-at[k]))):0,m=toMin(TOUR[k][1])+q*(toMin(TOUR[n][1])-toMin(TOUR[k][1])),set=(key,v,f)=>{if(me[key]!==v){me[key]=v;f(v)}};
+ set('clock',hm(q<.03?toMin(TOUR[k][1]):Math.round(m/5)*5),v=>$('.fil b').textContent=v);
+ set('screen',q>.55?n:k,v=>document.querySelectorAll('.ecran_').forEach((e,i)=>{e.classList.toggle('vu',i===v);plays(e,i===v)}));
+ set('reach',foot?at.length:at.filter(v=>v<=here+16).length,v=>{me.posts.forEach((e,i)=>e.classList.toggle('vu',i<v));const c=v>=at.length?'eat':['in','out','eat'].find(x=>me.posts[v].closest('.'+x))||'eat';me.box.style.setProperty('--feu',`var(--${c})`)});
+ set('onway',me.reach>0&&here<at[N_-1]+60,v=>$('.fil').classList.toggle('vu',v));
+ set('full',foot,v=>$('.montant').classList.toggle('plein',v));
+ /* le bouton revient quand on remonte franchement, jamais par-dessus la lecture */
+ if(me.far===undefined||(me.up?y<me.far:y>me.far))me.far=y;if(Math.abs(y-me.far)>70){me.up=!me.up;me.far=y}
+ set('pill',!!me.up&&y>me.page+me.yb&&y+H*.8<me.page+me.py-60,v=>$('.flotte').classList.toggle('vu',v));
+ if(me.a===1&&me.page+me.yb<y+H*.92)me.leave();
+ if(foot||here>=me.y1)me.arrive();
 }
 let tourWait=0;for(const e of['scroll','resize'])addEventListener(e,()=>{if(!tourWait&&$('.tour'))tourWait=requestAnimationFrame(()=>{tourWait=0;tourMove()})},{passive:true});
 function loginPage(){

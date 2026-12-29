@@ -1,5 +1,5 @@
 /* Signaler un problème : prépare un e-mail. Rien ne part tout seul, et rien du voyage n'y est mis. */
-const VERSION='88',faults=[];
+const VERSION='89',faults=[];
 /* seulement le type d'erreur et sa place dans le code : le message pourrait citer le voyage */
 const fault=(e,f,l)=>{const at_=f?`${String(f).split('/').pop().split('?')[0]}:${l||0}`:(String(e?.stack||'').match(/([\w-]+\.js)[^:\s)]*:(\d+)/)||[]).slice(1).join(':');faults.push(`${e?.name||'Erreur'} ${at_}`.trim());faults.splice(0,faults.length-3)};
 addEventListener('error',e=>{if(e.error)fault(e.error,e.filename,e.lineno)});addEventListener('unhandledrejection',e=>fault(e.reason));
