@@ -61,7 +61,7 @@ function program(d){
  const done=checks(),gap=lunchGap(d),first=(s=d.steps[0])=>s.tip||s.booking?`<div class="way startnote a-${seg(d,1)}">${s.tip?`<small class="tip">${esc(s.tip)}</small>`:''}${bookLine(d,s,done)}</div>`:'';
  /* « Organiser » en tête de journée ; « Terminé » prend sa place, et reste aussi en bas de la liste */
  const top=edit?'<button class="done" data-a="mode">Terminé</button>':d.steps.length>1?`<button data-a="mode">${ic('sort',20)} Organiser</button>`:'';
- const facts=`<div class="facthead"><div class="facts">${d.title?`<p>${esc(d.title)}</p>`:''}${cityLine(d)}<p id="total"></p><p id="meteo"></p></div>${top}</div><div id="alerts"></div>`;
+ const facts=`<div class="facthead"><div class="facts">${d.title?`<p>${esc(d.title)}</p>`:''}${cityLine(d)}<p id="total"></p><p id="meteo"></p><p id="sunline"></p></div>${top}</div><div id="alerts"></div><div id="daybox"></div>`;
  if(edit)return`${facts}<div class="organize">${movable(d).length>1?`<button class="wide" data-a="opt">${ic('sort',20)} Me proposer d’autres ordres</button>`:''}${d.steps.length?'<p><small>Fais glisser ⠿ pour déplacer une étape, même vers un autre jour. Touche-la pour la modifier.</small></p>':''}</div>
   <div class="line compact">${d.steps.map((s,i)=>sortRow(d,i)).join('')||'<p>Journée libre pour l’instant.</p>'}</div>
   <button class="big" data-a="mode">Terminé</button><div class="actions_"><button class="ghost" data-a="quick">Coller une liste de lieux</button><button class="ghost" data-a="title">Titre de la journée</button><button class="ghost" data-a="daycity">Ville de la journée</button></div>${dayButton(d)}`;

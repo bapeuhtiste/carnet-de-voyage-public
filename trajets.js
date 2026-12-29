@@ -172,7 +172,7 @@ function alertsOf(d){
 }
 /* met à jour les alertes, les horaires et les points des jours sans tout redessiner */
 function refreshAlerts(d){
- const l=alertsOf(d),box=$('#alerts');if(box)box.innerHTML=alertBox(d,l);
+ const l=alertsOf(d),box=$('#alerts');if(box)box.innerHTML=alertBox(d,l);if(onDay())paintDayBox(d);
  V.querySelectorAll('[data-al]').forEach(p=>{const w=l.filter(x=>x.i===+p.dataset.al);p.hidden=!w.length;p.innerHTML=w.length?ic('alert',16)+' '+w.map(x=>esc(x.t)).join('<br>')+(!edit&&w.some(x=>x.late)&&movable(d).length>1?'<button data-a="opt">Voir d’autres ordres</button>':''):''});
  paintReturn(d);
  const go=$('#deptxt');if(go)go.innerHTML=departText(d);

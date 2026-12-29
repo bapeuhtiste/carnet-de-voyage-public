@@ -12,11 +12,15 @@ const spot=e=>({lat:e.lat??e.center?.lat,lng:e.lon??e.center?.lon});
 let ohReady=null;
 const script=src=>new Promise((ok,ko)=>{const s=document.createElement('script');s.src='vendor/opening_hours/'+src;s.onload=ok;s.onerror=()=>ko(Error('horaires'));document.head.append(s)});
 const loadHours=()=>ohReady??=script('opening_hours.js').catch(e=>{ohReady=null;throw e});
-/* pays, pour les jours fériés */
+/* pays et région (jours fériés), et fuseau horaire : une demande par ville, à une position arrondie, gardée sur l'appareil */
 let zones=ls.get('pays',{});
+const EAST='New York|New Jersey|Connecticut|Massachusetts|Rhode Island|Vermont|New Hampshire|Maine|Pennsylvania|Delaware|Maryland|District of Columbia|Virginia|North Carolina|South Carolina|Georgia|Ohio'.split('|');
 async function zone(p){
- if(inLondon(p))return;const k=(+p.lat).toFixed(1)+','+(+p.lng).toFixed(1);if(zones[k])return;
- try{const f=(await json(`https://photon.komoot.io/reverse?lat=${(+p.lat).toFixed(2)}&lon=${(+p.lng).toFixed(2)}`)).features?.[0]?.properties;if(f?.countrycode){zones[k]={country_code:f.countrycode.toLowerCase(),state:f.state||''};quiet('pays',zones)}}catch{}
+ if(inLondon(p))return;const k=(+p.lat).toFixed(1)+','+(+p.lng).toFixed(1),z=tzKey(p);if(zones[k]&&tzones[z])return;const lat=(+p.lat).toFixed(2),lng=(+p.lng).toFixed(2);
+ try{const l=await json(`https://api.transitous.org/api/v1/reverse-geocode?place=${lat},${lng}`),x=l.find(e=>e.country),state=x?.areas?.find(a=>a.adminLevel===4)?.name.split(' / ').at(-1)||'',tz=l.find(e=>e.tz)?.tz||(x?.country==='US'&&EAST.includes(state)?'America/New_York':'');
+  if(tz&&!tzones[z]){tzones[z]=tz;quiet('fuseaux',tzones)}if(x&&!zones[k]){zones[k]={country_code:x.country.toLowerCase(),state};quiet('pays',zones)}}catch{}
+ if(zones[k])return;
+ try{const f=(await json(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lng}`)).features?.[0]?.properties;if(f?.countrycode){zones[k]={country_code:f.countrycode.toLowerCase(),state:f.state||''};quiet('pays',zones)}}catch{}
 }
 const address=p=>inLondon(p)?{country_code:'gb',state:'England'}:zones[(+p.lat).toFixed(1)+','+(+p.lng).toFixed(1)]||{country_code:'',state:''};
 const memo=new Map();

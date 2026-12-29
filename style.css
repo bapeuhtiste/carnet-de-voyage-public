@@ -347,3 +347,9 @@ dialog::backdrop{opacity:0;transition:opacity .25s,display .25s allow-discrete,o
 .movebox{background:var(--sun-t);border-radius:24px;padding:14px 16px;margin:6px 0 16px;border:0}#moving>h2{margin-top:0;overflow-wrap:anywhere}#movemap{height:210px;border-radius:26px;margin:12px 0;overflow:hidden;background:var(--soft)}
 .dayduo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 12px}.dayduo>div{background:var(--soft);border-radius:20px;padding:12px 14px}.dayduo b{display:flex;align-items:center;gap:7px;font-weight:600}.dayduo i{flex:none;width:11px;height:11px;border-radius:50%}.dayduo small{display:block}#moving .less{color:var(--eat-k)}.count_{text-align:center;margin:6px 0 0}
 #movemap .leaflet-control-attribution{background:none;color:var(--mute);font-size:.68rem}
+
+/* jours fériés et coucher du soleil */
+.ferie_{font-style:normal;font-size:.85rem;font-weight:600;letter-spacing:0;background:var(--sun-t);border-radius:12px;padding:3px 10px;margin-left:8px;vertical-align:2px}
+#daybox .movebox{margin:6px 0 12px}#sunline{display:flex;align-items:center;gap:7px}#sunline:empty{display:none}
+#sunbox>h2,#feriebox>h2{margin-top:0;overflow-wrap:anywhere}
+.sunpic{height:110px;border-radius:26px;margin:12px 0;background:#ffcf6b;position:relative;overflow:hidden}.sunpic i{position:absolute;left:50%;top:38px;width:92px;height:92px;margin-left:-46px;border-radius:50%;background:#ff5a4e}.sunpic:after{content:'';position:absolute;left:-10%;right:-10%;top:82px;height:120px;border-radius:50%/40px;background:#1fa971}
