@@ -28,6 +28,8 @@ function drawTraits(layer,list){
  /* de bas en haut : ce qui est en retrait, les transports, la marche, les arrêts ; dans chaque groupe, les contours d'abord */
  for(const g of[bottom,mid,top])g.sort((a,b)=>(b[0].options.className==='edge')-(a[0].options.className==='edge'));
  for(const[l,n]of[...bottom,...mid,...top,...dots]){l.addTo(layer);drawIn(l,n)}
+ /* toucher un trajet ouvre son détail ; la zone sensible est plus large que le trait, et les transports passent avant la marche */
+ for(const t of[...list].sort((a,b)=>a.on-b.on||a.ride-b.ride))if(!t.plain)L.polyline(t.ll,{weight:26,opacity:0,smoothFactor:0,className:'touch_',bubblingMouseEvents:false}).on('click',e=>placing?map.fire('click',e):t.open(t.part)).addTo(layer);
 }
 /* points réguliers d'un tracé, seulement autour de l'écran */
 function along(t,step){
@@ -48,7 +50,7 @@ function writeNotes(taken,x0,top,low,z){
   if(tagSpots[key]?.z===map.getZoom()){const q=map.latLngToContainerPoint(tagSpots[key].ll);if(free(box(q.x,q.y)))best={x:q.x,y:q.y,c:0}}
   if(!best)for(const p of mid)for(const[dx,dy,c]of[[0,0,0],[hw+12,0,60],[-hw-12,0,60],[0,26,50],[0,-26,50]]){const x=p.x+dx,y=p.y+dy,cost=c+Math.abs(p.d-m)*.3;if((!best||cost<best.c)&&free(box(x,y)))best={x,y,c:cost}}
   if(!best)continue;const ll=map.containerPointToLatLng([best.x,best.y]);spots[key]={ll,z:map.getZoom()};tags.push({name,color:t.color,x:best.x,y:best.y});taken.push(box(best.x,best.y));
-  const k=L.marker(ll,{interactive:false,keyboard:false,zIndexOffset:500,icon:L.divIcon({className:'linetag',html:`<b style="background:${t.color};color:${ink(t.color)}">${esc(name)}</b>`,iconSize:[0,0]})}).addTo(notes);popPin(k,t.n)}
+  const k=L.marker(ll,{title:`${name} : voir le trajet`,zIndexOffset:500,icon:L.divIcon({className:'linetag',html:`<b style="background:${t.color};color:${ink(t.color)}">${esc(name)}</b>`,iconSize:[0,0]})}).on('click',()=>placing||t.open(t.part)).on('keypress',e=>e.originalEvent.key==='Enter'&&t.open(t.part)).addTo(notes);popPin(k,t.n)}
  tagSpots=spots;const put=[],back=haloColor();
  for(const t of[...strong].sort((a,b)=>b.ride-a.ride)){
   const solid=!t.ride&&!t.guess,gap=solid?44:78,l=along(t,2),shape=solid?[[-2,-2.9],[1.4,0],[-2,2.9]]:[[-7,-9],[10,0],[-7,9],[-3.5,0]],end=l.end,n=Math.floor((end-24)/gap)+1,first=(end-(n-1)*gap)/2,at_=[];

@@ -177,5 +177,5 @@ function refreshAlerts(d){
 }
 function alertBox(d,l){
  const now=d.date===iso(new Date())&&lineNews.at>Date.now()-18e5?lineNews.list:[],all=[...now,...l.filter(x=>x.i==null).map(x=>x.t)];
- return all.length?`<div class="warn">${all.map(x=>`<p>${ic('alert',16)} ${esc(x)}</p>`).join('')}</div>`:'';
+ return whenBox(d)+(all.length?`<div class="warn">${all.map(x=>`<p>${ic('alert',16)} ${esc(x)}</p>`).join('')}</div>`:'');
 }
