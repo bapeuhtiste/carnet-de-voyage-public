@@ -37,23 +37,24 @@ const before_=(d,i)=>d.steps.slice(0,i).filter(placed).at(-1)||origin(d);
 const leaving=d=>hotel(d)||(T.days.indexOf(d)>0&&d.steps[1]&&sleeps(d.steps[0])?d.steps[0]:null);
 /* heure de départ pour commencer la première activité à l'heure f (sinon à l'heure estimée) ; null si le trajet est inconnu */
 function departAt(d,f=fixedTime(d,firstOf(d.steps))){
- const h=leaving(d),i=firstOf(d.steps),s=d.steps[i],l=placed(h)&&s?leg(h,s):null;return l?((f?toMin(f):schedule(d)[i])-l.min-ahead(s)+1440)%1440:null;
+ const h=leaving(d),i=firstOf(d.steps),s=d.steps[i],l=h&&placed(h)&&s?leg(h,s):null;return l?((f?toMin(f):schedule(d)[i])-l.min-ahead(s)+1440)%1440:null;
 }
 /* ce qui manque pour calculer le départ, sinon la marge avant un avion */
 function departNote(d){
  const h=leaving(d),s=d.steps[firstOf(d.steps)];if(!h||!s)return'';
  return!placed(h)?'Touche ici pour indiquer son adresse et calculer l’heure de départ':departAt(d)!=null?ahead(s)?'Pour y être 2 h avant':'':placed(s)?`Vers « ${esc(s.name)} », dans une autre ville`:`Trajet inconnu : place « ${esc(s.name)} » sur la carte`;
 }
-const departChip=d=>{const f=fixedTime(d,firstOf(d.steps)),t=departAt(d);return`<span class="at">${t==null?f?`Début à ${hm(f)}`:'Heure de début':`${f?'':'<span class="sr">vers </span>'}<b>${hm(f?t:Math.round(t/5)*5%1440)}</b>`} ${ic('edit',15)}</span>`};
+/* l'heure de départ se déduit de celle de la première activité : elle s'affiche, elle ne se règle pas */
+const departChip=d=>{const t=departAt(d);return t==null?'':`${fixedTime(d,firstOf(d.steps))?'':'<span class="sr">vers </span>'}<b>${hm(fixedTime(d,firstOf(d.steps))?t:Math.round(t/5)*5%1440)}</b>`};
 function paintStart(d){const e=$('#depnote'),c=$('#depat');if(e)put(e,departNote(d));if(c)put(c,departChip(d))}
 /* journée dont la première étape est déjà le départ de l'hôtel */
 const bedFirst=d=>!!d.steps[1]&&sleeps(d.steps[0])&&!!leaving(d);
-const startRow=d=>leaving(d)?`<div class="start st ${legState(d,firstOf(d.steps))==='done'?'gone done':''} a-none b-${seg(d,bedFirst(d)?1:0)}"><i class="dot"></i><button class="dep" ${bedFirst(d)&&placed(d.steps[0])?'data-a="step" data-v="0"':'data-a="hotel"'}><span class="txt"><b>Départ de l’hôtel</b><small id="depnote">${departNote(d)}</small></span><span class="thumb move rond">${ic('bed',24)}</span></button><button class="leaveat" id="depat" data-a="leaveat" aria-label="Changer l’heure de départ">${departChip(d)}</button></div>`:'';
-/* heure de départ : on choisit quand commencer, le départ s'en déduit */
+const startRow=d=>leaving(d)?`<div class="start st ${legState(d,firstOf(d.steps))==='done'?'gone done':''} a-none b-${seg(d,bedFirst(d)?1:0)}"><i class="dot"></i><button class="dep" ${bedFirst(d)&&placed(d.steps[0])?'data-a="step" data-v="0"':'data-a="hotel"'}><span class="txt"><b>Départ de l’hôtel</b><span class="when"><span class="at" id="depat">${departChip(d)}</span><small id="depnote">${departNote(d)}</small></span></span><span class="thumb move rond">${ic('bed',24)}</span></button></div>`:'';
+/* heure d'arrivée à la première activité : le départ de l'hôtel s'en déduit */
 function leaveSheet(){
  const d=T.days.find(x=>x.date===sel)||T.days[0],i=firstOf(d.steps),s=d.steps[i];if(!s)return;const f=fixedTime(d,i),fly=ahead(s)||s.cat==='Transport';
  const say=v=>{const t=v?departAt(d,v):null,e=$('#leavesay');e.textContent=t==null?'':`Il faut partir de l’hôtel à ${hm(t)}${ahead(s)?', pour y être 2 h avant':''}.`};
- S.innerHTML=`<form><h2 tabindex="-1" autofocus>Heure de départ</h2><label class="field"><span>${ahead(s)?'Heure du décollage':fly?'Heure du premier trajet':`Commencer « ${esc(s.name)} » à`}</span><input type="time" id="arrive" required value="${f||clock(Math.round(schedule(d)[i]/5)*5%1440)}"></label><p id="leavesay"></p><div class="foot"><button class="big">Enregistrer</button></div>${f&&!fly?'<button type="button" class="ghost" data-a="leavefree">Laisser l’app choisir</button>':''}</form>`;
+ S.innerHTML=`<form><h2 tabindex="-1" autofocus>${ahead(s)?'Heure du décollage':fly?'Heure du premier trajet':'Heure d’arrivée'}</h2><label class="field"><span>${esc(s.name)}</span><input type="time" id="arrive" required value="${f||clock(Math.round(schedule(d)[i]/5)*5%1440)}"></label><p id="leavesay"></p><div class="foot"><button class="big">Enregistrer</button></div>${f&&!fly?'<button type="button" class="ghost" data-a="leavefree">Laisser l’app choisir</button>':''}</form>`;
  const e=$('#arrive');say(e.value);e.oninput=()=>say(e.value);S.querySelector('form').onsubmit=x=>{x.preventDefault();if(e.value)setLeave(e.value)};S.showModal();
 }
 function setLeave(v){
