@@ -39,7 +39,7 @@ button:disabled{opacity:.35}button:focus-visible,a:focus-visible,summary:focus-v
 
 /* barre du bas */
 nav{position:fixed;inset:auto 0 0;height:calc(var(--bar) + var(--low));display:flex;padding:0 8px var(--low);background:var(--panel);border-top:1px solid var(--line);z-index:999}nav:empty{display:none}
-nav button{flex:1;flex-direction:column;gap:1px;background:none;color:var(--mute);font-size:.86rem;font-weight:500;line-height:1.2;min-height:0;padding:0;border-radius:16px}nav .on{color:var(--ink);background:none;font-weight:700}
+nav button{flex:1;flex-direction:column;gap:1px;background:none;color:var(--mute);font-size:.86rem;font-weight:500;line-height:1.2;min-height:0;padding:0;border-radius:16px}nav [data-v=outils] circle,nav [data-v=voyage] rect{fill:var(--panel)}nav .on{color:var(--ink);background:none;font-weight:700}
 
 /* images : la photo arrive quand elle est connue ; avant, une couleur et un dessin par type de lieu */
 .cover,.thumb{display:flex;align-items:center;justify-content:center;background:var(--soft) center/cover;color:var(--mute);overflow:hidden}
@@ -282,7 +282,7 @@ dl{margin:14px 0}dl div{display:flex;gap:14px;border-top:1px solid var(--line);p
 @keyframes march{to{stroke-dashoffset:-90}}
 /* l'intervalle dépasse la longueur du tracé : sinon un point apparaît d'avance au bout de la ligne */
 @keyframes sketch{from{stroke-dasharray:0 2;opacity:0}4%{opacity:1}to{stroke-dasharray:1.010 2}}
-@keyframes slidein{from{translate:-7px 0}60%{translate:2px 0}}
+@keyframes slidein{from{translate:var(--x) 0}}
 /* Ligne : le trait descend, les arrêts apparaissent à son passage */
 .enter .line:not(.compact)>*{animation:trace .16s linear backwards;animation-delay:calc(var(--i,0)*85ms - var(--age,0ms))}
 .enter .line:not(.compact)>.st .thumb{animation:pop .42s ease-out backwards;animation-delay:calc(var(--i,0)*85ms + 60ms - var(--age,0ms))}
@@ -299,8 +299,11 @@ dl{margin:14px 0}dl div{display:flex;gap:14px;border-top:1px solid var(--line);p
 :is(.dayrow,.card_,.trip):nth-child(2){--n:1}:is(.dayrow,.card_,.trip):nth-child(3){--n:2}:is(.dayrow,.card_,.trip):nth-child(4){--n:3}:is(.dayrow,.card_,.trip):nth-child(5){--n:4}:is(.dayrow,.card_,.trip):nth-child(n+6){--n:5}
 /* barre du bas : chaque icône a son geste */
 .tabhop .on[data-v=jour] path{animation:sketch .55s ease-out backwards}.tabhop .on[data-v=jour] circle{animation:pop .4s ease-out backwards;transform-box:fill-box;transform-origin:center}.tabhop .on[data-v=jour] circle:nth-child(2){animation-delay:.42s}
-.tabhop .on[data-v=voyage] rect{animation:rise .32s ease-out backwards}.tabhop .on[data-v=voyage] rect:nth-child(2){animation-delay:.07s}.tabhop .on[data-v=voyage] rect:nth-child(3){animation-delay:.14s}
-.tabhop .on[data-v=outils] circle{animation:slidein .5s ease-out}
+/* Voyage : un trait se tire, puis se déplie en trois journées */
+.tabhop .on[data-v=voyage] rect{animation:unfold .62s backwards;transform-box:fill-box;transform-origin:center}.tabhop .on[data-v=voyage] rect:nth-child(1){--y:6.4px}.tabhop .on[data-v=voyage] rect:nth-child(3){--y:-6.4px}
+@keyframes unfold{from{translate:0 var(--y,0);scale:.24 1;animation-timing-function:cubic-bezier(.3,.7,.3,1)}38%{translate:0 var(--y,0);scale:1;animation-timing-function:cubic-bezier(.3,1.7,.5,1)}}
+/* Outils : les deux curseurs traversent leur réglette, chacun dans son sens */
+.tabhop .on[data-v=outils] circle{animation:slidein .62s cubic-bezier(.35,1.45,.5,1) backwards}.tabhop .on[data-v=outils] circle:nth-of-type(1){--x:-9px}.tabhop .on[data-v=outils] circle:nth-of-type(2){--x:10px;animation-delay:.07s}
 /* toucher */
 :is(.big,.wide,.round,.chip,.flip,.days button,.goround,.card_>button,.pick .row>*,.two button,nav button){transition:scale .16s ease-out}:is(.big,.wide,.round,.chip,.flip,.days button,.goround,.card_>button,.pick .row>*,.two button):active{scale:.96}nav button:active{scale:.9}
 input[type=checkbox]{transition:scale .22s cubic-bezier(.3,2.200,.5,1)}label:active input[type=checkbox]{scale:.72}
