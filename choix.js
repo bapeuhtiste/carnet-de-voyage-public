@@ -101,6 +101,6 @@ function openHop(k){
 }
 const wayActions={
  tryway:(b,v)=>{wayView.sel=wayId(wayView.list[+v]);paintWay()},keepway:keepWay,moreways:()=>{wayView.state='wait';paintWay();loadWays(wayView)},
- openhop:b=>openHop(b.closest('[data-leg]').dataset.leg),
+ openhop:b=>b.closest('[data-home]')?wayActions.homeway(b):openHop(b.closest('[data-leg]').dataset.leg),
  homeway:b=>{const d=T.days.find(x=>x.date===b.closest('[data-day]').dataset.day),w=d&&wayHome(d);if(w)routeSheet(d,w.from,w.to,-1)},
 };

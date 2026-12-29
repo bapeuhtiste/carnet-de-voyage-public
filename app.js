@@ -100,6 +100,11 @@ const photonOnly=async(q,more='')=>(await json(`https://photon.komoot.io/api/?li
 /* relais automatique quand Photon est en panne ou trop lent : Transitous accepte aussi la recherche à chaque lettre */
 const MINOR=/^(office|shop|laundry|medical|books|variety|butcher|parking|bicycle|post_office|pharmacy|atm|bank|hairdresser)/,RELAY_SIGHT=/^(monument|museum|castle|viewpoint|attraction|artwork|peak|park|marketplace|theatre|memorial|ruins|zoo)/,latin=t=>/^[\u0000-\u024f\u1e00-\u1eff\u2000-\u206f]+$/.test(t);
 const landName=cc=>{try{return new Intl.DisplayNames(['fr'],{type:'region'}).of(cc)}catch{return''}};
+/* des lieux du même nom : le plus proche de la ville d'abord, sans bousculer les autres */
+function nearFirst(l,c){
+ if(!c)return l;const out=[...l],by={};l.forEach((x,i)=>(by[norm(x.name)]??=[]).push(i));
+ for(const g of Object.values(by))[...g].sort((a,b)=>km(c,l[a])-km(c,l[b])).forEach((k,j)=>out[g[j]]=l[k]);return out;
+}
 async function relay(q,more='',near=null){
  const at_=k=>more.match(new RegExp(`&${k}=([^&]+)`))?.[1],kind=/layer=country/.test(more)?'country':/layer=city/.test(more)?'city':/aerodrome/.test(more)?'air':'place',c=near&&placed(near)?near:at_('lat')?{lat:+at_('lat'),lng:+at_('lon')}:null,box=at_('bbox')?.split(',').map(Number);
  const l=await json(`https://api.transitous.org/api/v1/geocode?language=fr&type=${kind==='place'?'PLACE,ADDRESS':'PLACE'}${c?`&place=${(+c.lat).toFixed(2)},${(+c.lng).toFixed(2)}&placeBias=5`:''}&text=${encodeURIComponent(q)}`,8000),seen=[],out=[];
@@ -111,7 +116,7 @@ async function relay(q,more='',near=null){
   out.push({name:e.name,cat:KIND_OF[g],key:RELAY_SIGHT.test(g)?'tourism':'',type:town?'city':g,cc:e.country,...p,minor:MINOR.test(g),far:kind==='place'&&!!c&&km(c,p)>60,label:[...new Set([kind==='country'?land||e.name:e.name,street,latin(area)?area:'',land].filter(Boolean))].join(', ')});
  }
  /* près de la ville d'abord, puis les lieux avant les commerces */
- const rank=x=>(x.far?2:0)+(x.minor?1:0);return out.sort((a,b)=>rank(a)-rank(b)).slice(0,5);
+ const rank=x=>(x.far?2:0)+(x.minor?1:0);return nearFirst(out.sort((a,b)=>rank(a)-rank(b)),kind==='place'?c:null).slice(0,5);
 }
 /* « Marché de Camden » : le nom français, dans la langue du pays */
 const LOCAL_FR={en:'market museum tower bridge palace cathedral abbey park gardens square station castle gallery theatre church cemetery library fountain',es:'mercado museo torre puente palacio catedral abadía parque jardines plaza estación castillo galería teatro iglesia cementerio biblioteca fuente',it:'mercato museo torre ponte palazzo cattedrale abbazia parco giardini piazza stazione castello galleria teatro chiesa cimitero biblioteca fontana',de:'markt museum turm brücke palast dom abtei park garten platz bahnhof schloss galerie theater kirche friedhof bibliothek brunnen',pt:'mercado museu torre ponte palácio sé abadia parque jardim praça estação castelo galeria teatro igreja cemitério biblioteca fonte',nl:'markt museum toren brug paleis kathedraal abdij park tuin plein station kasteel galerie theater kerk begraafplaats bibliotheek fontein'},TONGUE={gb:'en',ie:'en',us:'en',ca:'en',au:'en',nz:'en',za:'en',sg:'en',mt:'en',es:'es',mx:'es',ar:'es',cl:'es',co:'es',pe:'es',uy:'es',cu:'es',it:'it',de:'de',at:'de',pt:'pt',br:'pt',nl:'nl'};
@@ -164,7 +169,7 @@ function suggest(input,geo){
     if(!r.length&&me===n)r=await relay(q,more,alt.near).catch(()=>[]);
     /* rien dans la ville : le même lieu sous son nom local */
     if(me===n&&kind==='place'&&alt.near&&r.every(x=>km(alt.near,x)>60)){r.forEach(x=>x.far=true);const l=localName(q,inLondon(alt.near)?'gb':address(alt.near).country_code||T.cc);if(l)r=[...(await relay(l,'',alt.near).catch(()=>[])).filter(x=>!x.far),...r].slice(0,5)}
-    if(me===n){if(!r.length)say(NONE,q);else{show(r);/* rien près de la ville */if(r.every(x=>x.far))other(q)}}}
+    if(me===n){if(!r.length)say(NONE,q);else{show(nearFirst(r,alt.near));/* rien près de la ville */if(r.every(x=>x.far))other(q)}}}
    catch{if(me===n)say(navigator.onLine?'La recherche ne répond pas.':'Pas de réseau : la recherche reprendra plus tard.',navigator.onLine?q:'')}finally{clearTimeout(wait)}},350)};
 }
 const travelFields=(t={})=>[['from','Aéroport de départ',t.from??ls.get('airport',''),'air'],['to','Aéroport d’arrivée',t.to,'air'],['dep','Aller : heure de départ',t.dep,'time'],['arr','Aller : heure d’arrivée',t.arr,'time'],['rdep','Retour : heure de départ',t.rdep,'time'],['rarr','Retour : heure d’arrivée',t.rarr,'time'],['hotel','Nom de l’hôtel',t.hotel],['hotelAddr','Adresse de l’hôtel',t.hotelAddr,'addr']];
@@ -209,7 +214,9 @@ async function weather(d){
  if(n>15)return;
  try{const p=await pointOf(d);if(trip!==T||!p||T.country&&!baseOf(d))return;
   const w=(await (await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${+p.lat}&longitude=${+p.lng}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&start_date=${d.date}&end_date=${d.date}`)).json()).daily;
-  box.textContent=`${Math.round(w.temperature_2m_min[0])}° à ${Math.round(w.temperature_2m_max[0])}°, risque de pluie ${w.precipitation_probability_max[0]} %`}catch{box.textContent=''}
+  const low=Math.round(w.temperature_2m_min[0]),top=Math.round(w.temperature_2m_max[0]),wet=w.precipitation_probability_max[0];
+  /* la pluie n'est dite que si elle est probable */
+  box.innerHTML=`<span aria-hidden="true">${top}°${wet>=40?`, pluie ${wet} %`:''}</span><span class="sr">${low}° à ${top}°, risque de pluie ${wet} %</span>`}catch{box.textContent=''}
 }
 async function locate(s,d=curDay()){
  try{const r=await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(s.address||`${s.name}, ${whereOf(d)}`))).json();

@@ -13,7 +13,7 @@ function sunset(d){
  let out=null;try{const u=sunsetUtc(d.date,+p.lat,+p.lng),t=u&&localTime(+u,tz);out=t&&t.slice(0,10)===d.date?toMin(t.slice(11,16)):null}catch{}
  sunMemo.set(k,out);return out;
 }
-const sunLine=d=>{const m=d.date>=today_()?sunset(d):null;return m==null?'':`${ic('sunset',18)} Soleil jusqu’à ${sunClock(m)}`};
+const sunLine=d=>{const m=d.date>=today_()?sunset(d):null;return m==null?'':`${ic('sunset',18)} <span class="sr">Soleil jusqu’à </span>${sunClock(m)}`};
 const sunClock=m=>oclock(m).replaceAll(' ','\u00a0');
 /* ---- finir la journée au soleil couchant ---- */
 const VIEWS=/\bhill\b|colline|belvedere|panorama|point de vue|viewpoint|mirador|miradouro|lookout|rooftop|\bpont\b|bridge|\bponte\b|\bpuente\b|brucke|\bparcs?\b|\bparks?\b|\bjardins?\b|\bgardens?\b|\bplages?\b|\bbeach\b|\bquais?\b|\bquay\b|\bpier\b|\bjetee\b|\bvieux port\b|harbour|falaise|\bcliffs?\b|\bphare\b|promenade|\blac\b|\blake\b|waterfront|south ?bank|\bbutte\b|montmartre|trocadero/,

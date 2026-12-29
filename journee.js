@@ -50,9 +50,10 @@ const timeChip=(d,i,live=true)=>`<span class="at ${typeOf(d.steps[i])}" ${live?`
 const unplaced=(d,s,i)=>placed(s)?'':`<button class="plain toplace" data-a="place" data-v="${T.days.indexOf(d)}-${i}">${ic('map',18)} Placer sur la carte</button>`;
 /* une station : le trait d'avant et celui d'après prennent la couleur de leur trajet */
 const seg=(d,i,far=d.steps.length)=>i>=far?'none':legState(d,i)||'rest';
+const hasHome=d=>{const w=homeOf(d);return!!w&&!w.listed};
 function row(d,i,done){
  const s=d.steps[i],x=stepState(d,i),go=x==='go',top=!i&&!leaving(d)&&!go;
- return`<div class="item st ${x==='done'?'gone ':''}${x} a-${top?'none':seg(d,i)} b-${seg(d,i+1)}"><i class="dot"></i><button class="stop" data-a="step" data-v="${i}"><span class="txt"><b>${esc(s.name)}</b><span class="when">${timeChip(d,i)}<small data-sub="${i}">${esc(rowText(d,s))}</small></span>${s.tip?`<small class="tip">${esc(s.tip)}</small>`:''}${bookLine(d,s,done)}</span>${thumb(s,'rond')}</button>${go?goLink(d,i):''}${unplaced(d,s,i)}${alertLine(i)}</div>`;
+ return`<div class="item st ${x==='done'?'gone ':''}${x} a-${top?'none':seg(d,i)} b-${i===d.steps.length-1&&hasHome(d)?homeSeg(d):seg(d,i+1)}"><i class="dot"></i><button class="stop" data-a="step" data-v="${i}"><span class="txt"><b>${esc(s.name)}</b><span class="when">${timeChip(d,i)}<small data-sub="${i}">${esc(rowText(d,s))}</small></span>${s.tip?`<small class="tip">${esc(s.tip)}</small>`:''}${bookLine(d,s,done)}</span>${thumb(s,'rond')}</button>${go?goLink(d,i):''}${unplaced(d,s,i)}${alertLine(i)}</div>`;
 }
 /* entre deux stations : le trajet, et le marcheur sur celui qui vient */
 const way=(d,i)=>{const h=hop(prior(d,i),d.steps[i]),go=legState(d,i)==='go',top=!i&&!leaving(d);return h||go||!top?`<div class="way a-${seg(d,i)}${top?' top':''}${go?' now':''}">${go?`<i class="walker">${ic(HOWIC[leg(before_(d,i),d.steps[i])?.mode]||'walk',20)}</i><b class="leave" data-go="${i}">${leaveText(d,i)}</b><p class="livebox" data-i="${i}" hidden></p>`:''}${h}</div>`:''};
@@ -61,11 +62,11 @@ function program(d){
  const done=checks(),first=(s=d.steps[0])=>s.tip||s.booking?`<div class="way startnote a-${seg(d,1)}">${s.tip?`<small class="tip">${esc(s.tip)}</small>`:''}${bookLine(d,s,done)}</div>`:'';
  /* « Organiser » en tête de journée ; « Terminé » prend sa place, et reste aussi en bas de la liste */
  const top=edit?'<button class="done" data-a="mode">Terminé</button>':d.steps.length>1?`<button data-a="mode">${ic('sort',20)} Organiser</button>`:'';
- const facts=`<div class="facthead"><div class="facts">${d.title?`<p>${esc(d.title)}</p>`:''}${cityLine(d)}<p id="total"></p><p id="meteo"></p><p id="sunline"></p></div>${top}</div><div id="tips"></div>`;
+ const facts=`${d.title?`<p class="daytitle">${esc(d.title)}</p>`:''}${cityLine(d)}<div class="facthead"><div class="facts"><p id="total"></p><p id="meteo"></p><p id="sunline"></p></div>${top}</div><div id="tips"></div>`;
  if(edit)return`${facts}<div class="organize">${movable(d).length>1?`<button class="wide" data-a="opt">${ic('sort',20)} Me proposer d’autres ordres</button>`:''}${d.steps.length?'<p><small>Fais glisser ⠿ pour déplacer une étape, même vers un autre jour. Touche-la pour la modifier.</small></p>':''}</div>
   <div class="line compact">${d.steps.map((s,i)=>sortRow(d,i)).join('')||'<p>Journée libre pour l’instant.</p>'}</div>
   <button class="big" data-a="mode">Terminé</button><div class="actions_"><button class="ghost" data-a="quick">Coller une liste de lieux</button><button class="ghost" data-a="title">Titre de la journée</button><button class="ghost" data-a="daycity">Ville de la journée</button></div>${dayButton(d)}`;
- return`${facts}${moveRow(d)}<div class="line">${d.steps.length?startRow(d):''}${d.steps.map((s,i)=>(!i&&bedFirst(d)?first():way(d,i)+row(d,i,done))).join('')}</div>${returnRow(d)}
+ return`${facts}${moveRow(d)}<div class="line">${d.steps.length?startRow(d):''}${d.steps.map((s,i)=>(!i&&bedFirst(d)?first():way(d,i)+row(d,i,done))).join('')}${homeStop(d)}</div>
   ${d.steps.length?`<button class="plain addstep" data-a="add">${ic('more',20)} Ajouter une étape</button>`:`${wideScreen.matches?'<button class="big" data-a="add">Ajouter une étape</button>':''}${ideaBox()}<button class="wide" data-a="quick">${ic('paste',20)} Coller une liste de lieux</button>`}
   <div class="two"><button data-a="aroundme">${ic('near',20)} Autour de moi</button></div>${dayWishes(d)}${d.steps.some((x,i)=>linked(prior(d,i),x))||townMove(d)?credits():''}`;
 }
@@ -125,7 +126,7 @@ function renderDay(d){
  try{drawMap(d,nextIndex(d))}catch(e){console.error(e);closeMap();notice('La carte n’a pas pu s’afficher. <button data-a="mapretry">Réessayer</button>')}
  const p=$('.pane');p.scrollTop=kept;
  /* la ligne s'ouvre là où en est la journée, avec l'étape d'avant pour repère */
- if(fresh&&line&&!edit){const w=$('.walker,.here .dot'),b=p.getBoundingClientRect();if(w){const r=w.getBoundingClientRect().top-b.top,top=parseFloat(getComputedStyle(p).paddingTop);if(r>p.clientHeight*.45)p.scrollTop=r-top-90}}
+ if(fresh&&line&&!edit){const w=$('.walker,.here .dot,.homestop.go'),b=p.getBoundingClientRect();if(w){const r=w.getBoundingClientRect().top-b.top,top=parseFloat(getComputedStyle(p).paddingTop);if(r>p.clientHeight*.45)p.scrollTop=r-top-90}}
  if(line&&!edit)traceLine();livePass();
 }
 /* l'heure avance : met à jour la phrase, ou tout l'écran si l'étape a changé */
