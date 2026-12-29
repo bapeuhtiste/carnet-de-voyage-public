@@ -1,7 +1,7 @@
 /* Carte de l'écran « Jour ». Utilise T, V, colors, esc, toast, save, render… définis dans app.js.
    La carte reste en place d'un affichage à l'autre : seuls les tracés et les points sont redessinés. */
 const darkMap=matchMedia('(prefers-color-scheme:dark)'),wayColor=()=>darkMap.matches?'#f3f7ef':'#1b2a1c',haloColor=()=>darkMap.matches?'#14211a':'#fff',doneColor=()=>darkMap.matches?'#73897a':'#a9b8a1',homeColor=()=>darkMap.matches?'#b9c9ba':'#4c5a4d';
-let map=null,drawLegs=()=>{},mapAll=false,placing=null,pins={},fit=()=>{},meLayer=null,over=null,mapKey='',ways=[],areas=null,raster=false,mapWait=0;
+let map=null,drawLegs=()=>{},mapAll=false,placing=null,pins={},fit=()=>{},meLayer=null,over=null,mapKey='',ways=[],areas=null,raster=false,mapWait=0,fitZoom=0;
 const placed=x=>x.lat!=null&&x.lng!=null&&Number.isFinite(+x.lat)&&Number.isFinite(+x.lng);
 const at=x=>[+x.lat,+x.lng];
 /* écarte les points très éloignés (aéroport de départ…) pour ne pas dézoomer sur un continent */
@@ -37,7 +37,7 @@ function newMap(){
   const p=e.latlng.wrap();s.lat=+p.lat.toFixed(5);s.lng=+p.lng.toFixed(5);save();render();toast(`« ${s.name} » est sur la carte.`,before)});
  m.on('locationfound',e=>{meLayer?.remove();meLayer=L.layerGroup([L.circle(e.latlng,{radius:e.accuracy,weight:0,color:'#2f7bff',fillOpacity:.2,interactive:false}),L.circleMarker(e.latlng,{radius:9,color:'#fff',weight:3,fillColor:'#2f7bff',fillOpacity:1}).bindTooltip('Tu es ici')]).addTo(m);m.fitBounds([e.latlng,e.latlng],{...room(),maxZoom:15,animate:false})});
  m.on('locationerror',()=>toast('Position indisponible. Vérifie l’autorisation de localisation.'));
- m.on('moveend',()=>{clearTimeout(mapWait);mapWait=setTimeout(()=>{if(map===m)placePics()},60)});
+ m.on('zoomend',()=>{if(map===m)drawLegs()});m.on('moveend',()=>{clearTimeout(mapWait);mapWait=setTimeout(()=>{if(map===m)placePics()},60)});
  /* rotation de l'iPad, barre de Safari : la carte suit sa taille réelle, et se recadre quand la largeur change */
  let wide=0;const ro=new ResizeObserver(()=>{if(map!==m)return;m.invalidateSize({animate:false});const w=m.getSize().x;if(wide&&w!==wide)fit();wide=w});ro.observe($('#map'));m.on('unload',()=>ro.disconnect());
  return m;
@@ -57,13 +57,20 @@ function placePics(){
   if(best){taken.push(best.b);e.style.cssText=`--s:${s.toFixed(0)}px;transform:translate(${best.dx.toFixed(1)}px,${best.dy.toFixed(1)}px)`}
   else{const n=spot(x,(cx,cy)=>[cx-14,cy-14,cx+14,cy+14],[0,8,16,24,34,46,60]);taken.push(n?n.b:[x.q.x-14,x.q.y-14,x.q.x+14,x.q.y+14]);if(n?.dx||n?.dy)x.s.style.transform=`translate(${n.dx.toFixed(1)}px,${n.dy.toFixed(1)}px)`}
  }
- if(raster)return;if(!areas||areas._map!==map)areas=L.layerGroup().addTo(map);areaNames(map,areas,[...taken,wideScreen.matches?[0,0,x0,z.y]:[0,0,z.x,top],[0,low-4,z.x,z.y]],small?3:5);
+ writeNotes(taken,x0,top,low,z);if(raster)return;if(!areas||areas._map!==map)areas=L.layerGroup().addTo(map);areaNames(map,areas,[...taken,wideScreen.matches?[0,0,x0,z.y]:[0,0,z.x,top],[0,low-4,z.x,z.y]],small?3:5);
 }
 /* étape choisie : sa photo grandit, et la carte se décale si elle est cachée */
 function showPin(d,i){
  if(!map)return;const n=T.days.indexOf(d),go=d.date===sim?nextIndex(d):-1;for(const[k,p]of Object.entries(pins)){const j=+k.split('-')[1],on=k===n+'-'+i;p.getElement()?.querySelector('.st')?.classList.toggle('sel',on);p.setZIndexOffset(on?1200:j===go?900:0)}
- drawLegs();const p=pins[n+'-'+i];if(p){const z=map.getSize(),wide=wideScreen.matches,box=wide?null:lowBox(),q=map.latLngToContainerPoint(p.getLatLng()),off=(v,a,b)=>a>b?v-(a+b)/2:v<a?v-a:v>b?v-b:0,x=off(q.x,(wide?$('.panel').getBoundingClientRect().right:0)+62,z.x-62),y=off(q.y,(wide?0:$('.topbar').getBoundingClientRect().bottom)+60,(wide?$('.picks').getBoundingClientRect().top:box.top-54)-50);
-  if(Math.abs(x)+Math.abs(y)>1){map.once('moveend',placePics);return map.panBy([x,y],{animate:!lessMotion.matches,duration:.3})}}
+ drawLegs();const p=pins[n+'-'+i];if(p){
+  /* tout le trajet qui mène à l'étape tient dans la partie visible ; un trajet entre deux villes ne montre que l'arrivée */
+  const z=map.getSize(),wide=wideScreen.matches,x0=wide?$('.panel').getBoundingClientRect().right:0,y0=wide?0:$('.topbar').getBoundingClientRect().bottom,x1=z.x,y1=wide?$('.picks').getBoundingClientRect().top:lowBox().top-54,here_=p.getLatLng();
+  const mine=drawn.filter(t=>t.on).flatMap(t=>t.way),far=L.latLngBounds([here_,...mine]),all=mine.length&&map.distance(far.getSouthWest(),far.getNorthEast())<6e4?far:L.latLngBounds([here_]);
+  /* la photo demande plus de place que le tracé */
+  const need=k=>{const q=map.project(here_,k),a=map.project(all.getNorthWest(),k),b=map.project(all.getSouthEast(),k);return[Math.min(q.x-62,a.x-18),Math.min(q.y-60,a.y-18),Math.max(q.x+62,b.x+18),Math.max(q.y+50,b.y+18)]};
+  let k=Math.max(map.getZoom(),fitZoom),r=need(k);while(k>3&&(r[2]-r[0]>Math.max(130,x1-x0)||r[3]-r[1]>Math.max(115,y1-y0)))r=need(k-=.5);
+  const o=map.project(map.getCenter(),k).subtract(z.divideBy(2)),off=(v,w,lo,hi)=>w-v>hi-lo?(v+w-lo-hi)/2:v<lo?v-lo:w>hi?w-hi:0,dx=off(r[0]-o.x,r[2]-o.x,x0,x1),dy=off(r[1]-o.y,r[3]-o.y,y0,y1);
+  if(k!==map.getZoom()||Math.abs(dx)+Math.abs(dy)>1){const c=map.unproject(map.project(map.getCenter(),k).add([dx,dy]),k),animate=!lessMotion.matches;map.once('moveend',placePics);return k===map.getZoom()?map.panBy([dx,dy],{animate,duration:.3}):map.setView(c,k,{animate})}}
  placePics();
 }
 const pinIcon=(d,i,c)=>{const x=d.steps[i],s=c?'':stepState(d,i),t=typeOf(x);return L.divIcon({className:'pinbox',html:c?`<span class="pin" style="--c:${c}"></span>`:`<span class="pin st ${t} ${s}${pickOf(d)===i?' sel':''}"><em>${i+1}</em></span><span class="bub"><u>${i+1}</u>${thumb(x,'rond')}<b class="${s==='done'?'':s==='go'?'go':t}">${s==='done'?'Fait':s==='here'?'Sur place':fixedTime(d,i)||clock(Math.round(schedule(d)[i]/5)*5%1440)}</b></span>`,iconSize:[44,44],iconAnchor:[22,22],popupAnchor:[0,-14]})};
@@ -77,7 +84,7 @@ function drawMap(d,cur=-1){
  const towns=mapAll?T.days.filter(x=>x.city&&placed(x)):[],target=towns.length?[...towns,...shown.filter(x=>x.cat!=='Transport')]:nearby(shown.length?shown:placed(baseOf(d)||{})&&d.city?[]:everywhere);
  /* l'hôtel n'est dans le premier cadrage que s'il ne tasse pas les étapes ; « Tout voir » le montre toujours */
  const wide=l=>l.length>1?Math.max(...l.map(a=>km(a,l[0]))):0,main=nearby(groups.flatMap(g=>g.day.steps).filter(placed)),first=main.length>2&&wide(target)>wide(main)*1.5?main:target;
- fit=(l=target)=>{if(l.length)m.fitBounds(l.map(at),{...room(),maxZoom:16,animate:false});else m.setView(...(()=>{const b=!mapAll&&baseOf(d);return b&&placed(b)?[at(b),12]:placed(T)?[at(T),T.country?5:12]:[[48.85,2.35],4]})(),{animate:false})};
+ fit=(l=target)=>{if(l.length)m.fitBounds(l.map(at),{...room(),maxZoom:16,animate:false}),fitZoom=m.getZoom();else m.setView(...(()=>{const b=!mapAll&&baseOf(d);return b&&placed(b)?[at(b),12]:placed(T)?[at(T),T.country?5:12]:[[48.85,2.35],4]})(),{animate:false})};
  /* même jour, mêmes lieux : la carte garde la vue choisie par la personne */
  const key=[id,mapAll||d.date,tab==='prog'&&!wideScreen.matches,...target.map(near5),T.lat,d.city].join();if(key!==mapKey){mapKey=key;mapBorn=performance.now();fit(first)}
  if(!target.length&&!placed(baseOf(d)||T))pointOf(d).then(c=>{if(c&&map===m){save();fit();document.querySelector('.lost:is([data-a=where],[data-a=daycity])')?.remove()}}).catch(()=>{});
@@ -87,16 +94,16 @@ function drawMap(d,cur=-1){
   everywhere.forEach(x=>L.circleMarker(at(x),{radius:6,color:'#fff',weight:2,fillColor:'#7f8f80',fillOpacity:1}).bindTooltip(esc(x.name)).addTo(over));
   if(!noTiles&&!placing)notice('Aucune étape de ce jour n’est placée. Les points gris sont les autres jours.');
  }
- /* rues réelles à pied quand elles sont connues, lignes de transport à leur couleur, sinon pointillés.
-    Les lignes de transport passent toujours sous les autres tracés, quel que soit l'ordre de la journée. */
+ /* rues réelles à pied quand elles sont connues, lignes de transport à leur couleur, sinon pointillés (voir traits.js) */
  const legs=L.layerGroup().addTo(over);
- drawLegs=()=>{if(map!==m)return;legs.clearLayers();ways=[];let nth=0;const under=[],upper=[],put_=(l,p,o)=>l.push([L.polyline(p,o),nth]),flow=(l,p,o)=>{if(!lessMotion.matches)put_(l,p,{color:'#fff',weight:2.5,opacity:.85,dashArray:'1 14',interactive:false,className:'flow',...o})};for(const{day,c:c0}of groups){const l=nearby([origin(day),...day.steps].filter(x=>x&&placed(x)));l.slice(1).forEach((b,i)=>{nth=i;const a=l[i],x=leg(a,b),g=x?.geo,k=mapAll?'':legState(day,day.steps.indexOf(b)),c=k==='done'?doneColor():k==='go'?'#1fa971':c0,pk=mapAll?-1:pickOf(day),dim=pk>=0&&day.steps.indexOf(b)!==pk?.28:1;
-  if(x?.legs?.every(y=>y.way?.length>1)){ways.push(...x.legs.map(y=>y.way));for(const y of x.legs){const foot=y.mode==='walking';if(!foot)put_(under,y.way,{color:haloColor(),weight:8,opacity:.95*dim,interactive:false});put_(foot?upper:under,y.way,foot?{color:c,weight:4,opacity:dim,dashArray:'1 8',interactive:false,className:k==='go'?'flow':''}:{color:k==='done'?c:lineColor(y),weight:4.5,opacity:dim});if(!foot&&k==='go')flow(under,y.way,{opacity:.85*dim})}return}
-  const way=g?[at(a),...g,at(b)]:[at(a),at(b)];ways.push(way);
-  put_(upper,way,{color:haloColor(),weight:g?9:8,opacity:(g?.95:.7)*dim,interactive:false});put_(upper,way,{color:c,weight:g?5:4,opacity:dim,dashArray:g?null:'1 9',interactive:false,className:!g&&k==='go'?'flow':''});if(g&&k==='go')flow(upper,way,{opacity:.85*dim})});nth=l.length-1;
-  /* retour à l'hôtel : même tracé, en tirets et plus léger */
-  const w=!mapAll&&homeOf(day);if(!w||w.listed)continue;const x=w.leg,line=(p,color,l=upper)=>put_(l,p,{color,weight:4,opacity:.8,dashArray:'9 9',interactive:false,className:'homeway'});
-  if(x.legs?.every(y=>y.way?.length>1))for(const y of x.legs)y.mode==='walking'?line(y.way,homeColor()):line(y.way,lineColor(y),under);else line([at(w.from),...(x.geo||[]),at(w.to)],homeColor())}[...under,...upper].forEach(([l,i])=>{l.addTo(legs);drawIn(l,i)});placePics()};
+ drawLegs=()=>{if(map!==m)return;legs.clearLayers();ways=[];const list=[],quiet_=darkMap.matches?'#5b6d61':'#b3bfaf',plain=mapAll;
+  for(const{day,c:c0}of groups){const l=nearby([origin(day),...day.steps].filter(x=>x&&placed(x))),pk=mapAll?-1:pickOf(day);
+   const add_=(x,a,b,n,o)=>{if(x?.legs?.every(y=>y.way?.length>1))for(const y of x.legs){const ride=y.mode!=='walking';list.push({way:y.way,ride,name:ride?lineName(y):'',n,plain,...o,color:o.color||(ride?lineShade(y):o.base)})}
+    else list.push({way:[at(a),...(x?.geo||[]),at(b)],guess:!x?.geo,ride:false,n,plain,...o,color:o.color||o.base})};
+   l.slice(1).forEach((b,i)=>{const a=l[i],j=day.steps.indexOf(b),k=mapAll?'':legState(day,j),on=pk>=0?j===pk:k!=='done';add_(leg(a,b),a,b,i,{on,go:k==='go'&&on,base:k==='go'?'#1fa971':c0,color:on?'':pk>=0?quiet_:doneColor()})});
+   /* retour à l'hôtel : seulement une fois arrivé à la dernière étape */
+   const w=!mapAll&&pk<0&&lastLeg(day)&&homeOf(day);if(w&&!w.listed)add_(w.leg,w.from,w.to,l.length-1,{on:true,home:true,base:c0})}
+  ways.push(...list.map(t=>t.way));drawTraits(legs,list);placePics()};
 
  if(towns.length){const l=towns.filter((x,i)=>!i||x.city!==towns[i-1].city);if(l.length>1)L.polyline(l.map(at),{color:homeColor(),weight:3,opacity:.55,dashArray:'2 8',interactive:false}).addTo(over);l.forEach(x=>L.marker(at(x),{interactive:false,icon:L.divIcon({className:'town',html:`<b>${esc(x.city)}</b>`,iconSize:[0,0]})}).addTo(over))}
  const pop={minWidth:230,maxWidth:280,autoPanPaddingTopLeft:room().paddingTopLeft,autoPanPaddingBottomRight:room().paddingBottomRight};

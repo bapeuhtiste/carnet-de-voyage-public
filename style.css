@@ -291,7 +291,7 @@ dl{margin:14px 0}dl div{display:flex;gap:14px;border-top:1px solid var(--line);p
 /* Carte */
 .popin .bub,.popin .pin{animation:pop .45s ease-out backwards;animation-delay:var(--d)}
 .tracein{animation:sketch .3s linear backwards;animation-delay:var(--d)}.fadein{animation:arrive0 .3s linear backwards;animation-delay:var(--d)}@keyframes arrive0{from{opacity:0}}
-.flow{animation:march 4.500s linear infinite}
+.flow{animation:march 4.500s linear infinite}.beat{animation:beat 1.5s ease-in-out infinite}@keyframes beat{50%{opacity:.25}}
 .pinbox .go+.bub:before{content:'';position:absolute;inset:2px;border-radius:50%;background:var(--go);animation:ring 2.400s ease-out infinite;z-index:-1}
 .pick{animation:rise .3s ease-out}.enter .panel .lead{animation:rise .3s ease-out backwards;animation-delay:calc(0ms - var(--age,0ms))}
 /* Voyage, Outils, Mes voyages */
@@ -317,3 +317,5 @@ dialog::backdrop{opacity:0;transition:opacity .25s,display .25s allow-discrete,o
 .pinbox .pin.st,.pinbox .pin.st.alone{background:var(--td);color:#fff}.pinbox .bub .thumb{border:3.5px solid var(--tc);box-shadow:0 0 0 2px var(--halo),0 4px 12px #0004;background-origin:border-box}.pinbox .bub u{background:var(--td);color:#fff}
 .pinbox :is(.sel,.go,.here)+.bub b{background:var(--td);color:#fff}.pinbox .go+.bub:before{background:var(--tc)}
 .pinbox .pin.st.done,.pinbox .pin.st.done+.bub u{background:var(--done);color:var(--ink)}.pinbox .st.done:not(.sel)+.bub .thumb{border-color:var(--done)}.pinbox .st.done+.bub b{background:var(--done);color:var(--ink)}
+/* carte : le nom de chaque ligne de transport, posé sur son tracé */
+.linetag b{position:absolute;transform:translate(-50%,-50%);max-width:172px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 10px;border-radius:12px;font:700 13px/16px Gabarito,system-ui,sans-serif;box-shadow:0 0 0 2.5px var(--halo),0 2px 8px #0003}
