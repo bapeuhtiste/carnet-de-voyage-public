@@ -53,7 +53,6 @@ function lunchBox(d){
 }
 const wishActions={
  wish:(b,v)=>wishSheet(+v),
- newwish:()=>stepForm(T.days.find(x=>x.date===sel)||T.days[0],null,true),
  editwish:(b,v)=>{S.close();stepForm(T.days.find(x=>x.date===sel)||T.days[0],wishes()[+v],true)},
  placewish:(b,v)=>placeWish(+v,b.dataset.d),
  delwish:(b,v)=>{const undo=undoAll(),[w]=T.wishes.splice(+v,1);S.close();save();render();toast(`« ${w.name} » retiré.`,undo)},

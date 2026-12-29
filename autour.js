@@ -29,7 +29,7 @@ function nearMap(){
 }
 /* partie de la carte que rien ne couvre */
 function nearRoom(){
- const q=$('#nearmap').getBoundingClientRect(),t=$('.ntop').getBoundingClientRect(),c=around.kind&&$('#found').getBoundingClientRect();
+ const q=$('#nearmap').getBoundingClientRect(),t=$('.ntop').getBoundingClientRect(),bar=$('.abar'),c=around.kind&&(bar?.offsetParent?$('.ncred'):$('#found')).getBoundingClientRect();
  let top=t.bottom-q.top,low=c&&c.height?c.top-q.top:q.height;if(around.kind==null){const k=$('.nkinds').getBoundingClientRect();top=$('.nhead').getBoundingClientRect().bottom-q.top;low=k.top-q.top}
  if(low-top<110)low=Math.min(q.height,top+110);return{top,low,w:q.width,h:q.height};
 }
@@ -60,7 +60,7 @@ function nearPick(i,quiet_){
 }
 /* le lieu choisi reste visible : la carte ne bouge que s'il est caché */
 function nearShow(){
- const p=nearPins[nearAt];if(!p||!nearM)return;const r=nearRoom(),q=nearM.latLngToContainerPoint(p.getLatLng()),off=(v,lo,hi)=>v<lo?v-lo:v>hi?v-hi:0,dx=off(q.x,50,r.w-50),dy=off(q.y,r.top+30,r.low-66);
+ const p=nearPins[nearAt];if(!p||!nearM)return;const r=nearRoom(),side=$('.ajout')?84:50,q=nearM.latLngToContainerPoint(p.getLatLng()),off=(v,lo,hi)=>v<lo?v-lo:v>hi?v-hi:0,dx=off(q.x,side,r.w-side),dy=off(q.y,r.top+30,r.low-66);
  if(dx||dy)nearM.panBy([dx,dy],{animate:!lessMotion.matches,duration:.3});
 }
 /* glisser les cartes choisit le lieu du milieu */
