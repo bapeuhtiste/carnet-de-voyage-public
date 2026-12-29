@@ -28,7 +28,7 @@ const ideaBox=(d=curDay())=>{const b=baseOf(d);return b||T.country||placed(T)?`<
 const ideaActions={
  ideas:async()=>{
   const d=curDay(),town=baseOf(d)?.name,me=ideas={d,trip:T,l:[]},alive=()=>ideas===me&&S.open&&T===me.trip,put=h=>{const b=$('#ideas');if(b)b.innerHTML=h};
-  S.innerHTML=`<h2 tabindex="-1" autofocus>Idées de visite${town?` : ${esc(town)}`:''}</h2><p>«\u00a0Ajouter\u00a0» met le lieu au ${fr(d.date)}. «\u00a0Garder\u00a0» le met dans tes envies.</p><div id="ideas" role="status"><p>Recherche…</p></div><button class="ghost" data-a="close">Fermer</button>`;if(!S.open)S.showModal();S.scrollTop=0;
+  S.innerHTML=`<h2 tabindex="-1" autofocus>Idées de visite${town?` : ${esc(town)}`:''}</h2><p>«\u00a0Ajouter\u00a0» met le lieu au ${fr(d.date)}. «\u00a0Garder\u00a0» le met dans tes envies.</p><div id="ideas" role="status">${waitM('Recherche…')}</div><button class="ghost" data-a="close">Fermer</button>`;if(!S.open)S.showModal();S.scrollTop=0;
   try{
    const known=placed(baseOf(d)||T),p=await pointOf(d);if(!alive())return;if(!p)return put('<p>Ville introuvable. Vérifie son nom dans « Gérer ce voyage ».</p>');if(!known)save();
    const l=await sights(p);if(!alive())return;me.l=l;

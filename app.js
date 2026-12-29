@@ -154,14 +154,14 @@ function suggest(input,geo){
   /* deux adresses écrites pareil : la distance les départage */
   const m=near(r)&&txt.filter(x=>x===txt[i]).length>1?km(c,r):0;b.textContent=txt[i]+(m?`, à ${m<1?Math.round(m*10)*100+' m':m.toFixed(1).replace('.0','').replace('.',',')+' km'} du centre`:'');b.onclick=()=>pick(r);box.append(b)})};
  /* jamais de silence : attente, rien trouvé ou service en panne sont dits */
- const say=(t,q)=>{box.innerHTML=`<p>${t}</p>`;if(q)other(q)};
- const other=q=>{const b=document.createElement('button'),me=n;b.type='button';b.textContent="Chercher avec un autre service";b.onclick=async()=>{say('Recherche…');try{const l=await nominatim(kind==='place'&&near_()?q+', '+near_():kind==='city'&&T?.country&&!field('mode')?q+', '+T.country:q);if(me!==n)return;l.length?show(l):say(NONE)}catch{if(me===n)say('Recherche impossible pour le moment. Tu peux enregistrer quand même et placer le lieu plus tard sur la carte.')}};box.append(b)};
+ const say=(t,q)=>{box.innerHTML=t[0]==='<'?t:`<p>${t}</p>`;if(q)other(q)};
+ const other=q=>{const b=document.createElement('button'),me=n;b.type='button';b.textContent="Chercher avec un autre service";b.onclick=async()=>{say(waitM('Recherche…',1));try{const l=await nominatim(kind==='place'&&near_()?q+', '+near_():kind==='city'&&T?.country&&!field('mode')?q+', '+T.country:q);if(me!==n)return;l.length?show(l):say(NONE)}catch{if(me===n)say('Recherche impossible pour le moment. Tu peux enregistrer quand même et placer le lieu plus tard sur la carte.')}};box.append(b)};
  const NONE=kind==='city'?'Aucun résultat. Vérifie l’orthographe.':'Rien trouvé. Vérifie l’orthographe, ou enregistre ce nom tel quel.';
  input.onfocus=()=>{if(kind==='air'&&input.name==='to'&&!input.value)show(airports(field('city')?.value||near_()))};
  input.oninput=()=>{delete geo[input.name];clearTimeout(timer);box.innerHTML='';const q=input.value.trim(),me=++n;
   if(kind==='air'){const found=airports(q);if(found.length)return show(found)}
   if(q.length<3)return;
-  timer=setTimeout(async()=>{const wait=setTimeout(()=>{if(me===n)say('Recherche…')},900);
+  timer=setTimeout(async()=>{const wait=setTimeout(()=>{if(me===n)say(waitM('Recherche…',1))},900);
    try{const w=kind==='place'?near_():'',more=kind==='city'?'&layer='+(inCountry()?'country':'city'):kind==='air'?'&osm_tag=aeroway:aerodrome':'';const alt=kind==='place'||kind==='addr'?{q,near:nearAt()}:{};let r=await photon(w?q+' '+w:q,more,alt);if(kind==='city'&&T?.cc&&T.country&&!field('mode')&&r.some(x=>x.cc===T.cc))r=r.filter(x=>x.cc===T.cc);
     /* excursion hors de la ville : même nom, sans la ville */
     if(!r.length&&me===n&&w)r=await photon(q,'',alt);

@@ -382,3 +382,13 @@ html{-webkit-tap-highlight-color:transparent}:where(button,a,summary):active{opa
 /* fiche sans photo : un bandeau suffit */
 @media(max-width:899px){#sheet>.cover+.round+.inner{transition:margin-top .3s ease-out}#sheet>.cover.nopic{padding-top:calc(var(--top) + 36px)}#sheet>.cover.nopic+.round+.inner{margin-top:calc(var(--top) + 128px - 100vh);margin-top:calc(var(--top) + 128px - 100dvh)}}
 @media(max-width:360px){.stepper{flex-wrap:wrap}.field .stepper input:not([type=radio]){min-width:110px}}
+/* gestes de la marque (gestes.js) */
+.attente{display:grid;justify-items:center;gap:6px;padding:26px 0 22px;color:var(--mute);text-align:center}.attente svg{width:72px;height:72px;stroke-linecap:round;stroke-linejoin:round;--sol:var(--panel);overflow:visible}.attente p,.sugg .attente p{margin:0;padding:0}.attente.petite{display:flex;align-items:center;gap:10px;padding:9px 16px}.attente.petite svg{width:30px;height:30px;flex:none}.waywait .attente{padding:8px 0}.waywait .attente svg{--sol:var(--soft)}.homepage .attente svg{--sol:var(--bg)}
+#ouverture,#belle{position:fixed;inset:0;z-index:3000}#ouverture>i{position:absolute;inset:0;background:var(--bg)}#ouverture svg{position:absolute;inset:0;width:100%;height:100%}#ouverture svg,#belle svg{fill:var(--ink);stroke-linecap:round;stroke-linejoin:round;font-family:Gabarito,system-ui,sans-serif}#nav.pose [data-v=jour] svg{opacity:0}
+#belle{display:grid;place-items:center;background:var(--bg);animation:arrive0 .3s;transition:opacity .35s;cursor:pointer}#belle svg{width:min(100vw,440px);max-height:86vh;overflow:visible}#belle.part{opacity:0;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+.avance>.now{animation:trace .65s cubic-bezier(.4,0,.3,1) backwards}.avance>.pastrow .dot,.avance>.now .walker{animation:pop .5s ease-out backwards}.avance>.now .walker{animation-delay:.3s}
+.avance>:is(.go,.here) .dot{animation:onde .9s ease-out .6s backwards}@keyframes onde{from{scale:1;box-shadow:0 0 0 0 var(--go)}25%{scale:1.28}60%{scale:.96}to{scale:1;box-shadow:0 0 0 24px transparent}}
+.avance>:is(.go,.here) .stop{transform-origin:0 50%;animation:eveil .7s cubic-bezier(.3,1.5,.5,1) .6s backwards}@keyframes eveil{from{scale:.88;opacity:.6}}
+.avance>:is(.go,.here) .thumb{animation:fremit .7s ease-out .75s}@keyframes fremit{25%{rotate:-9deg}50%{rotate:7deg}75%{rotate:-3deg}}
+}

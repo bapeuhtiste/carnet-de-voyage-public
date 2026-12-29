@@ -53,7 +53,7 @@ function proposals(d){
 let plan=null;
 async function orderDay(d){
  const me=plan={d,trip:T,was:JSON.stringify(d.steps)},alive=()=>plan===me&&S.open&&T===me.trip;run++;
- S.innerHTML='<h2 tabindex="-1" autofocus>Quel ordre préfères-tu ?</h2><p role="status">Calcul…</p>';S.showModal();
+ S.innerHTML=`<h2 tabindex="-1" autofocus>Quel ordre préfères-tu ?</h2><div role="status">${waitM('Calcul…')}</div>`;S.showModal();
  if(d.steps.some(s=>hoursOf(s)?.h))await loadHours().catch(()=>{});
  const names=l=>l.map(x=>`« ${esc(x)} »`).join(', '),line=l=>[origin(d),...l].filter(x=>x&&placed(x));
  const guess=l=>line(l).some((x,i,a)=>i&&linked(a[i-1],x)&&km(a[i-1],x)>.03&&!leg(a[i-1],x).sure);

@@ -184,7 +184,7 @@ function aroundSheet(){
 }
 function setFound(html){around.html=html;const b=$('#found');if(b)b.innerHTML=html}
 async function look(kind){
- const a=around,me=++search;a.kind=kind;a.html='<p>Recherche…</p>';aroundSheet();
+ const a=around,me=++search;a.kind=kind;a.html=waitM('Recherche…');aroundSheet();
  const label=KINDS[kind][0],la=(+a.lat).toFixed(3),ln=(+a.lng).toFixed(3); /* position arrondie à 100 m environ */
  try{const{l,poor}=await nearbyPlaces(kind,la,ln);
   if(l.some(x=>x.g.opening_hours))await loadHours().catch(()=>{});if(me!==search||around!==a)return;

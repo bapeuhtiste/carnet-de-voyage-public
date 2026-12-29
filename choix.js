@@ -79,7 +79,7 @@ async function loadWays(me){
 const shownWay=me=>me.list?.find(x=>wayId(x)===me.sel)||leg(me.a,me.b);
 function paintWay(){
  const me=wayView,{d,a,b,i,list,state}=me,l=shownWay(me),now=leg(a,b),same_=wayId(l)===wayId(now),k=list?list.findIndex(x=>wayId(x)===wayId(l)):-1,focus=S.contains(document.activeElement)&&document.activeElement.dataset?.a==='tryway';
- const pick=list?.length>1?wayCards(list,k):state==='wait'?'<p class="waywait"><small>Je cherche les autres trajets…</small></p>':'';
+ const pick=list?.length>1?wayCards(list,k):state==='wait'?`<div class="waywait">${waitM('Je cherche les autres trajets…')}</div>`:'';
  const note=state==='off'?'Sans connexion, je ne peux pas chercher d’autres trajets.':state==='bad'?'Les autres trajets ne répondent pas pour l’instant.':state==='ok'&&list.length<2?'Pas d’autre trajet intéressant ici.':'';
  $('#wayview').innerHTML=`<h2 tabindex="-1" autofocus>${esc(b.name)}</h2><p class="rsum"><b>${l.sure?'':'Environ '}${l.sure?cap(travelText(l)):travelText(l).replace(/^environ /i,'')}</b>${changes(l)?', '+changes(l):''}<small>Depuis « ${esc(a.name)} ». ${i>=0?routeTimes(d,i,l):''}</small></p>
  ${pick}${note?`<p><small>${note}</small></p>`:''}${state==='bad'?'<button data-a="moreways">Réessayer</button>':''}

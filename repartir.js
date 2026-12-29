@@ -74,7 +74,7 @@ function smallMap(lines,s){
 }
 const visitsOf=l=>l.filter(s=>typeOf(s)!=='move');
 async function nextMove(){
- const me=mover;S.innerHTML='<div id="moving"><h2 tabindex="-1" autofocus>Mieux répartir</h2><p role="status">Je vérifie les trajets…</p></div>';if(!S.open)S.showModal();S.scrollTop=0;
+ const me=mover;S.innerHTML=`<div id="moving"><h2 tabindex="-1" autofocus>Mieux répartir</h2><div role="status">${waitM('Je vérifie les trajets…')}</div></div>`;if(!S.open)S.showModal();S.scrollTop=0;
  const m=seekDays();if(!m.list.length)await m.ready;if(mover!==me||!S.open||!$('#moving'))return;const c=me.now=m.list[0];
  if(!c)return endMoves();
  const l=c.by&&leg(c.by,c.s),near=c.by?km(c.by,c.s)<.03?`Ce jour-là, « ${esc(c.by.name)} » est juste à côté.`:l?`Ce jour-là, « ${esc(c.by.name)} » est à ${mins(l.min)} ${HOW[l.mode]}.`:'':'',n=me.done.length+me.no+1;
