@@ -41,6 +41,7 @@ function addMap(){
 function addMarks(){
  if(!nearM||!addPins)return;addPins.clearLayers();const d=addDay(),bed=bedPoint(d);let n=0;
  const pin=(p,html,name)=>L.marker(at(p),{icon:L.divIcon({className:'npin mine_',html:`<i>${html}</i><b>${esc(name)}</b>`,iconSize:[30,30]}),interactive:false,keyboard:false}).addTo(addPins);
+ {const way_=d.steps.filter(s=>placed(s)&&typeOf(s)!=='move'&&!sleeps(s));if(way_.length>1)L.polyline(way_.map(at),{color:darkMap.matches?'#dfe9da':'#1b2a1c',weight:4,opacity:.4,dashArray:'1 9',lineCap:'round',interactive:false}).addTo(addPins)}
  if(bed)pin(bed,ic('bed',16),bed.name);
  for(const s of d.steps)if(typeOf(s)!=='move'&&!sleeps(s)){n++;if(placed(s))pin(s,n,s.name)}
 }
@@ -50,7 +51,17 @@ function addFit(){
  const o={paddingTopLeft:[66,r.top+26],paddingBottomRight:[66,Math.max(20,r.h-r.low+46)],maxZoom:15.5,animate:false},box=q=>L.latLngBounds(q.map(at));
  nearM.fitBounds(box(pts),o);if(nearM.getZoom()<12.5&&pts.length>1)nearM.fitBounds(box([l[0]||pts[0]]),{...o,maxZoom:14});
 }
-/* idées d'un filtre : Wikipédia pour les visites, OpenStreetMap pour manger ; les plus proches de la journée d'abord */
+/* une idée posée sur le trajet à pied entre deux étapes qui se suivent : le détour, en minutes de marche */
+const WAY_MAX=10;
+function onWay(d,x){
+ if(adding?.wish||!placed(x))return null;const l=d.steps,from=d.date===today_()?pastCount(d):0;let best=null;
+ for(let i=Math.max(1,from);i<l.length;i++){const a=l[i-1],b=l[i];if(!placed(a)||!placed(b)||[a,b].some(s=>typeOf(s)==='move'||sleeps(s))||leg(a,b)?.mode!=='walk')continue;
+  const more=(km(a,x)+km(x,b)-km(a,b))*1.3*13;if(more<=WAY_MAX&&(!best||more<best.more))best={a,b,more}}
+ return best;
+}
+/* les numéros sont ceux des étapes dessinées sur la carte */
+const wayText=w=>{const l=addDay().steps.filter(s=>typeOf(s)!=='move'&&!sleeps(s)),n=l.indexOf(w.a)+1;return`${w.more<1.5?'Sur ton chemin':`${mins(Math.round(w.more))} de détour`}, entre les étapes ${n} et ${n+1}`};
+/* idées d'un filtre : Wikipédia pour les visites, OpenStreetMap pour manger ; d'abord ce qui est sur le chemin, puis le plus proche de la journée */
 async function addLoad(k,from){
  const a=adding,me=++addRun,alive=()=>me===addRun&&adding===a&&a.trip===id&&!!T&&S.open&&!!$('.ajout'),d=addDay();
  a.kind=k;a.list=[];a.found=false;a.pin=false;a.at=null;$('.ajout').classList.remove('aiming');$('.nhere').hidden=true;
@@ -68,7 +79,7 @@ async function addLoad(k,from){
    const ks=k==='tout'?likesOf():[k];l=(ks.length?await themed(p,ks,alive):await sights(p)).map(x=>({...x,name:x.n,sort:x.k?LIKES[x.k][0]:'',about:x.d,photo:x.u?{u:x.u}:null,g:{name:x.n,wp:'fr:'+x.t},wiki:wikiPage(x)}));if(!alive())return;l.forEach(x=>x.step=()=>({...ideaStep(x),...(x.photo?.by?{photo:x.photo}:{})}));
   }
   l=l.filter(x=>!T.days.some(y=>y.steps.some(s=>sameSpot(x,s)))&&!(a.wish&&wishes().some(w=>sameSpot(x,w))));
-  if(!from)l=l.map((x,i)=>({x,i,n:nearStep(d,x)})).sort((p,q)=>!p.n-!q.n||(p.n&&q.n?p.n.km-q.n.km:0)||p.i-q.i).map(x=>x.x);
+  if(!from)l=l.map((x,i)=>({x,i,w:onWay(d,x),n:nearStep(d,x)})).sort((p,q)=>!p.w-!q.w||(p.w&&q.w?p.w.more-q.w.more:0)||!p.n-!q.n||(p.n&&q.n?p.n.km-q.n.km:0)||p.i-q.i).map(x=>x.x);
   a.list=l.slice(0,24);if(!a.list.length){addPaint();return addSay('<p>Rien trouvé ici. Essaie un autre filtre, ou écris ton lieu en haut.</p>')}
   addCards();addFit();
  }catch(e){console.warn('ajout',e);if(alive()){addPaint();addSay(`<p>Les idées sont indisponibles pour le moment. Tu peux quand même écrire ton lieu en haut.</p><button data-a="addkind" data-v="${k}">Réessayer</button>`)}}
@@ -76,10 +87,10 @@ async function addLoad(k,from){
 const addSay=h=>{const b=$('#found');b.innerHTML=`<div class="nsay">${h}</div>${addMine()}`;b.classList.remove('vaste');addFit()};
 const addMine=()=>`<button class="wide amine" data-a="addown">${ic('edit',20)} Écrire mon étape moi-même</button>`;
 function addCard(x,i){
- const d=addDay(),n=adding.wish?null:nearStep(d,x),t=typeOf(x.step()),where=n?nearText(n):'',more=!!$('#found').classList.contains('vaste');
- return`<div class="found" data-i="${i}"><span class="thumb ${t}" ${x.photo?.u?`data-p="${esc(x.photo.u)}"`:''}>${ic(TYPES[t][2])}</span><div class="atxt"><b>${esc(x.name)}</b><small>${x.sort?`<i class="k ${t}">${esc(x.sort)}</i>${where?', ':''}`:''}${esc(where||(x.sort?'':x.label||''))}</small>${x.about?`<p class="about">${esc(x.about)}</p>`:''}</div><div class="row">${addButton(x,i)}<button data-a="nearmore" aria-expanded="${more}">${more?'Réduire':'Détails'}</button><button class="aplus" data-a="addmore" data-v="${i}">Choisir l’heure, ajouter une note</button>${x.wiki?`<a class="btn aplus" target="_blank" rel="noopener" href="${esc(x.wiki)}">En savoir plus</a>`:''}<a class="btn aplus" target="_blank" rel="noopener" href="${esc(plansPage(x))}">Plans</a></div></div>`;
+ const d=addDay(),w=onWay(d,x),n=adding.wish?null:nearStep(d,x),t=typeOf(x.step()),where=w?wayText(w):n?nearText(n):'',more=!!$('#found').classList.contains('vaste');
+ return`<div class="found" data-i="${i}"><span class="thumb ${t}" ${x.photo?.u?`data-p="${esc(x.photo.u)}"`:''}>${ic(TYPES[t][2])}</span><div class="atxt"><b>${esc(x.name)}</b><small>${x.sort?`<i class="k ${t}">${esc(x.sort)}</i>${where?w?'. ':', ':''}`:''}${esc(where||(x.sort?'':x.label||''))}</small>${x.about?`<p class="about">${esc(x.about)}</p>`:''}</div><div class="row">${addButton(x,i)}<button data-a="nearmore" aria-expanded="${more}">${more?'Réduire':'Détails'}</button><button class="aplus" data-a="addmore" data-v="${i}">Choisir l’heure, ajouter une note</button>${x.wiki?`<a class="btn aplus" target="_blank" rel="noopener" href="${esc(x.wiki)}">En savoir plus</a>`:''}<a class="btn aplus" target="_blank" rel="noopener" href="${esc(plansPage(x))}">Plans</a></div></div>`;
 }
-const addButton=(x,i)=>x.done?`<p class="planned">${ic('check',20)} <span>${esc(x.done)}</span></p>`:`<button class="add big" data-a="addit" data-v="${i}" aria-label="${esc(addTo()+' : '+x.name)}">${ic('more',20)}<span>${addTo()}</span></button>`;
+const addButton=(x,i)=>x.done?`<p class="planned">${ic('check',20)} <span>${esc(x.done)}</span></p>`:`<button class="add big" data-a="addit" data-v="${i}" aria-label="${esc(addTo()+' : '+x.name)}">${ic('more',20)}<span>${addTo(innerWidth<700)}</span></button>`;
 function addCards(keep){
  const b=$('#found'),a=adding,was=keep?nearAt:0;b.innerHTML=`<div class="ncards">${a.list.map(addCard).join('')}</div>${addMine()}<p class="fine"><small>${addFood(a.kind)?'Lieux : © OpenStreetMap, à vérifier sur place.':a.found?'':'Textes : Wikipédia (CC BY-SA). Photos : Wikipédia et Wikimedia Commons.'}</small></p>`;
  photos();addPaint(Math.max(0,was));if(!a.found)addPhotos();
@@ -115,7 +126,7 @@ function addPinCard(fresh){
 const addSpot=()=>{const r=nearRoom(),c=nearM.containerPointToLatLng([r.w/2,(r.top+r.low)/2]);return{lat:+c.lat.toFixed(5),lng:+c.lng.toFixed(5)}};
 /* ajoute vraiment ; la fenêtre reste ouverte pour en ajouter d'autres */
 function addPut(o){
- const a=adding,undo=undoAll(),d=addDay();if(a.wish)(T.wishes??=[]).push(wishFields(o));else{relabel(d);insert(d.steps,o);relabel(d);sel=d.date}
+ const a=adding,undo=undoAll(),d=addDay();if(a.wish)(T.wishes??=[]).push(wishFields(o));else{/* « entre A et B » : il va bien entre les deux */const w=!held(o)&&onWay(d,o);relabel(d);if(w){d.steps.splice(d.steps.indexOf(w.b),0,o)}else insert(d.steps,o);relabel(d);sel=d.date}
  a.changed=true;save();addMarks();toast(a.wish?`« ${o.name} » est dans tes envies.`:`« ${o.name} » ajouté au ${shortDay(d.date)}.`,()=>{undo();if(adding===a&&S.open&&$('.ajout')){a.list.forEach(x=>{if(x.name===o.name)delete x.done});addMarks();if(!a.pin&&a.list.length)addCards(true)}});
 }
 /* la fiche complète : nom, type, heure, note, réservation */

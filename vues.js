@@ -145,7 +145,7 @@ const backPart=()=>`<button class="plain backto" data-a="part" data-v="">${ic('b
 function renderTrip(d){
  const kept=$('.c-days')&&rollTop(),open=['.manage'].filter(q=>$(q)?.open),n=Math.round((day_(T.days[0].date)-day_(sim))/864e5),past=T.days.at(-1).date<sim;
  V.innerHTML=`${sampleBar()}<div class="voyage" data-part="${part}">
- <section class="c-days"><div class="head"><small>${past?'Voyage terminé':n>0?n===1?'Départ demain':`Départ dans ${n} jours`:'En ce moment'}</small><button class="plain" data-a="${guest()?'tryleave':'home'}">${guest()?'Quitter l’essai':'Mes voyages'}</button></div>
+ <section class="c-days"><div class="head"><small>${past?'Voyage terminé':n>0?n===1?'Départ demain':`Départ dans ${n} jours`:'En ce moment'}</small><span><button class="plain" data-a="${guest()?'tryleave':'home'}">${guest()?'Quitter l’essai':'Mes voyages'}</button>${T.days.some(x=>x.steps.length)||wishes().length?`<button class="round seekbtn" data-a="seek" aria-label="Chercher dans le voyage">${ic('find',21)}</button>`:''}</span></div>
   <h1 class="${sized(T.name)}">${esc(T.name)}, ${key_('out',days_(T.days.length))}.</h1>${newsBox()}<div id="movebox"></div><div class="dlist">${T.days.map(dayRow).join('')}</div>
   <div class="parts"><button class="go_" data-a="part" data-v="envies">Envies</button><button class="go_" data-a="part" data-v="infos">Infos</button><button class="more_" data-a="addday" aria-label="Ajouter un jour">${ic('more')}</button></div></section>
  <section class="c-prep"><div class="p-envies">${backPart()}${wishBox()}${ideaBox()}</div><div class="p-infos">${backPart()}${infosBox()}</div></section></div>`;

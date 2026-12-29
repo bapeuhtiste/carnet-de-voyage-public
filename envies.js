@@ -1,7 +1,7 @@
 /* Liste d'envies (lieux gardés sans jour) et pause déjeuner. Utilise T, leg, schedule, form… des autres fichiers. */
 const wishes=()=>T.wishes||[];
 /* pour annuler : remet les jours et les envies ensemble */
-const undoAll=()=>{const a=structuredClone(T.days),w=structuredClone(T.wishes);return()=>{T.days=a;if(w)T.wishes=w;else delete T.wishes;save();render()}};
+const undoAll=()=>{const a=structuredClone(T.days),w=structuredClone(T.wishes),k=id;return()=>{if(id!==k)return;T.days=a;if(w)T.wishes=w;else delete T.wishes;save();render()}};
 const wishFields=o=>{for(const k of['time','meal','auto'])delete o[k];return o};
 /* étape du jour la plus proche d'une envie, à un quart d'heure à pied environ */
 function nearStep(d,w){

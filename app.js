@@ -269,7 +269,7 @@ const guessCat=n=>CAT_WORDS.find(([,r])=>r.test(norm(n)))?.[0]||'Visite';
 function stepForm(d,s,wish=false,pre=null){
  const when_=['time','À quel moment ?',s?.time||'','when'],stay_=['duration','Combien de temps sur place ?',s||{name:'',cat:'Visite'},'stay'];
  form(s?wish?'Modifier l’envie':'Modifier l’étape':wish?'Ajouter une envie':'Ajouter une étape',[['name','Quel lieu ?',s?.name||pre?.name,'place'],{html:'<div id="pick" hidden></div>'},['cat',s?'Quel type ?':'Type',s?.cat||pre?.cat||(pre?.name?guessCat(pre.name):'Visite'),'cats'],['day','Quel jour ?',wish?'envie':fr(d.date),'days'],...(s?[when_,stay_,{more:'Ajouter une note, une réservation…',open:!!(s.tip||s.booking)}]:[{more:'Plus d’options'},when_,stay_]),['tip','Note',s?.tip,'area'],['booking','Billet ou réservation à préparer',s?.booking],['address','Adresse',s?.address||pre?.address,'addr'],['lieu','Intérieur ou extérieur',s?.lieu||'Automatique',['Automatique','Intérieur','Extérieur']]],async(v,geo)=>{
-  const was=s?.time||'';if(s&&!wish)relabel(d);const later_=v.day==='envie',to=T.days.find(x=>fr(x.date)===v.day)||d,from=wish?T.wishes??=[]:d.steps,into=later_?T.wishes??=[]:to.steps;delete v.day;
+  const back=undoAll(),marks=checks(),day0=sel,trip0=id,state0=JSON.stringify([T.days,T.wishes||[]]),was=s?.time||'';if(s&&!wish)relabel(d);const later_=v.day==='envie',to=T.days.find(x=>fr(x.date)===v.day)||d,from=wish?T.wishes??=[]:d.steps,into=later_?T.wishes??=[]:to.steps;delete v.day;
   v.time=v.when==='heure'?cleanTime(v.time):v.when||'';delete v.when;if(s&&v.time===was)v.time=s.time||'';const old=s&&!wish&&resa(d,s),retime=s&&s.time!==v.time&&!!moment(v);
   const moved=!s||s.name!==v.name||(s.address||'')!==v.address,renamed=s&&s.name!==v.name,o=s||{};Object.assign(o,v);if(o.lieu==='Automatique')delete o.lieu;
   delete o.auto;if(renamed){delete o.eat;delete o.about;delete o.photo}if(moved||geo.address){delete o.lat;delete o.lng;Object.assign(o,geo.address)}
@@ -277,7 +277,11 @@ function stepForm(d,s,wish=false,pre=null){
   if(s&&(from!==into||!later_&&retime&&misplaced(from,o)))from.splice(from.indexOf(s),1);
   if(!into.includes(o)){if(later_)into.push(o);else{relabel(to);insert(into,o)}}if(later_)wishFields(o);else{if(!s||retime)askWhen(to,o);relabel(to)}
   if(old&&!later_&&checks().includes(old))recheck(k=>k===old?resa(to,o):k);
-  if(!later_)sel=to.date;save();render();if(later_&&!wish)toast(`« ${o.name} » est dans tes envies.`);
+  if(!later_)sel=to.date;save();render();
+  /* toute modification s'annule, comme un ajout ou une suppression */
+  if(!s||JSON.stringify([T.days,T.wishes||[]])!==state0){toast(later_&&(!wish||!s)?`« ${o.name} » est dans tes envies.`:!s?`« ${o.name} » ajouté au ${shortDay(to.date)}.`:to!==d&&!wish&&!later_?`« ${o.name} » est passé au ${shortDay(to.date)}.`:wish&&!later_?`« ${o.name} » est maintenant au ${shortDay(to.date)}.`:`« ${o.name} » est modifié.`,()=>{if(id!==trip0)return;ls.set('check-'+id,marks);if(T.days.some(x=>x.date===day0))sel=day0;back()});
+   /* on est passé à autre chose : le message ne reste pas devant */
+   const said=$('#toast');N.addEventListener('click',()=>said?.remove(),{once:true})}
   if(moved&&!geo.address){const k=id;busy++;try{await locate(o,to)}finally{busy--}if(k!==id)return;save();render()}
  },s&&!wish?'<button type="button" class="ghost danger" data-a="del">Supprimer l’étape</button>':'');
  S.current={d,s};if(s&&placed(s))pickMap(d,s);if(pre&&placed(pre))fromIdea(d,pre);
