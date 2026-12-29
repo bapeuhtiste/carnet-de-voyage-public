@@ -30,7 +30,7 @@ function dayPhrase(d,named=true){
 const bigBtn=(a,t,v='',c='')=>`<button class="big ${c}" data-a="${a}" data-v="${v}">${t}</button>`;
 function leadOf(d){
  const a=T.days[0].date,z=T.days.at(-1).date,n=Math.round((day_(a)-day_(sim))/864e5),today=d.date===sim,i=today?nextIndex(d):-1,c=today?nowIndex(d):-1,k=T.days.indexOf(d),next=T.days[k+1];
- const when=n>0?n===1?'Départ demain':`Départ dans ${n} jours`:sim>z?'Voyage terminé':'';
+ const when=n>0?n===1?'On part demain':`On part dans ${n} jours`:sim>z?'Voyage terminé':'';
  if(mapAll)return{top:when,h:`${esc(T.name)}, ${key_('out',days_(T.days.length))}.`,go:bigBtn('tab','Voir le programme','voyage')};
  if(i>=0)return{top:c>=0?`<button class="plain nowline" data-a="step" data-v="${c}">En ce moment : <b>${esc(d.steps[c].name)}</b>, ${untilText(d,c)}</button>`:'',h:nextPhrase(d,i),sub:nextWhere(d,i),al:i};
  if(today&&d.steps.length&&timed(d)){const s=d.steps[c];

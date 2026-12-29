@@ -66,7 +66,7 @@ function toolPhrase(){
  const me=myself(),left=todos().filter(x=>!x.past&&!checks().includes(x.k)).length;
  if(me&&folk().length>1&&bills().length){const pay=settle(balances()).filter(x=>x.from===me.uid||x.to===me.uid),n=balances()[me.uid],one=pay.length===1;
   if(n<0)return`Tu dois ${key_('out',cash(-n))}${one?` à ${esc(whoIs(pay[0].to))}`:''}.`;if(n>0)return`${one?`${esc(whoIs(pay[0].from))} te doit`:'On te doit'} ${key_('eat',cash(n))}.`;return`Les comptes ${key_('eat','sont bons')}.`}
- return left?`Encore ${key_('out',few(left,'une chose','choses'))} à préparer.`:`${key_('eat','Tout est prêt')}.`;
+ return left?`Encore ${key_('out',few(left,'une chose','choses'))} ${sim<T.days[0].date?'avant de partir':'à préparer'}.`:`${key_('eat','Tout est prêt')}.`;
 }
 function toolCards(){
  const l=folk(),total=bills().filter(c=>c.kind!=='remb').reduce((n,c)=>n+c.sum.eur,0),cur=convCur(),r=knownRate(cur),todo=todos().filter(x=>!x.past),done=checks(),left=todo.filter(x=>!done.includes(x.k)),on=wideScreen.matches?tool||'depenses':'';
