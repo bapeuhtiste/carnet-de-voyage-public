@@ -537,12 +537,12 @@ html{-webkit-tap-highlight-color:transparent}:where(button,a,summary):active{opa
 @media(min-width:640px) and (min-height:640px){#poster{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 24px;align-items:center}#poster canvas{max-width:270px;height:auto!important;width:270px}.envoi_{grid-column:1/-1}.defile_{margin:0;padding:4px 0}}
 
 /* revue de design : texte agrandi, zones à toucher, alignements de la fiche */
-.stops_>button{min-width:max(23.5%,4.6rem)}.stops_{overflow-x:auto}
+.stops_>button{min-width:4.6rem}.stops_{overflow-x:auto}
 #wk .court{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.suite_{min-height:44px;margin:-8px 0;color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:.2em}#wk p:focus{outline:0}
 .card>:is(.big,.wide){margin-left:9px;margin-right:9px;width:calc(100% - 18px)}.card>.plain{margin-left:9px}
 .card h1 [data-a]{padding:6px 2px;margin:0 -2px}:is(.card,dialog,.legal) small a,.legal a{padding:12px 4px;margin:0 -4px}
 .ajout .leaflet-bar{border:0;border-radius:var(--r2);overflow:hidden;box-shadow:var(--shade)}.ajout .leaflet-bar a{width:44px;height:44px;line-height:44px;background:var(--panel);color:var(--ink);border-color:var(--line)}
 .grp_{margin-top:22px}.grp_ h3{margin:0 0 2px;font-size:var(--f-l)}.p-infos h2+.grp_{margin-top:8px}
 /* fiche sans photo : une fenêtre à sa taille plutôt qu'un grand aplat vide */
-@media(min-width:700px){#sheet:has(>.cover.nopic):has(>.inner){margin:auto;width:min(560px,92vw);height:min(760px,88dvh);border-radius:var(--r5)}#sheet:has(>.inner)>.cover.nopic{position:relative;height:150px;padding:0;align-items:center;justify-content:center}#sheet>.cover.nopic+.round+.inner{margin:-22px auto 0;width:auto;max-width:none}#sheet>.cover.nopic~.croix:not(.coin_){position:absolute;top:16px}#sheet>.cover.nopic~.tiles{position:sticky;left:auto;right:auto;bottom:14px;width:auto;margin:-80px 14px 14px}}
+@media(min-width:700px){#sheet:has(>.cover.nopic):has(>.inner){margin:auto;width:min(560px,92vw);height:fit-content;max-height:min(760px,88dvh);border-radius:var(--r5)}#sheet:has(>.inner)>.cover.nopic{position:relative;height:150px;padding:0;align-items:center;justify-content:center}#sheet>.cover.nopic+.round+.inner{margin:-22px auto 0;width:auto;max-width:none}#sheet>.cover.nopic~.croix:not(.coin_){position:absolute;top:16px}#sheet>.cover.nopic~.tiles{position:sticky;left:auto;right:auto;bottom:14px;width:auto;margin:-80px 14px 14px}}
 .samplebar{flex-wrap:wrap}.samplebar>span:first-child{flex:1 1 7rem;min-width:0}
