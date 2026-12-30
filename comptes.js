@@ -188,7 +188,7 @@ const TOUR=[
 const DEMOS=[0,1,2,3,5];
 /* la question du haut et du bas de page : la même réponse dans les deux */
 const cityAsk=(hint,label)=>`<form class="depart"><input name="ou" aria-label="Où pars-tu ?" placeholder="${hint}" autocomplete="off" enterkeyhint="go" maxlength="60"><button type="button" class="big" data-a="signup">${label}</button></form>`;
-const demoNav=on=>`<span class="nav_" aria-hidden="true">${TABS.map(([k,i,l])=>`<i class="${k===on?'sel':''}">${ic(i,20)}${l}</i>`).join('')}</span>`;
+const demoNav=on=>`<span class="nav_" aria-hidden="true">${TABS.filter(([k])=>k!=='explorer').map(([k,i,l])=>`<i class="${k===on?'sel':''}">${ic(i,20)}${l}</i>`).join('')}</span>`;
 const EXTRAS=[['check','Une liste à préparer','Coche au fur et à mesure.','out'],['sort','Un convertisseur','Le prix dans ta monnaie, avant de sortir ta carte.','in'],['save','Utile sans réseau','Ton programme et tes comptes restent sur ton téléphone.','eat'],['lock','Des voyages chiffrés','Le contenu est chiffré avant l’envoi : dans la base de données, il est illisible. Ajoute un mot de passe si tu veux.','out'],['phone','Toujours sous la main','Rien à télécharger : Mapstep s’ouvre comme une app.','in']];
 /* les cinq points du M sont les cinq étapes de la journée : abscisse et ordonnée sur la grille du logo, type, heure, photo */
 const HALTES=[[5,18,'out','09:30','castelo'],[5,5,'out','11:15','luzia'],[12,12,'eat','12:30','alfama'],[19,5,'in','14:15','aljube'],[19,18,'out','16:00','comercio']],DAY_STOPS=['Castelo','Santa Luzia','Déjeuner à Alfama','Museu do Aljube','Praça do Comércio','Hôtel'];

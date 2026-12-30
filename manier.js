@@ -62,6 +62,7 @@ function stepBack(){
  if(mapAll){mapAll=false;return render()}
  if(onDay()&&pickOf(curDay())>=0)return unpick();
  if(tab==='outils'&&tool&&!wideScreen.matches){if(toolFrom)return outToTrip();tool='';render();return scrollTo(0,0)}
+ if(tab==='explorer'&&xpOpen)return xpActions.xpback();
  if(tab==='voyage'&&part)return viewActions.part(null,'');
  if(!onDay()){part='';tab=dayTab;render();return scrollTo(0,0)}
  home();scrollTo(0,0);

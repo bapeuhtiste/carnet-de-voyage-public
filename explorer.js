@@ -1,0 +1,164 @@
+/* Onglet « Explorer » : une carte, une petite affiche par ville, et des modèles de journées à mettre dans son voyage.
+   Les modèles viennent de modeles.js : seulement des lieux publics, rien d'un voyage réel. */
+ICONS.explore='<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.700 8.300l-2 5.400-5.400 2 2-5.400z"/>';
+let xpMap=null,xpOpen='',xpDay=0,xpSel=0,xpKey='',xpLines=[],xpPins=[],xpStops=[],xpMoved=null,xpHush=0;
+const XPLOOK={corail:['#ff5a4e','#1b2a1c','#fff'],soleil:['#ffc84d','#1b2a1c','#1b2a1c'],vert:['#1fa971','#06291a','#fff'],bleu:['#3863f2','#fff','#fff'],nuit:['#1b2a1c','#fff','#ffc84d']};
+const xpTint=m=>m.look==='nuit'&&darkMap.matches?'#ffc84d':XPLOOK[m.look][0];
+const xpOf=k=>MODELES.find(m=>m.id===k);
+const xpSteps=d=>d.steps.map(([name,cat,lat,lng,time,duration,tip,booking])=>({cat,name,time,lat,lng,duration,...(tip?{tip}:{}),...(booking?{booking}:{})}));
+/* la rue suivie entre deux steps ; tout droit quand on prend un transport */
+const xpWays=d=>d.chemins.map(([p],i)=>({foot:!!p,pts:p?[d.steps[i].slice(2,4),...unpack({points:p,precision:5}),d.steps[i+1].slice(2,4)]:[d.steps[i].slice(2,4),d.steps[i+1].slice(2,4)]}));
+const xpKm=l=>l.reduce((n,d)=>n+d.chemins.reduce((a,c)=>a+c[1],0),0),xpCount=l=>l.reduce((n,d)=>n+d.steps.length,0);
+const xpWalk=l=>{const n=xpKm(l);return`${n<10?n.toFixed(1).replace('.',',').replace(',0',''):Math.round(n)} km à pied`};
+const xpFacts=m=>`${m.days.length>1?m.days.length+' jours, ':''}${xpCount(m.days)} steps, ${xpWalk(m.days)}`;
+/* le tracé seul, dessiné dans un carré */
+function xpTrace(m,size,w=4){
+ const d=m.days.reduce((a,b)=>b.steps.length>a.steps.length?b:a),k=Math.cos(m.lat*Math.PI/180),ways=xpWays(d).map(x=>x.pts.map(([a,b])=>[b*k,-a])),all=ways.flat(),X=all.map(p=>p[0]),Y=all.map(p=>p[1]);
+ const x0=Math.min(...X),y0=Math.min(...Y),dx=Math.max(...X)-x0,dy=Math.max(...Y)-y0,pad=w*1.7,q=(size-2*pad)/Math.max(dx,dy),ox=(size-dx*q)/2,oy=(size-dy*q)/2,pt=p=>[((p[0]-x0)*q+ox).toFixed(1),((p[1]-y0)*q+oy).toFixed(1)];
+ const line=all.map(pt).join(' '),[,,ink]=XPLOOK[m.look],a=pt(all[0]),z=pt(all.at(-1));
+ return`<svg viewBox="0 0 ${size} ${size}" aria-hidden="true"><polyline points="${line}" fill="none" stroke="${ink}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>${[a,z].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="${w*1.15}" fill="${XPLOOK[m.look][0]}" stroke="${ink}" stroke-width="${w*.7}"/>`).join('')}</svg>`;
+}
+const xpStyle=m=>`--c:${XPLOOK[m.look][0]};--t:${XPLOOK[m.look][1]}`;
+const xpCard=(m,i)=>`<button class="xp_card" data-a="xpopen" data-v="${m.id}" data-i="${i}" style="${xpStyle(m)}"><span class="xp_txt"><small>${esc(m.city)}</small><b>${esc(m.title)}</b><span>${xpFacts(m)}</span></span>${xpTrace(m,92,5)}</button>`;
+function xpRow(s,i,m){
+ const h=hm(s.time);return`<li><button class="xp_step" data-a="xpstep" data-v="${i}"><i style="${xpStyle(m)}">${i+1}</i>${thumb(s)}<span><b>${esc(s.name)}</b><small>Vers ${h}, environ ${esc(s.duration).replace(/ /g,'\u00a0')}</small>${s.tip?`<em>${esc(s.tip)}</em>`:''}${s.booking?`<span class="todo">${ic('ticket',16)} ${esc(s.booking)}</span>`:''}</span></button></li>`;
+}
+function xpModel(m){
+ const d=m.days[xpDay],s=xpSteps(d);
+ return`<div class="xp_model"><h1 tabindex="-1">${esc(m.title)}</h1><p class="xp_facts">${m.city}. ${cap(xpFacts(m))}. Signé Mapstep.</p>${m.days.length>1?`<div class="xp_days" role="group" aria-label="Jours du modèle">${m.days.map((x,i)=>`<button data-a="xpday" data-v="${i}" aria-pressed="${i===xpDay}">Jour ${i+1}</button>`).join('')}</div><h2>${esc(d.title)}</h2>`:''}<ol class="xp_list">${s.map((x,i)=>xpRow(x,i,m)).join('')}</ol></div><div class="xp_use"><button class="big" data-a="xpuse">Utiliser ce modèle</button></div>`;
+}
+function renderExplorer(){
+ const m=xpOf(xpOpen),wide=wideScreen.matches,key=[xpOpen,xpDay,wide].join();if(!m)xpOpen='';
+ /* rien n'a changé : la carte et la bande restent où elles sont */
+ if(key===xpKey&&$('.xp_'))return;
+ if(!$('.xp_')){closeExplorer();V.innerHTML=`<div class="xp_"><div class="xp_map"><div id="xpmap"></div><div class="xp_foot"><small><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">©&nbsp;OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">©&nbsp;OpenStreetMap</a></small><button class="round" data-a="xpfit" aria-label="Tout voir">${ic('full')}</button></div></div><div class="xp_head"></div><div class="xp_side"></div></div>`}
+ const fresh=key!==xpKey,was=xpKey.split(',')[0];xpKey=key;
+ $('.xp_').classList.toggle('open',!!m);
+ $('.xp_head').innerHTML=m?`<button class="xp_back" data-a="xpback">${ic('back',20)} Tous les modèles</button>`:`<h1 tabindex="-1">Explorer</h1><p id="xpwhere" role="status"></p>`;
+ const side=$('.xp_side');side.innerHTML=m?xpModel(m):`<div class="xp_strip" role="region" aria-label="Modèles de journées">${MODELES.map(xpCard).join('')}</div>`;side.scrollTop=0;
+ photos();if(!m){const s=$('.xp_strip');s.onscroll=xpSlid;s.onpointerdown=()=>xpHush=0}
+ try{xpDraw(m)}catch(e){console.error(e);closeExplorer();xpKey=key;$('#xpmap').innerHTML='<p class="xp_none">La carte n’a pas pu s’afficher. Les modèles sont là quand même.</p>'}
+ if(!m){xpMark();requestAnimationFrame(()=>xpShow(false))}
+ if(fresh&&(m||was))side.closest('.xp_').querySelector('h1')?.focus({preventScroll:true});
+}
+function closeExplorer(){xpMap?.remove();xpMap=null;xpLines=[];xpPins=[];xpStops=[];xpKey=''}
+/* ---- carte ---- */
+function xpNew(){
+ if(!window.L)throw Error('Leaflet absent');
+ const m=xpMap=L.map('xpmap',{zoomSnap:.25,zoomDelta:1,minZoom:3,maxZoom:18,fadeAnimation:false,zoomControl:false,attributionControl:false});
+ if(matchMedia('(pointer:fine)').matches)L.control.zoom({position:'topright',zoomInTitle:'Zoomer',zoomOutTitle:'Dézoomer'}).addTo(m);
+ let bad=0,ok=false,g=plainTiles({maxZoom:19}).on('tileload',()=>ok=true).on('tileerror',()=>{if(ok||++bad<3||xpMap!==m)return;bad=-99;setTimeout(()=>{if(xpMap===m){g.remove();g=softTiles({maxZoom:19}).addTo(m)}})}).addTo(m);
+ const names=L.layerGroup().addTo(m);let wait=0;
+ m.on('zoomend',()=>{if(xpMap===m)xpPlace()});
+ m.on('moveend',()=>{clearTimeout(wait);wait=setTimeout(()=>{if(xpMap!==m)return;xpWhere();if(m.getZoom()>=9)areaNames(m,names,[...document.querySelectorAll('.xp_num,.xp_pin,.xp_foot,.xp_head')].map(e=>{const r=e.getBoundingClientRect(),o=m.getContainer().getBoundingClientRect();return[r.left-o.left,r.top-o.top,r.right-o.left,r.bottom-o.top]}),5);else names.clearLayers()},80)});
+ let size='';const ro=new ResizeObserver(()=>{if(xpMap!==m)return;m.invalidateSize({animate:false});const z=m.getSize(),n=z.x+'x'+z.y;if(size&&size!==n)xpFit(false);size=n});ro.observe($('#xpmap'));m.on('unload',()=>ro.disconnect());
+}
+const xpCities=()=>[...new Set(MODELES.map(m=>m.city))].map(c=>MODELES.filter(m=>m.city===c));
+/* place libre autour du tracé : le titre posé en haut, les crédits en bas */
+const xpRoom=(m=xpOf(xpOpen))=>{const h=!wideScreen.matches&&getComputedStyle($('.xp_head')).gridRowStart==='1'?$('.xp_head').getBoundingClientRect().bottom:20,z=xpMap.getSize();return m?{paddingTopLeft:[34,Math.min(h+18,z.y*.4)],paddingBottomRight:[34,Math.min(52,z.y*.2)]}:{paddingTopLeft:[34,Math.min(h+50,z.y*.45)],paddingBottomRight:[34,20]}};
+function xpFit(move=true){
+ if(!xpMap)return;const m=xpOf(xpOpen),pts=m?m.days[xpDay].steps.map(s=>s.slice(2,4)).concat(xpWays(m.days[xpDay]).flatMap(w=>w.pts)):MODELES.map(at),o={...xpRoom(m),maxZoom:m?16.5:18,animate:false};
+ if(move&&!lessMotion.matches&&xpMap._loaded)xpMap.flyToBounds(pts,{...o,animate:true,duration:.9});else xpMap.fitBounds(pts,o);
+}
+function xpDraw(m){
+ const first=!xpMap;if(first){xpNew();xpFit(false)}
+ [...xpLines,...xpPins.map(p=>p.mark),...xpStops].forEach(l=>l.remove());xpLines=[];xpPins=[];xpStops=[];
+ if(!m){
+  xpPins=xpCities().map(l=>{const icon=L.divIcon({className:'xp_at',iconSize:[0,0],html:`<u></u><i class="xp_dot" style="${xpStyle(l[0])}"></i><span class="xp_pin" style="${xpStyle(l[0])}">${xpTrace(l[0],44,3)}${l.length>1?`<em>${l.length}</em>`:''}<b>${esc(l[0].city)}</b></span>`}),mark=L.marker(at(l[0]),{icon,title:'',alt:`${l[0].city}, ${l.length>1?l.length+' modèles':'un modèle'}`}).addTo(xpMap);
+   mark.on('click',()=>xpCity(l));const e=mark.getElement();e.setAttribute('aria-label',`${l[0].city}, ${l.length>1?l.length+' modèles':'un modèle'}`);return{l,mark}});
+  if(!first)xpFit(!!xpMoved);xpMoved=null;xpPlace();return xpWhere();
+ }
+ const d=m.days[xpDay],tint=xpTint(m),put=(p,o)=>{const l=L.polyline(p,{interactive:false,lineCap:'round',lineJoin:'round',...o}).addTo(xpMap);xpLines.push(l);return l},ways=xpWays(d);
+ ways.forEach(w=>put(w.pts,w.foot?{color:haloColor(),weight:11}:{color:haloColor(),weight:8}));const tops=ways.map(w=>put(w.pts,w.foot?{color:tint,weight:6}:{color:tint,weight:4,dashArray:'1 9'}));
+ xpStops=d.steps.map((s,i)=>L.marker(s.slice(2,4),{keyboard:false,icon:L.divIcon({className:'xp_at',iconSize:[0,0],html:`<span class="xp_num" style="${xpStyle(m)}">${i+1}</span>`})}).on('click',()=>xpFocus(i,true)).addTo(xpMap));
+ const go=()=>{if(xpMap&&xpOpen===m.id)xpRun(tops,ways)};if(first||lessMotion.matches)xpFit(false);else{xpFit();xpMap.once('moveend',go)}
+}
+/* le tracé se dessine une fois, dans l'ordre de la journée */
+function xpRun(tops,ways){
+ if(lessMotion.matches)return;let t=0;tops.forEach((l,i)=>{const e=l.getElement();if(!e||!ways[i].foot)return;const n=e.getTotalLength(),ms=Math.max(140,Math.min(420,n*2.2));e.animate?.([{strokeDasharray:n+' '+n,strokeDashoffset:n},{strokeDasharray:n+' '+n,strokeDashoffset:0}],{duration:ms,delay:t,easing:'ease-out',fill:'backwards'});t+=ms*.85});
+}
+/* deux villes voisines : leurs affiches s'écartent, un trait les relie à leur vraie place */
+function xpPlace(){
+ if(!xpPins.length)return;const z=xpMap.getSize(),small=z.y<400&&z.x<700,l=xpPins.map(p=>{const q=xpMap.latLngToContainerPoint(p.mark.getLatLng());return{p,q,x:q.x,y:q.y-(small?32:40)}}),W=small?52:62,H=small?56:74,r0=$('#xpmap').getBoundingClientRect(),hd=$('.xp_head').getBoundingClientRect(),hx=wideScreen.matches?0:hd.right-r0.left+W/2+2,hy=hd.bottom-r0.top+(small?22:30);
+ for(let n=0;n<120;n++){let moved=false;
+  for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j++){const a=l[i],b=l[j],dx=b.x-a.x,dy=b.y-a.y,ox=W-Math.abs(dx),oy=H-Math.abs(dy);if(ox<=0||oy<=0)continue;moved=true;if(ox<oy){const s=(dx<0?-1:1)*(ox/2+.5);a.x-=s;b.x+=s}else{const s=(dy<0?-1:1)*(oy/2+.5);a.y-=s;b.y+=s}}
+  for(const a of l)if(a.q.x>0&&a.q.x<z.x&&a.q.y>0&&a.q.y<z.y){a.x=Math.max(W/2+2,Math.min(z.x-W/2-2,a.x));a.y=Math.max(small?26:34,Math.min(z.y-(small?74:66),a.y));/* jamais sous le titre */if(a.x<hx&&a.y<hy){if(hx-a.x<hy-a.y&&hx<z.x-W/2)a.x=hx;else a.y=hy}}
+  if(!moved)break}
+ $('#xpmap').classList.toggle('serre_',small);
+ for(const a of l){const e=a.p.mark.getElement(),dx=a.x-a.q.x,dy=a.y-a.q.y,r=Math.hypot(dx,dy);e.querySelector('.xp_pin').style.transform=`translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`;const u=e.querySelector('u');u.style.width=r.toFixed(1)+'px';u.style.transform=`rotate(${Math.atan2(dy,dx).toFixed(3)}rad)`}
+}
+/* « En Europe », ou la ville regardée */
+function xpWhere(){
+ const e=$('#xpwhere');if(!e||!xpMap)return;const b=xpMap.getBounds(),l=xpCities().filter(c=>b.contains(at(c[0]))),n=l.flat().length,t=n?`${l.length===1?l[0][0].city:'En Europe'}, ${n>1?n+' modèles':'un modèle'}`:'Pas encore de modèle ici';if(e.textContent!==t)e.textContent=t;
+}
+function xpMark(){
+ const m=MODELES[xpSel];xpPins.forEach(p=>{const on=p.l.includes(m),e=p.mark.getElement();e?.classList.toggle('sel',on);p.mark.setZIndexOffset(on?1000:0)});
+ document.querySelectorAll('.xp_card').forEach((c,i)=>c.classList.toggle('sel',i===xpSel));
+}
+function xpShow(smooth=true){
+ const s=$('.xp_strip'),c=s?.children[xpSel];if(!c)return;smooth=smooth&&!lessMotion.matches;clearTimeout(xpHush);xpHush=setTimeout(()=>xpHush=0,smooth?700:120);const o={behavior:smooth?'smooth':'auto'};
+ if(s.scrollWidth>s.clientWidth+2)s.scrollTo({...o,left:c.offsetLeft-(s.clientWidth-c.offsetWidth)/2});else{const p=$('.xp_side'),r=c.getBoundingClientRect(),b=p.getBoundingClientRect(),h=wideScreen.matches?90:0;if(r.top<b.top||r.bottom>b.bottom-h)p.scrollTo({...o,top:p.scrollTop+r.top-b.top-60})}
+}
+/* la bande glisse sous le doigt : la ville de l'affiche du milieu ressort sur la carte */
+function xpSlid(){
+ const s=$('.xp_strip');if(!s||xpHush||s.scrollWidth<=s.clientWidth+2)return;const end=s.scrollLeft+s.clientWidth>=s.scrollWidth-3,mid=s.scrollLeft+s.clientWidth/2,l=[...s.children].map(c=>Math.abs(c.offsetLeft+c.offsetWidth/2-mid)),i=s.scrollLeft<3?0:end?l.length-1:l.indexOf(Math.min(...l));
+ if(i===xpSel)return;xpSel=i;xpMark();xpSee();
+}
+const xpSee=()=>{const p=at(MODELES[xpSel]);if(xpMap&&!xpMap.getBounds().pad(-.08).contains(p))xpMap.panTo(p,{animate:!lessMotion.matches})};
+/* ville touchée : son affiche se place au milieu de la bande ; touchée encore, on passe à la suivante ou on ouvre */
+function xpCity(l){
+ const now=MODELES[xpSel],k=l.indexOf(now);if(k>=0&&l.length===1&&xpTapped===l[0].id)return xpActions.xpopen(null,l[0].id);
+ const m=k>=0&&xpTapped===now.id?l[(k+1)%l.length]:k>=0?now:l[0];xpTapped=m.id;xpSel=MODELES.indexOf(m);xpMark();xpShow();
+}
+let xpTapped='';
+function xpFocus(i,list){
+ const m=xpOf(xpOpen),s=m?.days[xpDay].steps[i];if(!s)return;
+ xpStops.forEach((x,k)=>{x.getElement()?.classList.toggle('sel',k===i);x.setZIndexOffset(k===i?1000:0)});
+ document.querySelectorAll('.xp_list li').forEach((e,k)=>{e.classList.toggle('sel',k===i);if(list&&k===i)e.scrollIntoView({block:'nearest',behavior:lessMotion.matches?'auto':'smooth'})});
+ if(!list)xpMap?.panTo(s.slice(2,4),{animate:!lessMotion.matches});
+}
+/* ---- mettre un modèle dans un voyage ---- */
+/* les heures du modèle servent de repère : on garde celles du départ, des repas et des vraies pauses, le reste se suit avec les trajets du voyage */
+function xpForTrip(d){
+ let end=0;return xpSteps(d).map((s,i)=>{const t=toMin(s.time),keep=!i||s.cat==='Restaurant'||t-end>60;end=t+(duration(s.duration)||60);return{...s,time:keep?s.time:momentOf(s.time)}});
+}
+/* jours du voyage ouvert où ce modèle a sa place : même ville, ou ville pas encore choisie dans le même pays */
+const xpFits=m=>T.days.filter(d=>{const b=baseOf(d);return b?placed(b)?km(b,m)<40:norm(b.name)===norm(m.city):T.cc===m.cc});
+function xpUse(){
+ const m=xpOf(xpOpen);if(!m)return;const l=xpFits(m),d=m.days[xpDay],many=m.days.length>1;
+ const fresh=`<button class="info" data-a="xpnew">${ic('more')}<span><b>Créer un voyage</b><small>${many?`Les ${m.days.length} jours`:'Une journée'} à ${esc(m.city)}, à la date que tu choisis</small></span></button>`;
+ if(!l.length)return xpNewTrip();
+ sheetWith('Utiliser ce modèle',`<p>${esc(many?`Jour ${xpDay+1} : ${d.title}`:m.title)}</p><h3>Ajouter à « ${esc(T.name)} »</h3><div class="menu_">${l.map(x=>`<button class="info" data-a="xpadd" data-v="${x.date}">${ic('days')}<span><b>${cap(fr(x.date))}</b><small>${x.steps.length?`${cap(few(x.steps.length,'un step déjà prévu','steps déjà prévus'))}`:'Journée libre'}</small></span></button>`).join('')}</div><h3>Ou à part</h3><div class="menu_">${fresh}</div>`);
+}
+/* place d'un step dans une journée remplie : la première, à partir de son moment, qui ne fait manquer aucune heure fixée */
+function xpSlip(d,s){
+ const fits_=()=>schedule(d).every((t,i,l)=>!i||t>=l[i-1]);if(!fits_())return insert(d.steps,s);
+ insert(d.steps,s);const first=d.steps.indexOf(s);for(let i=first;i<d.steps.length;i++){d.steps.splice(d.steps.indexOf(s),1);d.steps.splice(i,0,s);if(fits_())return}
+ d.steps.splice(d.steps.indexOf(s),1);d.steps.splice(first,0,s);
+}
+function xpAdd(date){
+ const m=xpOf(xpOpen),d=T.days.find(x=>x.date===date);if(!m||!d)return;const back=undoAll(),free=!d.steps.length,had=[...d.steps];
+ if(!d.city&&!T.city)Object.assign(d,{city:m.city,lat:m.lat,lng:m.lng});
+ /* journée déjà remplie : les steps se glissent entre les siens, et un repas déjà prévu à cette heure-là reste seul */
+ const eats=had.filter(isMeal).map(h=>norm(momentOf(moment(h)||'12:00'))),all=free?xpForTrip(m.days[xpDay]):xpSteps(m.days[xpDay]).map(s=>({...s,time:momentOf(s.time)})),l=all.filter(s=>!(isMeal(s)&&eats.includes(norm(s.time)))),add_=l.filter(s=>!had.some(h=>norm(h.name)===norm(s.name)||placed(h)&&typeOf(h)===typeOf(s)&&km(h,s)<.04));
+ for(const s of add_)free?d.steps.push(s):xpSlip(d,s);
+ if(free&&!d.title)d.title=m.days[xpDay].title;if(syncs()[id])ensureIds(T);
+ S.close();if(!add_.length)return toast('Ces steps sont déjà dans cette journée.');
+ save();xpOpen='';sel=date;mapAll=false;edit=false;tab='jour';render();scrollTo(0,0);
+ const same=l.length-add_.length;toast(`${cap(few(add_.length,'un step ajouté','steps ajoutés'))}${same?`, ${few(same,'un y était déjà','y étaient déjà')}`:''}${l.length<all.length?'. Ton déjeuner ne change pas':''}.`,back);
+}
+function xpNewTrip(){
+ const m=xpOf(xpOpen);if(!m)return;
+ /* dans l'exemple, un voyage à soi demande un compte, comme pour une copie */
+ if(accountFirst('dup'))return;
+ form('Créer un voyage',[['tname','Nom du voyage',`${m.city} ${add(sim,30).slice(0,4)}`],['start',m.days.length>1?`Premier des ${m.days.length} jours`:'Jour de ce modèle',add(sim,30),'date']],async v=>{
+  const start=v.start||add(sim,30),k='v'+Date.now(),l=local();
+  l[k]={name:v.tname.trim()||m.city,city:m.city,lat:m.lat,lng:m.lng,currency:m.cur,days:m.days.map((d,i)=>({date:add(start,i),title:d.title,steps:xpForTrip(d)})),checklist:['Papiers d’identité','Billets','Chargeur'],info:[]};
+  if(!ls.set('trips',l))return;xpOpen='';tab='jour';await open_(k);if(id===k)toast('Voyage créé. Change ce que tu veux.')},'','Créer le voyage');
+}
+const xpActions={xpopen:(b,v)=>{xpOpen=v;xpDay=0;xpSel=Math.max(0,MODELES.findIndex(m=>m.id===v));xpTapped='';render()},
+ xpback:()=>{xpOpen='';xpDay=0;xpMoved=true;xpTapped='';render()},
+ xpday:(b,v)=>{xpDay=+v;render();$('.xp_days [aria-pressed=true]')?.focus({preventScroll:true})},
+ xpstep:(b,v)=>xpFocus(+v),xpfit:()=>xpFit(),xpuse:xpUse,xpadd:(b,v)=>xpAdd(v),xpnew:xpNewTrip};
+/* souris : l'affiche survolée dans la liste ressort sur la carte */
+V.addEventListener('mouseover',e=>{const c=e.target.closest?.('.xp_card');if(!c||!wideScreen.matches||+c.dataset.i===xpSel)return;xpSel=+c.dataset.i;xpMark()});
