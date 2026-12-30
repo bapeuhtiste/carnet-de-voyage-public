@@ -75,8 +75,10 @@ function dayLine(d,done,first){
  const n=pastRun(d),here=n<d.steps.length&&stepState(d,n)==='here',hide=n&&pastOpen!==pastKey(d),past=(h,on)=>hide&&on?h.replace('<div class="','<div class="past '):h;
  return`<div class="line">${n?pastRow(d,n):''}${d.steps.length?past(startRow(d),true):''}${d.steps.map((s,i)=>!i&&bedFirst(d)?past(first(),true):past(way(d,i),i<n||here&&i===n)+past(row(d,i,done),i<n)).join('')}${homeStop(d)}</div>`;
 }
-/* journée finie : son tracé en image, ou l'affiche quand le voyage est terminé */
-const shareRow=d=>{const all=T.days.at(-1).date<today_()&&poster.any();return all||poster.good(d)?`<button class="wide" data-a="poster" data-v="${all?'tout':d.date}">${ic('share',20)} ${all?'Partager mon voyage':'Partager ma journée'}</button>`:''};
+/* journée finie, ou voyage terminé : une carte avec le tracé en miniature propose de le partager */
+const doneToday=d=>d.date===sim&&d.steps.length>0&&!!timed(d)&&nextIndex(d)<0&&nowIndex(d)<0;
+const sharing=d=>!mapAll&&!edit&&(T.days.at(-1).date<sim?poster.any()&&'tout':doneToday(d)&&poster.good(d)&&d.date);
+const shareCard=d=>{const v=sharing(d);if(!v)return'';const all=v==='tout';return`<button class="partage_" data-a="poster" data-v="${v}"><canvas width="168" height="168" data-mini="${v}" aria-hidden="true"></canvas><span><b>${all?'Partager mon voyage':'Partager ma journée'}</b><small>${all?'En une seule affiche':'Prête pour ta story'}</small></span>${ic('next',18)}</button>`};
 function program(d){
  const done=checks(),first=(s=d.steps[0])=>s.tip||s.booking?`<div class="way startnote a-${seg(d,1)}">${s.tip?`<small class="tip">${esc(s.tip)}</small>`:''}${bookLine(d,s,done)}</div>`:'';
  /* « Organiser » en tête de journée ; « Terminé » prend sa place, et reste aussi en bas de la liste */
@@ -87,7 +89,7 @@ function program(d){
   <button class="big" data-a="mode">Terminé</button><div class="actions_"><button class="ghost" data-a="quick">Coller une liste de lieux</button><button class="ghost" data-a="title">Titre de la journée</button><button class="ghost" data-a="daycity">Ville de la journée</button></div>${dayButton(d)}`;
  return`${facts}${moveRow(d)}${dayLine(d,done,first)}
   ${d.steps.length?`<button class="plain addstep" data-a="add">${ic('more',20)} Ajouter un step</button>`:`${wideScreen.matches?'<button class="big" data-a="add">Ajouter un step</button>':''}${ideaBox()}<button class="wide" data-a="quick">${ic('paste',20)} Coller une liste de lieux</button>`}
-  <div class="two"><button data-a="aroundme">${ic('near',20)} Autour de moi</button>${poster.good(d)?`<button data-a="poster" data-v="${d.date}">${ic('share',20)} Partager</button>`:''}</div>${dayWishes(d)}${d.steps.some((x,i)=>linked(prior(d,i),x))||townMove(d)?credits():''}`;
+  <div class="two"><button data-a="aroundme">${ic('near',20)} Autour de moi</button>${poster.good(d)&&!sharing(d)?`<button data-a="poster" data-v="${d.date}">${ic('share',20)} Partager</button>`:''}</div>${dayWishes(d)}${d.steps.some((x,i)=>linked(prior(d,i),x))||townMove(d)?credits():''}`;
 }
 /* « Tout » : les jours et leur couleur sur la carte */
 const dayKeys=()=>`<div class="daykeys">${T.days.map((x,i)=>`<button data-a="day" data-v="${x.date}"><i style="background:${colors[i%5]}"></i>${cap(fr(x.date,{weekday:'short',day:'numeric'}))}</button>`).join('')}</div>`;
@@ -137,11 +139,11 @@ function renderDay(d){
  D.style.setProperty('--tops',$('.topbar').offsetHeight+'px');
  const l=leadOf(d),next=l.al!=null,y=lastNight();
  /* sous la phrase, seulement ce qui sert à ce moment-là : retour à l'hôtel, comptes, album, idées */
- const extra=mapAll?dayKeys():(line?'':lostHint(d))+(y&&d.date===sim?returnRow(y,true):'')+(l.home&&!line?returnRow(d)+shareRow(d):'')+(l.end?(!line?shareRow(d):'')+lastBills()+albumEnd():'')+(l.empty&&!line?`${ideaBox()}${T.days.some(x=>x.steps.length)?'':`<button class="wide" data-a="pastelist">${ic('paste',20)} Coller une liste de lieux</button>`}`:'');
+ const extra=mapAll?dayKeys():(line?'':lostHint(d))+(y&&d.date===sim?returnRow(y,true):'')+(l.home&&!line?returnRow(d):'')+shareCard(d)+(l.end?lastBills()+albumEnd():'')+(l.empty&&!line?`${ideaBox()}${T.days.some(x=>x.steps.length)?'':`<button class="wide" data-a="pastelist">${ic('paste',20)} Coller une liste de lieux</button>`}`:'');
  /* la ligne dit déjà quand partir : la phrase n'y est lue que par les lecteurs d'écran */
  const lead=`<div class="lead${line&&(next||edit)?' sr':''}" id="lead" data-i="${d.date===sim?nextIndex(d):-1}" data-c="${d.date===sim?nowIndex(d):-1}"><div><div id="eyebrow"></div><h1 id="phrase"></h1><p id="where"></p><p class="livebox" data-i="${d.date===sim&&nextIndex(d)>=0?nextIndex(d):-9}" hidden></p></div><div id="goround"></div></div>`;
  const elastic=!edit&&!fresh?lineBefore(d):null;$('.panel').innerHTML=`<div class="pane">${lead}${edit?'<h1 id="title">Organiser la journée</h1>':`${!line&&next?alertLine(l.al):''}<div id="go"></div>${extra}`}${line?`${edit?'':newsBox()}${program(d)}`:''}</div>`;
- paintLead(d);paintPicks(d);
+ paintLead(d);paintPicks(d);V.querySelectorAll('[data-mini]').forEach(poster.mini);
  const on=$('.days .on');if(on)on.parentNode.scrollLeft=on.offsetLeft-on.parentNode.clientWidth/2+on.offsetWidth/2;edgeDays();slid();
  try{drawMap(d,nextIndex(d))}catch(e){console.error(e);closeMap();notice('La carte n’a pas pu s’afficher. <button data-a="mapretry">Réessayer</button>')}
  const p=$('.pane');p.scrollTop=kept;

@@ -92,8 +92,11 @@ function goodDay(d){
  /* neuf arrêts au plus : au-delà, un échantillon régulier */
  const names=all.length>9?Array.from({length:9},(_,i)=>all[Math.round(i*(all.length-1)/8)]):all,km_=Math.round(walked(d)),first=cap(few(l.length,'un step','steps'));
  const box=document.createElement('div');box.id='belle';box.innerHTML=`<svg viewBox="0 0 360 400" aria-hidden="true"></svg><p class="sr" role="status">Belle journée. ${first}${km_?`, environ ${km_} km à pied`:''}.</p>`;document.body.append(box);
+ /* une journée qui a un tracé : l'écran reste et propose de la partager, jusqu'à la réponse */
+ const offer=poster.good(d);if(offer){box.setAttribute('role','dialog');box.tabIndex=-1;box.setAttribute('aria-label','Belle journée');box.insertAdjacentHTML('beforeend',`<div class="offre_" inert><button class="big">${ic('share',20)} Partager ma journée</button><button class="plain">Plus tard</button></div>`)}
  const svg=box.firstChild,draw=folding(svg,names,(t,T0)=>g.word('Belle journée.',180,318,33,t,T0+1230,26)
   +(t>T0+1600?`<text x="180" y="350" text-anchor="middle" font-size="18" style="fill:var(--mute)" opacity="${g.lin(t,T0+1650,T0+1950)}">${first}${km_?`, environ ${Math.round(km_*g.out(g.lin(t,T0+1700,T0+2700)))} km à pied`:''}</text>`:''));
- const t0=performance.now();let off=false;const close=()=>{if(off)return;off=true;box.classList.add('part');setTimeout(()=>box.remove(),350)};box.onclick=close;
- const f=now=>{const t=Math.max(0,now-t0);draw(Math.min(t,4800));if(off)return;t<4800?requestAnimationFrame(f):setTimeout(close,1600)};draw(0);requestAnimationFrame(f);
+ const t0=performance.now();let off=false;const close=()=>{if(off)return;off=true;V.inert=N.inert=false;removeEventListener('keydown',esc_);box.classList.add('part');setTimeout(()=>box.remove(),350)},esc_=e=>{if(e.key==='Escape')close()};box.onclick=e=>{const go=e.target.closest('.offre_ .big');close();if(go)poster.open(d.date)};
+ if(offer){V.inert=N.inert=true;addEventListener('keydown',esc_)}let shown=false;const show=()=>{if(shown||!offer)return;shown=true;const o=box.querySelector('.offre_');o.inert=false;o.classList.add('la_');box.focus({preventScroll:true})};
+ const f=now=>{const t=Math.max(0,now-t0);draw(Math.min(t,4800));if(off)return;if(t>3400)show();if(t<4800)requestAnimationFrame(f);else if(!offer)setTimeout(close,1600)};draw(0);requestAnimationFrame(f);
 }
