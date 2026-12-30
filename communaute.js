@@ -2,14 +2,17 @@
    Ne part que ce que la personne a relu : nom, type, position, heure et durée de lieux publics, un titre, une ville et un pseudo.
    Jamais l'hôtel, les transports, les dates, les réservations, les notes, les prix, les photos ni les prénoms.
    La base range à part, hors de vue des autres, quel compte a publié quoi. */
+let pubDrawn='',pubLikes=null,pubLiked=new Set;/* pubLikes : nombre de « J'aime » par modèle, null si la base ne les accepte pas encore */
 let pubs=[],pubOn=false,pubAt=0,pubMine=[],pubFlags=null,pubRun=null,pubNow=null;
 const PUBMAX=20,PUBCATS=['Visite','Musée','Activité','Pause','Restaurant','Supermarché'];
 const pubText=(s,n)=>typeof s==='string'?s.replace(/[\p{C}]/gu,'').replace(/\s+/g,' ').trim().slice(0,n):'';
+/* seuls nos modèles sont signés Mapstep */
+const OURS=/m\W*a\W*p\W*s\W*t\W*e\W*p/i;
 const LINKY=/https?:|www\.|@|\d(?:[ .-]?\d){7,}/i;
 /* ---- lecture : tout ce qui vient de la base est vérifié avant d'être montré ---- */
 function pubRead(k,o){
  try{
-  const la=+o.la,lo=+o.lo,c={lat:la,lng:lo},t=pubText(o.t,60),v=pubText(o.v,60),p=pubText(o.p,24);if(!/^[a-f0-9]{32}$/.test(k)||!t||!v||!p||!placed(c)||Math.abs(la)>85||Math.abs(lo)>180)return null;
+  const la=+o.la,lo=+o.lo,c={lat:la,lng:lo},t=pubText(o.t,60),v=pubText(o.v,60),p=pubText(o.p,24);if(!/^[a-f0-9]{32}$/.test(k)||!t||!v||!p||OURS.test(p)||!placed(c)||Math.abs(la)>85||Math.abs(lo)>180)return null;
   const near=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&km(c,{lat:a,lng:b})<150,j=JSON.parse(o.j);if(!Array.isArray(j)||!j.length||j.length>14)return null;
   const days=j.map(([steps,ways],i)=>{
    if(steps.length<2||steps.length>20||ways.length!==steps.length-1)throw 0;
@@ -22,13 +25,16 @@ const pubHidden=()=>ls.get('modeles-caches',[]);
 function pubLoad(force){
  if(!SYNC||pubRun||!force&&Date.now()-pubAt<3e5)return pubRun;const u=new URL(SYNC);u.pathname='/modeles.json';u.searchParams.set('orderBy','"$key"');u.searchParams.set('limitToFirst','150');
  return pubRun=(async()=>{
-  const r=await timed_(u,{});if(!r.ok){pubOn=false;return}const all=await r.json()||{};pubOn=true;pubAt=Date.now();pubFlags=null;pubMine=[];
-  const c=account();if(c&&!c.out)try{pubMine=Object.values(await must(data_(`miens/${c.uid}`))||{});if(await must(data_(`gestion/${c.uid}`))===true)pubFlags=await must(data_('signalements'))||{}}catch(e){console.warn('modèles',e)}
+  const r=await timed_(u,{});if(!r.ok){pubOn=false;return}const all=await r.json()||{};pubOn=true;pubAt=Date.now();pubFlags=null;pubMine=[];pubLikes=null;pubLiked=new Set;
+  try{const w=new URL(SYNC);w.pathname='/coeurs.json';const x=await timed_(w,{});if(x.ok)pubLikes=await x.json()||{}}catch{}
+  const c=account();if(c&&!c.out)try{if(pubLikes)pubLiked=new Set(Object.keys(await must(data_(`aime/${c.uid}`))||{}));pubMine=Object.values(await must(data_(`miens/${c.uid}`))||{});if(await must(data_(`gestion/${c.uid}`))===true)pubFlags=await must(data_('signalements'))||{}}catch(e){console.warn('modèles',e)}
   pubs=Object.entries(all).map(([k,o])=>pubRead(k,o)).filter(Boolean);
  })().catch(e=>console.warn('modèles',e)).finally(()=>{pubRun=null;pubShow()});
 }
 /* de nouveaux modèles : la carte et la bande se complètent, sauf si un modèle est ouvert */
-function pubShow(){const was=xpAll.map(m=>m.id).join();xpSet();if(tab!=='explorer'||!T||!$('.xp_'))return;if(xpOpen&&xpOf(xpOpen))return pubButton();pubButton();/* rien de nouveau : on ne touche pas à la bande */if(!$('.xp_').matches('.open')&&was===xpAll.map(m=>m.id).join())return;xpKey='';renderExplorer()}
+/* ce que montre la bande : modèles, ordre et totaux */
+const pubSig=()=>xpAll.map(m=>m.id+':'+pubCount(m)).join();
+function pubShow(){xpSet();if(tab!=='explorer'||!T||!$('.xp_'))return;if(xpOpen&&xpOf(xpOpen)){pubButton();return pubHeart()}pubButton();/* rien de nouveau : on ne touche pas à la bande */if(!$('.xp_').matches('.open')&&pubDrawn===pubSig())return;xpKey='';renderExplorer()}
 function pubButton(){
  const e=$('.xp_pub');if(!e)return;const n=pubFlags?Object.keys(pubFlags).filter(k=>pubs.some(m=>m.key===k)).length:0;
  e.hidden=!pubOn||!!xpOf(xpOpen);e.innerHTML=`${n?`<button data-a="pubflags" aria-label="${n>1?n+' modèles signalés':'Un modèle signalé'}">${n}</button>`:''}<button data-a="pubstart">${ic('more',20)} Publier</button>`;
@@ -71,7 +77,7 @@ async function pubWay(a,b){
 }
 async function pubSend(e){
  e.preventDefault();const f=e.target,go=f.querySelector('.big'),bad=f.querySelector('.warn'),w=pubNow,say=t=>{bad.textContent=t;bad.hidden=false;bad.scrollIntoView({block:'nearest'})};bad.hidden=true;if(go.disabled)return;
- const t=pubText(f.t.value,60),p=pubText(f.p.value,24);if(t.length<3)return say('Donne un titre à ton modèle.');if(p.length<2)return say('Choisis un pseudo d’au moins deux lettres.');if(LINKY.test(t)||LINKY.test(p))return say('Pas de lien, d’e-mail ni de numéro de téléphone dans le titre ou le pseudo.');
+ const t=pubText(f.t.value,60),p=pubText(f.p.value,24);if(t.length<3)return say('Donne un titre à ton modèle.');if(p.length<2)return say('Choisis un pseudo d’au moins deux lettres.');if(OURS.test(p))return say('Ce pseudo est réservé à Mapstep.');if(LINKY.test(t)||LINKY.test(p))return say('Pas de lien, d’e-mail ni de numéro de téléphone dans le titre ou le pseudo.');
  const days=w.days.map(({at:h,rows},k)=>rows.filter((x,i)=>f[`s${k}-${i}`].checked).map(({s,i})=>({s,h:h[i]}))).filter(l=>l.length);
  if(!days.length||days.some(l=>l.length<2))return say(days.length>1||w.days.length>1?'Garde au moins deux lieux par jour, ou décoche tout le jour.':'Garde au moins deux lieux.');
  go.disabled=true;go.textContent='Un instant…';ls.set('pseudo',p);
@@ -90,13 +96,27 @@ async function pubSend(e){
 /* ---- retirer, signaler ---- */
 async function pubDrop(k){
  const me=account()?.uid;try{const mine=await must(data_(`miens/${me}`))||{},n=Object.keys(mine).find(i=>mine[i]===k);
-  await must(data_('',{[`modeles/${k}`]:null,[`proprio/${k}`]:null,...(n!=null?{[`miens/${me}/${n}`]:null}:{})},'PATCH'));pubGone(k);toast('Ton modèle est retiré.')}catch(e){toast(whyNot(e))}
+  await must(data_('',{[`modeles/${k}`]:null,[`proprio/${k}`]:null,...(n!=null?{[`miens/${me}/${n}`]:null}:{}),...(pubLikes?{[`coeurs/${k}`]:null}:{})},'PATCH'));pubGone(k);toast('Ton modèle est retiré.')}catch(e){toast(whyNot(e))}
 }
 function pubGone(k){pubs=pubs.filter(m=>m.key!==k);pubMine=pubMine.filter(x=>x!==k);if(pubFlags)delete pubFlags[k];if(xpOpen==='c-'+k)xpOpen='';pubShow()}
-/* avant la suppression du compte : ses modèles partent aussi. Base pas encore prête pour les modèles : rien à retirer */
+/* ---- « J'aime » ---- */
+const pubKey=m=>m.key||'m-'+m.id,pubCount=m=>Math.max(0,Math.floor(+pubLikes?.[pubKey(m)]||0)),heart=(on,s)=>`<svg class="ic coeur_${on?' plein':''}" aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24"><path d="M12 20.500S3.500 15.500 3.500 9.300A4.700 4.700 0 0 1 12 6.600a4.700 4.700 0 0 1 8.500 2.700c0 6.200-8.500 11.200-8.500 11.200z"/></svg>`;
+const pubHeartBox=m=>{if(!pubLikes)return'';const on=pubLiked.has(pubKey(m)),n=pubCount(m);if(m.key&&pubMine.includes(m.key))return n?`<span class="aime_ fixe">${heart(true,20)} ${n.toLocaleString('fr-FR')}</span>`:'';return`<button class="aime_" data-a="publike" aria-pressed="${on}" aria-label="J’aime${n?`, ${n.toLocaleString('fr-FR')} au total`:''}">${heart(on,20)} ${n?n.toLocaleString('fr-FR'):'J’aime'}</button>`};
+function pubHeart(){const m=xpOf(xpOpen),e=$('.xp_aime');if(m&&e)e.innerHTML=pubHeartBox(m)}
+const liking=new Set;
+/* un seul « J'aime » par compte et par modèle : le total et le choix changent ensemble, la base refuse le reste */
+async function pubLike(){
+ const m=xpOf(xpOpen);if(!m||!pubLikes)return;if(!account())return sheetWith('Il te faut un compte','<p>Crée un compte gratuit pour aimer un modèle et aider les autres à le trouver.</p><button class="big" data-a="signup">Créer un compte</button>');
+ const k=pubKey(m);if(liking.has(k))return;liking.add(k);const on=!pubLiked.has(k),set=v=>{v?pubLiked.add(k):pubLiked.delete(k);pubLikes[k]=pubCount(m)+(v?1:-1);pubHeart()};set(on);
+ const b=$('.xp_aime button');b?.focus({preventScroll:true});if(on&&!lessMotion.matches)b?.querySelector('svg').animate?.([{scale:1},{scale:1.45},{scale:1}],{duration:320,easing:'cubic-bezier(.2,.9,.3,1.3)'});
+ try{await must(data_('',{[`coeurs/${k}`]:{'.sv':{increment:on?1:-1}},[`aime/${account().uid}/${k}`]:on||null},'PATCH'))}catch(e){set(!on);toast(whyNot(e))}finally{liking.delete(k)}
+}
+/* avant la suppression du compte : ses « J'aime » et ses modèles partent aussi. Base pas encore prête : rien à retirer */
 async function pubForget(uid){
+ const a=await data_(`aime/${uid}`);if(!a.ok&&a.status!==401)throw Error('base '+a.status);
+ const liked=a.ok&&await a.json()||{};await Promise.all(Object.keys(liked).map(async k=>{const c=await must(data_(`coeurs/${k}`));await must(data_('',{[`aime/${uid}/${k}`]:null,...(c!=null?{[`coeurs/${k}`]:{'.sv':{increment:-1}}}:{})},'PATCH'))}));
  const r=await data_(`miens/${uid}`);if(r.status===401)return;if(!r.ok)throw Error('base '+r.status);const mine=await r.json();if(!mine)return;
- const o={};for(const[n,k]of Object.entries(mine)){const p=await data_(`proprio/${k}`),x=p.ok&&await p.json();if(x?.u===uid){o[`modeles/${k}`]=null;o[`proprio/${k}`]=null}o[`miens/${uid}/${n}`]=null}
+ const o={};for(const[n,k]of Object.entries(mine)){const p=await data_(`proprio/${k}`),x=p.ok&&await p.json();if(x?.u===uid){o[`modeles/${k}`]=null;if(a.ok)o[`coeurs/${k}`]=null;o[`proprio/${k}`]=null}o[`miens/${uid}/${n}`]=null}
  await must(data_('',o,'PATCH'));
 }
 const PUBWHY=['','Contenu choquant ou insultant','Infos privées de quelqu’un','Publicité ou arnaque','Lieux faux ou dangereux'];
@@ -115,7 +135,7 @@ function pubFlagsSheet(){
 async function pubJudge(b,v){
  const m=xpOf(xpOpen),k=m?.key;if(!k||!pubFlags||b.disabled)return;if(v!=='ok'&&!confirm(v==='bloquer'?'Supprimer ce modèle et empêcher ce compte de publier ?':'Supprimer ce modèle pour tout le monde ?'))return;b.disabled=true;
  try{if(v==='ok'){await must(data_(`signalements/${k}`,null,'DELETE'));delete pubFlags[k];xpKey='';render();return toast('Modèle gardé.')}
-  const u=v==='bloquer'&&(await must(data_(`proprio/${k}`)))?.u;await must(data_('',{[`modeles/${k}`]:null,[`proprio/${k}`]:null,[`signalements/${k}`]:null,...(u?{[`bloques/${u}`]:true}:{})},'PATCH'));pubGone(k);toast('Modèle supprimé.')}catch(e){b.disabled=false;toast(whyNot(e))}
+  const u=v==='bloquer'&&(await must(data_(`proprio/${k}`)))?.u;await must(data_('',{[`modeles/${k}`]:null,[`proprio/${k}`]:null,[`signalements/${k}`]:null,...(pubLikes?{[`coeurs/${k}`]:null}:{}),...(u?{[`bloques/${u}`]:true}:{})},'PATCH'));pubGone(k);toast('Modèle supprimé.')}catch(e){b.disabled=false;toast(whyNot(e))}
 }
 const pubTools=m=>!m.key?'':`<div class="xp_more">${pubMine.includes(m.key)?`<button class="plain" data-a="pubdrop" data-v="${m.key}">Retirer mon modèle</button>`:`<button class="plain" data-a="pubreport">Signaler ce modèle</button>`}${pubFlags?`${pubFlags[m.key]?'<button class="plain" data-a="pubjudge" data-v="ok">Garder ce modèle</button>':''}<button class="plain" data-a="pubjudge" data-v="non">Supprimer pour tous</button><button class="plain" data-a="pubjudge" data-v="bloquer">Supprimer et bloquer l’auteur</button>`:''}</div>`;
-const pubActions={pubstart:pubStart,pubpick:(b,v)=>pubReview(v?pubDays().filter(d=>d.date===v):pubDays()),pubdrop:(b,v)=>{if(confirm('Retirer ce modèle ? Plus personne ne le verra dans Explorer.'))pubDrop(v)},pubreport:pubReport,pubwhy:pubTell,pubflags:pubFlagsSheet,pubsee:(b,v)=>{S.close();xpActions.xpopen(b,v)},pubjudge:pubJudge};
+const pubActions={publike:pubLike,pubstart:pubStart,pubpick:(b,v)=>pubReview(v?pubDays().filter(d=>d.date===v):pubDays()),pubdrop:(b,v)=>{if(confirm('Retirer ce modèle ? Plus personne ne le verra dans Explorer.'))pubDrop(v)},pubreport:pubReport,pubwhy:pubTell,pubflags:pubFlagsSheet,pubsee:(b,v)=>{S.close();xpActions.xpopen(b,v)},pubjudge:pubJudge};
