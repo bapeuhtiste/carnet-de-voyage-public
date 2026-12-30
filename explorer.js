@@ -2,8 +2,7 @@
    Les modèles viennent de modeles.js : seulement des lieux publics, rien d'un voyage réel. */
 ICONS.explore='<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.700 8.300l-2 5.400-5.400 2 2-5.400z"/>';
 let xpMap=null,xpOpen='',xpDay=0,xpSel=0,xpKey='',xpLines=[],xpPins=[],xpStops=[],xpMoved=null,xpHush=0;
-const XPLOOK={corail:['#ff5a4e','#1b2a1c','#fff'],soleil:['#ffc84d','#1b2a1c','#1b2a1c'],vert:['#1fa971','#06291a','#fff'],bleu:['#3863f2','#fff','#fff'],nuit:['#1b2a1c','#fff','#ffc84d']};
-const xpTint=m=>m.look==='nuit'&&darkMap.matches?'#ffc84d':XPLOOK[m.look][0];
+const XPINK='#ff5a4e';
 const xpOf=k=>MODELES.find(m=>m.id===k);
 const xpSteps=d=>d.steps.map(([name,cat,lat,lng,time,duration,tip,booking])=>({cat,name,time,lat,lng,duration,...(tip?{tip}:{}),...(booking?{booking}:{})}));
 /* la rue suivie entre deux steps ; tout droit quand on prend un transport */
@@ -11,21 +10,31 @@ const xpWays=d=>d.chemins.map(([p],i)=>({foot:!!p,pts:p?[d.steps[i].slice(2,4),.
 const xpKm=l=>l.reduce((n,d)=>n+d.chemins.reduce((a,c)=>a+c[1],0),0),xpCount=l=>l.reduce((n,d)=>n+d.steps.length,0);
 const xpWalk=l=>{const n=xpKm(l);return`${n<10?n.toFixed(1).replace('.',',').replace(',0',''):Math.round(n)} km à pied`};
 const xpFacts=m=>`${m.days.length>1?m.days.length+' jours, ':''}${xpCount(m.days)} steps, ${xpWalk(m.days)}`;
-/* le tracé seul, dessiné dans un carré */
-function xpTrace(m,size,w=4){
- const d=m.days.reduce((a,b)=>b.steps.length>a.steps.length?b:a),k=Math.cos(m.lat*Math.PI/180),ways=xpWays(d).map(x=>x.pts.map(([a,b])=>[b*k,-a])),all=ways.flat(),X=all.map(p=>p[0]),Y=all.map(p=>p[1]);
- const x0=Math.min(...X),y0=Math.min(...Y),dx=Math.max(...X)-x0,dy=Math.max(...Y)-y0,pad=w*1.7,q=(size-2*pad)/Math.max(dx,dy),ox=(size-dx*q)/2,oy=(size-dy*q)/2,pt=p=>[((p[0]-x0)*q+ox).toFixed(1),((p[1]-y0)*q+oy).toFixed(1)];
- const line=all.map(pt).join(' '),[,,ink]=XPLOOK[m.look],a=pt(all[0]),z=pt(all.at(-1));
- return`<svg viewBox="0 0 ${size} ${size}" aria-hidden="true"><polyline points="${line}" fill="none" stroke="${ink}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>${[a,z].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="${w*1.15}" fill="${XPLOOK[m.look][0]}" stroke="${ink}" stroke-width="${w*.7}"/>`).join('')}</svg>`;
+/* petit morceau de la vraie carte, cadré sur le tracé : les rues, l'eau et les parcs, puis le chemin par-dessus */
+const xpPic=(m,size)=>`<canvas class="xp_mini" data-m="${m.id}" data-s="${size}" aria-hidden="true"></canvas>`;
+const xpWorld=([lat,lng])=>{const s=Math.sin(lat*Math.PI/180);return[(lng+180)/360,.5-Math.log((1+s)/(1-s))/(4*Math.PI)]};
+async function xpMini(e){
+ const m=xpOf(e.dataset.m),size=+e.dataset.s,dpr=Math.min(devicePixelRatio||1,3),g=e.getContext('2d'),c=FOND[darkMap.matches?'sombre':'clair'];
+ const d=m.days.reduce((a,b)=>b.steps.length>a.steps.length?b:a),l=xpWays(d).flatMap(w=>w.pts).map(xpWorld),X=l.map(p=>p[0]),Y=l.map(p=>p[1]),x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y);
+ /* k : largeur du monde en points d'écran */
+ const small=size<60,k=(size-(small?20:30))/Math.max(x1-x0,y1-y0),ox=(x0+x1)/2*k-size/2,oy=(y0+y1)/2*k-size/2,z=Math.log2(k/256),dz=Math.max(0,Math.min(13,Math.floor(z)-1)),n=2**dz,t=k/n;
+ e.width=e.height=size*dpr;const way=()=>{g.setTransform(dpr,0,0,dpr,-ox*dpr,-oy*dpr);g.lineCap=g.lineJoin='round';for(const[w,col]of[[small?6:7,haloColor()],[small?3:4,XPINK]]){g.beginPath();l.forEach(([x,y])=>g.lineTo(x*k,y*k));g.lineWidth=w;g.strokeStyle=col;g.stroke()}
+  if(!small)for(const[x,y]of[l[0],l.at(-1)]){g.beginPath();g.arc(x*k,y*k,4,0,7);g.fillStyle='#fff';g.fill();g.lineWidth=2.5;g.stroke()}};
+ g.fillStyle=c.land;g.fillRect(0,0,e.width,e.height);way();
+ const jobs=[];for(let x=Math.floor(ox/t);x<=(ox+size)/t;x++)for(let y=Math.floor(oy/t);y<=(oy+size)/t;y++)jobs.push(vectorTile(dz,x,y).then(v=>[x,y,v]));
+ const tiles=await Promise.all(jobs).catch(()=>null);if(!tiles||!e.isConnected)return;
+ for(const[x,y,v]of tiles){g.setTransform(dpr,0,0,dpr,(x*t-ox)*dpr,(y*t-oy)*dpr);drawTile(g,v,small?z:z+.6,t,0,0,1,c)}way();
 }
-const xpStyle=m=>`--c:${XPLOOK[m.look][0]};--t:${XPLOOK[m.look][1]}`;
-const xpCard=(m,i)=>`<button class="xp_card" data-a="xpopen" data-v="${m.id}" data-i="${i}" style="${xpStyle(m)}"><span class="xp_txt"><small>${esc(m.city)}</small><b>${esc(m.title)}</b><span>${xpFacts(m)}</span></span>${xpTrace(m,92,5)}</button>`;
-function xpRow(s,i,m){
- const h=hm(s.time);return`<li><button class="xp_step" data-a="xpstep" data-v="${i}"><i style="${xpStyle(m)}">${i+1}</i>${thumb(s)}<span><b>${esc(s.name)}</b><small>Vers ${h}, environ ${esc(s.duration).replace(/ /g,'\u00a0')}</small>${s.tip?`<em>${esc(s.tip)}</em>`:''}${s.booking?`<span class="todo">${ic('ticket',16)} ${esc(s.booking)}</span>`:''}</span></button></li>`;
+/* les vignettes se dessinent quand elles arrivent à l'écran */
+let xpEyes=null;
+function xpMinis(){xpEyes??=new IntersectionObserver(l=>l.forEach(o=>{if(!o.isIntersecting)return;xpEyes.unobserve(o.target);xpMini(o.target).catch(()=>{})}),{rootMargin:'120px'});document.querySelectorAll('.xp_mini:not([width])').forEach(e=>xpEyes.observe(e))}
+const xpCard=(m,i)=>`<button class="xp_card" data-a="xpopen" data-v="${m.id}" data-i="${i}">${xpPic(m,92)}<span class="xp_txt"><small>${esc(m.city)}</small><b>${esc(m.title)}</b><span>${xpFacts(m)}</span></span></button>`;
+function xpRow(s,i){
+ const h=hm(s.time);return`<li><button class="xp_step" data-a="xpstep" data-v="${i}"><i>${i+1}</i>${thumb(s)}<span><b>${esc(s.name)}</b><small>Vers ${h}, environ ${esc(s.duration).replace(/ /g,'\u00a0')}</small>${s.tip?`<em>${esc(s.tip)}</em>`:''}${s.booking?`<span class="todo">${ic('ticket',16)} ${esc(s.booking)}</span>`:''}</span></button></li>`;
 }
 function xpModel(m){
  const d=m.days[xpDay],s=xpSteps(d);
- return`<div class="xp_model"><h1 tabindex="-1">${esc(m.title)}</h1><p class="xp_facts">${m.city}. ${cap(xpFacts(m))}. Signé Mapstep.</p>${m.days.length>1?`<div class="xp_days" role="group" aria-label="Jours du modèle">${m.days.map((x,i)=>`<button data-a="xpday" data-v="${i}" aria-pressed="${i===xpDay}">Jour ${i+1}</button>`).join('')}</div><h2>${esc(d.title)}</h2>`:''}<ol class="xp_list">${s.map((x,i)=>xpRow(x,i,m)).join('')}</ol></div><div class="xp_use"><button class="big" data-a="xpuse">Utiliser ce modèle</button></div>`;
+ return`<div class="xp_model"><h1 tabindex="-1">${esc(m.title)}</h1><p class="xp_facts">${m.city}. ${cap(xpFacts(m))}. Signé Mapstep.</p>${m.days.length>1?`<div class="xp_days" role="group" aria-label="Jours du modèle">${m.days.map((x,i)=>`<button data-a="xpday" data-v="${i}" aria-pressed="${i===xpDay}">Jour ${i+1}</button>`).join('')}</div><h2>${esc(d.title)}</h2>`:''}<ol class="xp_list">${s.map((x,i)=>xpRow(x,i)).join('')}</ol></div><div class="xp_use"><button class="big" data-a="xpuse">Utiliser ce modèle</button></div>`;
 }
 function renderExplorer(){
  const m=xpOf(xpOpen),wide=wideScreen.matches,key=[xpOpen,xpDay,wide].join();if(!m)xpOpen='';
@@ -36,7 +45,7 @@ function renderExplorer(){
  $('.xp_').classList.toggle('open',!!m);
  $('.xp_head').innerHTML=m?`<button class="xp_back" data-a="xpback">${ic('back',20)} Tous les modèles</button>`:`<h1 tabindex="-1">Explorer</h1><p id="xpwhere" role="status"></p>`;
  const side=$('.xp_side');side.innerHTML=m?xpModel(m):`<div class="xp_strip" role="region" aria-label="Modèles de journées">${MODELES.map(xpCard).join('')}</div>`;side.scrollTop=0;
- photos();if(!m){const s=$('.xp_strip');s.onscroll=xpSlid;s.onpointerdown=()=>xpHush=0}
+ photos();if(!m){const s=$('.xp_strip');s.onscroll=xpSlid;s.onpointerdown=()=>xpHush=0;xpMinis()}
  try{xpDraw(m)}catch(e){console.error(e);closeExplorer();xpKey=key;$('#xpmap').innerHTML='<p class="xp_none">La carte n’a pas pu s’afficher. Les modèles sont là quand même.</p>'}
  if(!m){xpMark();requestAnimationFrame(()=>xpShow(false))}
  if(fresh&&(m||was))side.closest('.xp_').querySelector('h1')?.focus({preventScroll:true});
@@ -55,7 +64,7 @@ function xpNew(){
 }
 const xpCities=()=>[...new Set(MODELES.map(m=>m.city))].map(c=>MODELES.filter(m=>m.city===c));
 /* place libre autour du tracé : le titre posé en haut, les crédits en bas */
-const xpRoom=(m=xpOf(xpOpen))=>{const h=!wideScreen.matches&&getComputedStyle($('.xp_head')).gridRowStart==='1'?$('.xp_head').getBoundingClientRect().bottom:20,z=xpMap.getSize();return m?{paddingTopLeft:[34,Math.min(h+18,z.y*.4)],paddingBottomRight:[34,Math.min(52,z.y*.2)]}:{paddingTopLeft:[34,Math.min(h+50,z.y*.45)],paddingBottomRight:[34,20]}};
+const xpRoom=(m=xpOf(xpOpen))=>{const h=!wideScreen.matches&&getComputedStyle($('.xp_head')).gridRowStart==='1'?$('.xp_head').getBoundingClientRect().bottom:20,z=xpMap.getSize();return m?{paddingTopLeft:[34,Math.min(h+18,z.y*.4)],paddingBottomRight:[wideScreen.matches?50:78,Math.min(60,z.y*.24)]}:{paddingTopLeft:[34,Math.min(h+50,z.y*.45)],paddingBottomRight:[34,20]}};
 function xpFit(move=true){
  if(!xpMap)return;const m=xpOf(xpOpen),pts=m?m.days[xpDay].steps.map(s=>s.slice(2,4)).concat(xpWays(m.days[xpDay]).flatMap(w=>w.pts)):MODELES.map(at),o={...xpRoom(m),maxZoom:m?16.5:18,animate:false};
  if(move&&!lessMotion.matches&&xpMap._loaded)xpMap.flyToBounds(pts,{...o,animate:true,duration:.9});else xpMap.fitBounds(pts,o);
@@ -64,13 +73,13 @@ function xpDraw(m){
  const first=!xpMap;if(first){xpNew();xpFit(false)}
  [...xpLines,...xpPins.map(p=>p.mark),...xpStops].forEach(l=>l.remove());xpLines=[];xpPins=[];xpStops=[];
  if(!m){
-  xpPins=xpCities().map(l=>{const icon=L.divIcon({className:'xp_at',iconSize:[0,0],html:`<u></u><i class="xp_dot" style="${xpStyle(l[0])}"></i><span class="xp_pin" style="${xpStyle(l[0])}">${xpTrace(l[0],44,3)}${l.length>1?`<em>${l.length}</em>`:''}<b>${esc(l[0].city)}</b></span>`}),mark=L.marker(at(l[0]),{icon,title:'',alt:`${l[0].city}, ${l.length>1?l.length+' modèles':'un modèle'}`}).addTo(xpMap);
+  xpPins=xpCities().map(l=>{const icon=L.divIcon({className:'xp_at',iconSize:[0,0],html:`<u></u><i class="xp_dot"></i><span class="xp_pin">${xpPic(l[0],50)}${l.length>1?`<em>${l.length}</em>`:''}<b>${esc(l[0].city)}</b></span>`}),mark=L.marker(at(l[0]),{icon,title:'',alt:`${l[0].city}, ${l.length>1?l.length+' modèles':'un modèle'}`}).addTo(xpMap);
    mark.on('click',()=>xpCity(l));const e=mark.getElement();e.setAttribute('aria-label',`${l[0].city}, ${l.length>1?l.length+' modèles':'un modèle'}`);return{l,mark}});
-  if(!first)xpFit(!!xpMoved);xpMoved=null;xpPlace();return xpWhere();
+  xpMinis();if(!first)xpFit(!!xpMoved);xpMoved=null;xpPlace();return xpWhere();
  }
- const d=m.days[xpDay],tint=xpTint(m),put=(p,o)=>{const l=L.polyline(p,{interactive:false,lineCap:'round',lineJoin:'round',...o}).addTo(xpMap);xpLines.push(l);return l},ways=xpWays(d);
+ const d=m.days[xpDay],tint=XPINK,put=(p,o)=>{const l=L.polyline(p,{interactive:false,lineCap:'round',lineJoin:'round',...o}).addTo(xpMap);xpLines.push(l);return l},ways=xpWays(d);
  ways.forEach(w=>put(w.pts,w.foot?{color:haloColor(),weight:11}:{color:haloColor(),weight:8}));const tops=ways.map(w=>put(w.pts,w.foot?{color:tint,weight:6}:{color:tint,weight:4,dashArray:'1 9'}));
- xpStops=d.steps.map((s,i)=>L.marker(s.slice(2,4),{keyboard:false,icon:L.divIcon({className:'xp_at',iconSize:[0,0],html:`<span class="xp_num" style="${xpStyle(m)}">${i+1}</span>`})}).on('click',()=>xpFocus(i,true)).addTo(xpMap));
+ xpStops=d.steps.map((s,i)=>L.marker(s.slice(2,4),{keyboard:false,icon:L.divIcon({className:'xp_at',iconSize:[0,0],html:`<span class="xp_num">${i+1}</span>`})}).on('click',()=>xpFocus(i,true)).addTo(xpMap));
  const go=()=>{if(xpMap&&xpOpen===m.id)xpRun(tops,ways)};if(first||lessMotion.matches)xpFit(false);else{xpFit();xpMap.once('moveend',go)}
 }
 /* le tracé se dessine une fois, dans l'ordre de la journée */
@@ -79,7 +88,7 @@ function xpRun(tops,ways){
 }
 /* deux villes voisines : leurs affiches s'écartent, un trait les relie à leur vraie place */
 function xpPlace(){
- if(!xpPins.length)return;const z=xpMap.getSize(),small=z.y<400&&z.x<700,l=xpPins.map(p=>{const q=xpMap.latLngToContainerPoint(p.mark.getLatLng());return{p,q,x:q.x,y:q.y-(small?32:40)}}),W=small?52:62,H=small?56:74,r0=$('#xpmap').getBoundingClientRect(),hd=$('.xp_head').getBoundingClientRect(),hx=wideScreen.matches?0:hd.right-r0.left+W/2+2,hy=hd.bottom-r0.top+(small?22:30);
+ if(!xpPins.length)return;const z=xpMap.getSize(),small=z.y<400&&z.x<700,l=xpPins.map(p=>{const q=xpMap.latLngToContainerPoint(p.mark.getLatLng());return{p,q,x:q.x,y:q.y-(small?32:40)}}),W=small?52:64,H=small?56:76,r0=$('#xpmap').getBoundingClientRect(),hd=$('.xp_head').getBoundingClientRect(),hx=wideScreen.matches?0:hd.right-r0.left+W/2+2,hy=hd.bottom-r0.top+(small?22:30);
  for(let n=0;n<120;n++){let moved=false;
   for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j++){const a=l[i],b=l[j],dx=b.x-a.x,dy=b.y-a.y,ox=W-Math.abs(dx),oy=H-Math.abs(dy);if(ox<=0||oy<=0)continue;moved=true;if(ox<oy){const s=(dx<0?-1:1)*(ox/2+.5);a.x-=s;b.x+=s}else{const s=(dy<0?-1:1)*(oy/2+.5);a.y-=s;b.y+=s}}
   for(const a of l)if(a.q.x>0&&a.q.x<z.x&&a.q.y>0&&a.q.y<z.y){a.x=Math.max(W/2+2,Math.min(z.x-W/2-2,a.x));a.y=Math.max(small?26:34,Math.min(z.y-(small?74:66),a.y));/* jamais sous le titre */if(a.x<hx&&a.y<hy){if(hx-a.x<hy-a.y&&hx<z.x-W/2)a.x=hx;else a.y=hy}}
