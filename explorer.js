@@ -1,7 +1,8 @@
-/* Onglet « Explorer » : une carte, une petite affiche par ville, et des modèles de journées à mettre dans son voyage.
+/* Les modèles : une page avec une carte et une petite affiche par ville, et des propositions là où elles servent :
+   nouveau voyage, journée vide, ajout d'un step. La page n'a pas d'onglet ; xpFrom retient d'où l'on vient.
    Les modèles viennent de modeles.js : seulement des lieux publics, rien d'un voyage réel. */
 ICONS.explore='<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.700 8.300l-2 5.400-5.400 2 2-5.400z"/>';
-let xpMap=null,xpOpen='',xpDay=0,xpSel=0,xpKey='',xpLines=[],xpPins=[],xpStops=[],xpMoved=null,xpHush=0;
+let xpMap=null,xpOpen='',xpDay=0,xpSel=0,xpKey='',xpLines=[],xpPins=[],xpStops=[],xpMoved=null,xpHush=0,xpFrom={tab:'jour'};/* xpFrom : écran d'avant, et si besoin le modèle ouvert directement (id), la journée à remplir (date), le formulaire à rouvrir (form) */
 const XPINK='#ff5a4e';
 /* tous les modèles, ceux de Mapstep puis ceux des utilisateurs, rangés par ville */
 MODELES.forEach(m=>m.by='Mapstep');
@@ -16,11 +17,11 @@ const xpKm=l=>l.reduce((n,d)=>n+d.chemins.reduce((a,c)=>a+c[1],0),0),xpCount=l=>
 const xpWalk=l=>{const n=xpKm(l);return`${n<10?n.toFixed(1).replace('.',',').replace(',0',''):Math.round(n)} km à pied`};
 const xpFacts=m=>`${m.days.length>1?m.days.length+' jours, ':''}${xpCount(m.days)} steps, ${xpWalk(m.days)}`;
 /* petit morceau de la vraie carte, cadré sur le tracé : les rues, l'eau et les parcs, puis le chemin par-dessus */
-const xpPic=(m,size)=>`<canvas class="xp_mini" data-m="${m.id}" data-s="${size}" aria-hidden="true"></canvas>`;
+const xpPic=(m,size,day='')=>`<canvas class="xp_mini" data-m="${m.id}" data-d="${day}" data-s="${size}" aria-hidden="true"></canvas>`;
 const xpWorld=([lat,lng])=>{const s=Math.sin(lat*Math.PI/180);return[(lng+180)/360,.5-Math.log((1+s)/(1-s))/(4*Math.PI)]};
 async function xpMini(e){
  const m=xpOf(e.dataset.m),size=+e.dataset.s,dpr=Math.min(devicePixelRatio||1,3),g=e.getContext('2d'),c=FOND[darkMap.matches?'sombre':'clair'];
- const d=m.days.reduce((a,b)=>b.steps.length>a.steps.length?b:a),l=xpWays(d).flatMap(w=>w.pts).map(xpWorld),X=l.map(p=>p[0]),Y=l.map(p=>p[1]),x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y);
+ const d=m.days[e.dataset.d||-1]||m.days.reduce((a,b)=>b.steps.length>a.steps.length?b:a),l=xpWays(d).flatMap(w=>w.pts).map(xpWorld),X=l.map(p=>p[0]),Y=l.map(p=>p[1]),x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y);
  /* k : largeur du monde en points d'écran */
  const small=size<60,k=(size-(small?20:30))/Math.max(x1-x0,y1-y0),ox=(x0+x1)/2*k-size/2,oy=(y0+y1)/2*k-size/2,z=Math.log2(k/256),dz=Math.max(0,Math.min(13,Math.floor(z)-1)),n=2**dz,t=k/n;
  e.width=e.height=size*dpr;const way=()=>{g.setTransform(dpr,0,0,dpr,-ox*dpr,-oy*dpr);g.lineCap=g.lineJoin='round';for(const[w,col]of[[small?6:7,haloColor()],[small?3:4,XPINK]]){g.beginPath();l.forEach(([x,y])=>g.lineTo(x*k,y*k));g.lineWidth=w;g.strokeStyle=col;g.stroke()}
@@ -41,7 +42,7 @@ function xpRow(s,i){
 }
 function xpModel(m){
  const d=m.days[xpDay],s=xpSteps(d);
- return`<div class="xp_model"><h1 tabindex="-1">${esc(m.title)}</h1><p class="xp_facts">${esc(m.city)}. ${cap(xpFacts(m))}.</p><div class="xp_sign"><span>Par ${xpBy(m)}</span><span class="xp_aime">${pubHeartBox(m)}</span></div>${m.days.length>1?`<div class="xp_days" role="group" aria-label="Jours du modèle">${m.days.map((x,i)=>`<button data-a="xpday" data-v="${i}" aria-pressed="${i===xpDay}">Jour ${i+1}</button>`).join('')}</div>${m.key?'':`<h2>${esc(d.title)}</h2>`}`:''}<ol class="xp_list">${s.map((x,i)=>xpRow(x,i)).join('')}</ol>${pubTools(m)}</div><div class="xp_use"><button class="big" data-a="xpuse">Utiliser ce modèle</button></div>`;
+ return`<div class="xp_model"><h1 tabindex="-1">${esc(m.title)}</h1><p class="xp_facts">${esc(m.city)}. ${cap(xpFacts(m))}.</p><div class="xp_sign"><span>Par ${xpBy(m)}</span><span class="xp_aime">${pubHeartBox(m)}</span></div>${m.days.length>1?`<div class="xp_days" role="group" aria-label="Jours du modèle">${m.days.map((x,i)=>`<button data-a="xpday" data-v="${i}" aria-pressed="${i===xpDay}">Jour ${i+1}</button>`).join('')}</div>${m.key?'':`<h2>${esc(d.title)}</h2>`}`:''}<ol class="xp_list">${s.map((x,i)=>xpRow(x,i)).join('')}</ol>${pubTools(m)}</div><div class="xp_use">${xpDate(m)?`<button class="big" data-a="xpadd" data-v="${xpFrom.date}">Ajouter au ${shortDay(xpFrom.date)}</button><button class="plain" data-a="xpuse">Autre jour</button>`:'<button class="big" data-a="xpuse">Utiliser ce modèle</button>'}</div>`;
 }
 function renderExplorer(){
  const m=xpOf(xpOpen),wide=wideScreen.matches,key=[xpOpen,xpDay,wide].join();if(!m)xpOpen='';
@@ -49,13 +50,13 @@ function renderExplorer(){
  if(key===xpKey&&$('.xp_'))return;
  if(!$('.xp_')){closeExplorer();V.innerHTML=`<div class="xp_"><div class="xp_map"><div id="xpmap"></div><div class="xp_foot"><small><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">©&nbsp;OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">©&nbsp;OpenStreetMap</a></small><button class="round" data-a="xpfit" aria-label="Tout voir">${ic('full')}</button></div></div><div class="xp_head"></div><div class="xp_pub" hidden></div><div class="xp_side"></div></div>`}
  const fresh=key!==xpKey,was=xpKey.split(',')[0];xpKey=key;
- $('.xp_').classList.toggle('open',!!m);
- $('.xp_head').innerHTML=m?`<button class="xp_back" data-a="xpback">${ic('back',20)} Tous les modèles</button>`:`<h1 tabindex="-1">Explorer</h1><p id="xpwhere" role="status"></p>`;
+ $('.xp_').classList.toggle('open',!!m);$('.xp_').classList.toggle('seul_',!T);
+ $('.xp_head').innerHTML=m?`<button class="xp_back" data-a="xpback">${ic('back',20)} ${xpFrom.id===m.id?'Retour':'Tous les modèles'}</button>`:`<button class="xp_quit" data-a="xpleave" aria-label="Retour">${ic('back',24)}</button><div><h1 tabindex="-1">Modèles</h1><p id="xpwhere" role="status"></p></div>`;
  pubButton();pubLoad();
  const side=$('.xp_side');side.innerHTML=m?xpModel(m):`<div class="xp_strip" role="region" aria-label="Modèles de journées">${xpAll.map(xpCard).join('')}</div>`;side.scrollTop=0;
  photos();if(!m){pubDrawn=pubSig();const s=$('.xp_strip');s.onscroll=xpSlid;s.onpointerdown=()=>xpHush=0;xpMinis()}
  try{xpDraw(m)}catch(e){console.error(e);closeExplorer();xpKey=key;$('#xpmap').innerHTML='<p class="xp_none">La carte n’a pas pu s’afficher. Les modèles sont là quand même.</p>'}
- if(!m){xpMark();requestAnimationFrame(()=>xpShow(false))}
+ if(!m){xpMark();/* la souris déjà posée là ne change pas l'affiche choisie */clearTimeout(xpHush);xpHush=setTimeout(()=>xpHush=0,400);requestAnimationFrame(()=>xpShow(false))}
  if(fresh&&(m||was))side.closest('.xp_').querySelector('h1')?.focus({preventScroll:true});
 }
 function closeExplorer(){xpMap?.remove();xpMap=null;xpLines=[];xpPins=[];xpStops=[];xpKey=''}
@@ -141,10 +142,11 @@ function xpFocus(i,list){
 function xpForTrip(d){
  let end=0;return xpSteps(d).map((s,i)=>{const t=toMin(s.time),keep=!i||s.cat==='Restaurant'||t-end>60;end=t+(duration(s.duration)||60);return{...s,time:keep?s.time:momentOf(s.time)}});
 }
+const xpNear=(b,m)=>placed(b)?km(b,m)<40:norm(b.name)===norm(m.city);
 /* jours du voyage ouvert où ce modèle a sa place : même ville, ou ville pas encore choisie dans le même pays */
-const xpFits=m=>T.days.filter(d=>{const b=baseOf(d);return b?placed(b)?km(b,m)<40:norm(b.name)===norm(m.city):!!m.cc&&T.cc===m.cc});
+const xpFits=m=>T.days.filter(d=>{const b=baseOf(d);return b?xpNear(b,m):!!m.cc&&T.cc===m.cc});
 function xpUse(){
- const m=xpOf(xpOpen);if(!m)return;const l=xpFits(m),d=m.days[xpDay],many=m.days.length>1;
+ const m=xpOf(xpOpen);if(!m)return;const l=T?xpFits(m):[],d=m.days[xpDay],many=m.days.length>1;
  const fresh=`<button class="info" data-a="xpnew">${ic('more')}<span><b>Créer un voyage</b><small>${many?`Les ${m.days.length} jours`:'Une journée'} à ${esc(m.city)}, à la date que tu choisis</small></span></button>`;
  if(!l.length)return xpNewTrip();
  sheetWith('Utiliser ce modèle',`<p>${esc(many?`Jour ${xpDay+1} : ${d.title}`:m.title)}</p><h3>Ajouter à « ${esc(T.name)} »</h3><div class="menu_">${l.map(x=>`<button class="info" data-a="xpadd" data-v="${x.date}">${ic('days')}<span><b>${cap(fr(x.date))}</b><small>${x.steps.length?`${cap(few(x.steps.length,'un step déjà prévu','steps déjà prévus'))}`:'Journée libre'}</small></span></button>`).join('')}</div><h3>Ou à part</h3><div class="menu_">${fresh}</div>`);
@@ -175,9 +177,56 @@ function xpNewTrip(){
   l[k]={name:v.tname.trim()||m.city,city:m.city,lat:m.lat,lng:m.lng,currency:m.cur,days:m.days.map((d,i)=>({date:add(start,i),title:m.key?'':d.title,steps:xpForTrip(d)})),checklist:['Papiers d’identité','Billets','Chargeur'],info:[]};
   if(!ls.set('trips',l))return;xpOpen='';tab='jour';await open_(k);if(id===k)toast('Voyage créé. Change ce que tu veux.')},'','Créer le voyage');
 }
+/* ---- ouvrir la page, et revenir d'où l'on vient ---- */
+function xpGo(o={}){
+ if(S.open)S.close();{const e=$('#toast');/* un simple avis couvrirait le bouton du bas */if(e?.lastChild.textContent==='OK')e.remove()}xpFrom={tab:tab==='explorer'?xpFrom.tab:tab,...o};xpOpen=o.id||'';xpDay=o.day||0;xpTapped='';xpKey='';
+ const b=T&&baseOf(curDay()),i=xpAll.findIndex(m=>o.id?m.id===o.id:b&&xpNear(b,m));xpSel=Math.max(0,i);tab='explorer';edit=false;mapAll=false;render();scrollTo(0,0);
+}
+function xpLeave(){
+ const f=xpFrom;xpOpen='';if(!T){tab='jour';home();return f.form&&newTrip()}
+ tab=f.tab||'jour';lastDay='';render();scrollTo(0,0);
+}
+/* la journée d'où l'on vient, si ce modèle peut y aller */
+const xpDate=m=>T&&xpFrom.date&&xpFits(m).some(d=>d.date===xpFrom.date)?xpFrom.date:'';
+/* ---- propositions là où elles servent ---- */
+/* journées toutes faites pour ce jour : même ville, et pas déjà dans le voyage */
+function xpPlans(d){
+ const c=baseOf(d);if(!c)return[];const had=T.days.flatMap(x=>x.steps).map(s=>norm(s.name));
+ return xpAll.filter(m=>xpNear(c,m)).flatMap(m=>m.days.map((x,i)=>({m,i,x}))).filter(p=>p.x.steps.filter(s=>had.includes(norm(s[0]))).length*2<p.x.steps.length);
+}
+const readyBox=d=>{pubLoad();const n=xpPlans(d).length;return n?`<button class="wide ideas" data-a="ready" data-n="${n}">${ic('explore',20)} ${n>1?'Des journées toutes faites':'Une journée toute faite'}</button>`:''};
+const xpTitle=p=>p.m.days.length<2?p.m.title:p.m.key?`${p.m.title}, jour ${p.i+1}`:p.x.title;
+function readySheet(l){
+ sheetWith('Journées toutes faites',`<p>À ${esc(baseOf(curDay()).name)}, pour le ${shortDay(sel)}.</p><div class="prets_">${l.slice(0,12).map(p=>`<button class="xp_card" data-a="xpready" data-v="${p.m.id}" data-i="${p.i}">${xpPic(p.m,64,p.i)}<span class="xp_txt"><small>Par ${xpBy(p.m)}</small><b>${esc(xpTitle(p))}</b><span>${xpCount([p.x])} steps, ${xpWalk([p.x])}</span></span></button>`).join('')}</div><button class="plain" data-a="xpall">Voir tous les modèles ${ic('next',18)}</button>`);xpMinis();
+}
+/* nouveau voyage : la ville choisie, ses modèles viennent sous elle */
+const xpOffers=()=>{const i=S.querySelector('[name=city]'),c=S.geo?.city,n=norm((i?.value||'').split(',')[0]);return!i||inCountry()||n.length<3?[]:xpAll.filter(m=>c&&placed(c)?km(c,m)<40:norm(m.city)===n).slice(0,5)};
+function xpOffer(){
+ const box=S.querySelector('#toutfait');if(!box)return;const l=xpOffers(),k=l.map(m=>m.id).join();if(box.dataset.k===k)return;box.dataset.k=k;const was=S.querySelector('[name=modele]:checked')?.value||'';
+ const row=(v,pic,t,s)=>`<label class="pret1_">${pic}<span class="xp_txt"><b>${t}</b><span>${s}</span></span><input type="radio" name="modele" value="${v}" ${v===was?'checked':''}></label>`;
+ box.innerHTML=l.length?`<div class="field"><span>Comment commencer ?</span><div class="prets_" role="radiogroup" aria-label="Comment commencer ?">${row('',`<i class="vierge_">${ic('more',24)}</i>`,'Partir de zéro','Je choisis mes steps')}${l.map(m=>row(m.id,xpPic(m,64),esc(m.title),`${xpFacts(m)}, par ${xpBy(m)}`)).join('')}</div></div>`:`<button type="button" class="plain" data-a="xpall">Voir tous les modèles ${ic('next',18)}</button>`;
+ if(l.length&&!box.querySelector(':checked'))box.querySelector('[name=modele]').checked=true;xpMinis();
+}
+function xpOffering(){
+ const f=S.querySelector('form'),later=()=>setTimeout(xpOffer);f.addEventListener('input',later);f.addEventListener('click',later);
+ /* un modèle plus long que le voyage : la date de retour suit */
+ f.addEventListener('change',e=>{const a=f.elements.start,z=f.elements.end,m=xpOf(f.elements.modele?.value);if(m&&a.value&&/modele|start|end/.test(e.target.name)){const n=add(a.value,m.days.length-1);if(z.value<n)z.value=n}});
+ xpOffer();pubLoad();
+}
+/* met le modèle dans les jours tout neufs ; avec un vol le premier jour, il commence le lendemain s'il y a la place */
+function xpFill(days,m,fly){
+ const k=fly&&days.length>m.days.length?1:0;m.days.forEach((x,i)=>{const d=days[i+k];if(d)Object.assign(d,{title:m.key?'':x.title,steps:xpForTrip(x)})});
+}
+/* ajouter un step : les lieux des modèles de la ville, les plus repris d'abord ; « Déjeuner à… » n'est pas un lieu */
+function xpPlaces(d){
+ const c=baseOf(d),l=[];if(c)for(const m of xpAll.filter(m=>xpNear(c,m)))for(const s of m.days.flatMap(xpSteps)){if(isMeal(s)&&/^(dejeuner|diner|brunch|petit dejeuner|repas)\b/.test(norm(s.name)))continue;const old=l.find(x=>sameSpot(x,s));if(old){old.times++;continue}
+  l.push({name:s.name,n:s.name,lat:s.lat,lng:s.lng,sort:s.cat,about:s.tip||'',photo:null,times:1,g:{name:s.name},step(){const{time,...o}=s;return{...o,time:'',...(this.photo?.by?{photo:this.photo}:{})}}})}
+ return l.sort((a,b)=>b.times-a.times);
+}
 const xpActions={xpopen:(b,v)=>{xpOpen=v;xpDay=0;xpSel=Math.max(0,xpAll.findIndex(m=>m.id===v));xpTapped='';render()},
- xpback:()=>{xpOpen='';xpDay=0;xpMoved=true;xpTapped='';render()},
+ xpback:()=>{if(xpFrom.id===xpOpen)return xpLeave();xpOpen='';xpDay=0;xpMoved=true;xpTapped='';render()},
+ xpleave:xpLeave,xpall:()=>xpGo({form:!T}),xpready:(b,v)=>xpGo({id:v,day:+b.dataset.i,date:sel}),ready:()=>{const l=xpPlans(curDay());l.length===1?xpGo({id:l[0].m.id,day:l[0].i,date:sel}):readySheet(l)},
  xpday:(b,v)=>{xpDay=+v;render();$('.xp_days [aria-pressed=true]')?.focus({preventScroll:true})},
  xpstep:(b,v)=>xpFocus(+v),xpfit:()=>xpFit(true,true),xpuse:xpUse,xpadd:(b,v)=>xpAdd(v),xpnew:xpNewTrip};
 /* souris : l'affiche survolée dans la liste ressort sur la carte */
-V.addEventListener('mouseover',e=>{const c=e.target.closest?.('.xp_card');if(!c||!wideScreen.matches||+c.dataset.i===xpSel)return;xpSel=+c.dataset.i;xpMark()});
+V.addEventListener('mouseover',e=>{const c=e.target.closest?.('.xp_card');if(!c||xpHush||!wideScreen.matches||+c.dataset.i===xpSel)return;xpSel=+c.dataset.i;xpMark()});

@@ -95,7 +95,7 @@ function program(d){
   <div class="line compact">${d.steps.map((s,i)=>sortRow(d,i)).join('')||'<p>Journée libre pour l’instant.</p>'}</div>
   <button class="big" data-a="mode">Terminé</button><div class="actions_"><button class="ghost" data-a="quick">Coller une liste de lieux</button><button class="ghost" data-a="title">Titre de la journée</button><button class="ghost" data-a="daycity">Ville de la journée</button></div>${dayButton(d)}`;
  return`${facts}${moveRow(d)}${dayLine(d,done,first)}
-  ${d.steps.length?`<button class="plain addstep" data-a="add">${ic('more',20)} Ajouter un step</button>`:`${wideScreen.matches?'<button class="big" data-a="add">Ajouter un step</button>':''}${ideaBox()}<button class="wide" data-a="quick">${ic('paste',20)} Coller une liste de lieux</button>`}
+  ${d.steps.length?`<button class="plain addstep" data-a="add">${ic('more',20)} Ajouter un step</button>`:`${wideScreen.matches?'<button class="big" data-a="add">Ajouter un step</button>':''}${readyBox(d)}${ideaBox()}<button class="wide" data-a="quick">${ic('paste',20)} Coller une liste de lieux</button>`}
   <div class="two"><button data-a="aroundme">${ic('near',20)} Autour de moi</button>${poster.good(d)&&!sharing(d)?`<button data-a="poster" data-v="${d.date}">${ic('share',20)} Partager</button>`:''}</div>${dayWishes(d)}${d.steps.some((x,i)=>linked(prior(d,i),x))||townMove(d)?credits():''}`;
 }
 /* « Tout » : les jours et leur couleur sur la carte */
@@ -146,11 +146,11 @@ function renderDay(d){
  D.style.setProperty('--tops',$('.topbar').offsetHeight+'px');
  const l=leadOf(d),next=l.al!=null,y=lastNight();
  /* sous la phrase, seulement ce qui sert à ce moment-là : retour à l'hôtel, comptes, album, idées */
- const extra=mapAll?dayKeys():(line?'':lostHint(d))+(y&&d.date===sim?returnRow(y,true):'')+(l.home&&!line?returnRow(d):'')+shareCard(d)+(l.end?lastBills()+albumEnd():'')+(l.empty&&!line?`${ideaBox()}${T.days.some(x=>x.steps.length)?'':`<button class="wide" data-a="pastelist">${ic('paste',20)} Coller une liste de lieux</button>`}`:'');
+ const extra=mapAll?dayKeys():(line?'':lostHint(d))+(y&&d.date===sim?returnRow(y,true):'')+(l.home&&!line?returnRow(d):'')+shareCard(d)+(l.end?'<div id="pubend"></div>'+lastBills()+albumEnd():'')+(l.empty&&!line?`${readyBox(d)}${ideaBox()}${T.days.some(x=>x.steps.length)?'':`<button class="wide" data-a="pastelist">${ic('paste',20)} Coller une liste de lieux</button>`}`:'');
  /* la ligne dit déjà quand partir : la phrase n'y est lue que par les lecteurs d'écran */
  const lead=`<div class="lead${line&&(next||edit)?' sr':''}" id="lead" data-i="${d.date===sim?nextIndex(d):-1}" data-c="${d.date===sim?nowIndex(d):-1}"><div><div id="eyebrow"></div><h1 id="phrase"></h1><p id="where"></p><p class="livebox" data-i="${d.date===sim&&nextIndex(d)>=0?nextIndex(d):-9}" hidden></p></div><div id="goround"></div></div>`;
  const elastic=!edit&&!fresh?lineBefore(d):null;$('.panel').innerHTML=`<div class="pane">${lead}${edit?'<h1 id="title">Organiser la journée</h1>':`${!line&&next?alertLine(l.al):''}<div id="go"></div>${extra}`}${line?`${edit?'':newsBox()}${program(d)}`:''}</div>`;
- paintLead(d);paintPicks(d);V.querySelectorAll('[data-mini]').forEach(poster.mini);
+ if(l.end){pubLoad();pubEnd()}paintLead(d);paintPicks(d);V.querySelectorAll('[data-mini]').forEach(poster.mini);
  const on=$('.days .on');if(on)on.parentNode.scrollLeft=on.offsetLeft-on.parentNode.clientWidth/2+on.offsetWidth/2;edgeDays();slid();
  try{drawMap(d,nextIndex(d))}catch(e){console.error(e);closeMap();notice('La carte n’a pas pu s’afficher. <button data-a="mapretry">Réessayer</button>')}
  const p=$('.pane');p.scrollTop=kept;

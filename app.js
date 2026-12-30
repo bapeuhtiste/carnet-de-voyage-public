@@ -198,14 +198,14 @@ function form(title,fields,done,extra='',ok='Enregistrer'){
  S.staying=null;const geo=S.geo={};S.querySelectorAll('[data-addr]').forEach(i=>suggest(i,geo));
  S.showModal();
 }
-function newTrip(){form('Nouveau voyage',[...whereFields(),['start','Date de départ',add(sim,30),'date'],['end','Date de retour',add(sim,33),'date'],likeField(),{more:'Vol, hôtel et autres options'},['tname','Nom du voyage (facultatif)'],['cur','Monnaie (remplie automatiquement)'],...travelFields()],async(v,geo)=>{
- const likes=[...S.querySelectorAll('[name=likes]:checked')].map(x=>x.value);let c=geo.city;const city=v.city.split(',')[0].trim(),land=v.mode==='pays';if(!c)try{c=await cityPoint(v.city,land?'country':'city')}catch{}
+function newTrip(){form('Nouveau voyage',[...whereFields(),{html:'<div id="toutfait"></div>'},['start','Date de départ',add(sim,30),'date'],['end','Date de retour',add(sim,33),'date'],likeField(),{more:'Vol, hôtel et autres options'},['tname','Nom du voyage (facultatif)'],['cur','Monnaie (remplie automatiquement)'],...travelFields()],async(v,geo)=>{
+ const likes=[...S.querySelectorAll('[name=likes]:checked')].map(x=>x.value);const m=v.mode!=='pays'&&v.modele?xpOf(v.modele):null;let c=geo.city||m&&{lat:m.lat,lng:m.lng,cc:m.cc};const city=v.city.split(',')[0].trim(),land=v.mode==='pays';if(!c)try{c=await cityPoint(v.city,land?'country':'city')}catch{}
  const start=v.start||sim,n=Math.min(60,Math.max(1,Math.round((day_(v.end||start)-day_(start))/864e5)+1)),k='v'+Date.now();
- const l=local();l[k]={name:v.tname||`${city} ${start.slice(0,4)}`,...(land?{country:city,cc:c?.cc}:{city}),lat:c?.lat,lng:c?.lng,currency:v.cur.toUpperCase().trim()||MONEY[c?.cc]||'EUR',...(likes.length?{likes}:{}),days:Array.from({length:n},(_,i)=>({date:add(start,i),title:'',steps:[]})),checklist:['Papiers d’identité','Billets','Chargeur'],info:[]};
- delete geo.city;applyTravel(l[k],v,geo);
- if(ls.set('trips',l)){await open_(k);if(id===k){if(land)cityForm(T.days[0],true);else if(likes.length)ideaActions.ideas()}}
+ const l=local();l[k]={name:v.tname||`${city} ${start.slice(0,4)}`,...(land?{country:city,cc:c?.cc}:{city}),lat:c?.lat,lng:c?.lng,currency:v.cur.toUpperCase().trim()||MONEY[c?.cc]||m?.cur||'EUR',...(likes.length?{likes}:{}),days:Array.from({length:n},(_,i)=>({date:add(start,i),title:'',steps:[]})),checklist:['Papiers d’identité','Billets','Chargeur'],info:[]};
+ if(m)xpFill(l[k].days,m,v.from||v.to);delete geo.city;applyTravel(l[k],v,geo);
+ if(ls.set('trips',l)){await open_(k);if(id===k){if(land)cityForm(T.days[0],true);else if(m)toast('Voyage créé. Change ce que tu veux.');else if(likes.length)ideaActions.ideas()}}
 },'','Créer le voyage');
- whereMode();const a=S.querySelector('[name=start]'),z=S.querySelector('[name=end]');a.onchange=()=>{if(a.value&&z.value<a.value)z.value=add(a.value,3)};
+ whereMode();xpOffering();const a=S.querySelector('[name=start]'),z=S.querySelector('[name=end]');a.onchange=()=>{if(a.value&&z.value<a.value)z.value=add(a.value,3)};
 }
 async function weather(d){
  const box=$('#meteo'),trip=T,n=Math.round((day_(d.date)-day_(iso(new Date())))/864e5);if(!box||n<0)return;
@@ -407,7 +407,7 @@ async function receive(){
 
 const swap_=(d,i,j)=>{const a=d.steps;if(j>=0&&j<a.length){reorder(d,()=>{[a[i],a[j]]=[a[j],a[i]]},a[i]);save();render()}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v,d=T&&(T.days.find(x=>x.date===sel)||T.days[0]);if(accountFirst(a))return;
- ({home,new:newTrip,open:()=>open_(v),close:()=>S.close(),tab:()=>{const again=onDay(),e=$('#toast');/* un simple avis ne suit pas d'un écran à l'autre ; « Annuler » reste */if(e?.lastChild.textContent==='OK')e.remove();if(v==='explorer'&&tab===v)xpOpen='';tab=v;edit=false;part='';if(v==='jour'){mapAll=false;picked=null;lastDay='';/* un second appui ramène à aujourd'hui */if(again&&T.days.some(x=>x.date===today_()))sel=today_()}toolFrom=false;if(v==='outils')tool='';render();scrollTo(0,0)},day:()=>{sel=v;mapAll=false;render()},mode:()=>{edit=!edit;tab='prog';render()},
+ ({home,new:newTrip,open:()=>open_(v),close:()=>S.close(),tab:()=>{const again=onDay(),e=$('#toast');/* un simple avis ne suit pas d'un écran à l'autre ; « Annuler » reste */if(e?.lastChild.textContent==='OK')e.remove();tab=v;edit=false;part='';if(v==='jour'){mapAll=false;picked=null;lastDay='';/* un second appui ramène à aujourd'hui */if(again&&T.days.some(x=>x.date===today_()))sel=today_()}toolFrom=false;if(v==='outils')tool='';render();scrollTo(0,0)},day:()=>{sel=v;mapAll=false;render()},mode:()=>{edit=!edit;tab='prog';render()},
  step:()=>edit?stepForm(d,d.steps[+v]):sheet(d,+v),edit:()=>{S.close();stepForm(d,d.steps[+v])},
  del:()=>{{const before=structuredClone(T.days);reorder(d,()=>d.steps.splice(d.steps.indexOf(S.current.s),1));S.close();save();render();toast('Step supprimé.',before)}},
  up:()=>swap_(d,+v,+v-1),down:()=>swap_(d,+v,+v+1),

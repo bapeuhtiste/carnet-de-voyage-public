@@ -8,7 +8,7 @@ function keepVersion(k,force){
  const text=JSON.stringify(t);if(l[0]&&JSON.stringify(l[0].trip)===text)return;
  l.unshift({at:Date.now(),trip:JSON.parse(text)});l.length=Math.min(l.length,MAXV);while(l.length&&!quiet('versions-'+k,l))l.pop();
 }
-function forget(k){for(const x of['versions-','journal-','moi-','vu-'])localStorage.removeItem(x+k)}
+function forget(k){for(const x of['versions-','journal-','moi-','vu-','modele-'])localStorage.removeItem(x+k)}
 /* résume en français ce qui change entre deux états {trip,resas} */
 function describe(a,b,by=''){
  const out=[],short=d=>d?fr(d,{weekday:'short',day:'numeric'}):'envies',all=t=>Object.fromEntries([...t.days,{uid:'envies',steps:t.wishes||[]}].flatMap(d=>d.steps.map(s=>[s.uid,{s,d}]))),x=all(a.trip),y=all(b.trip);

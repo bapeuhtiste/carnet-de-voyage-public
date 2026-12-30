@@ -74,7 +74,8 @@ function toolCards(){
  const card=(k,c,t,html)=>`<section class="card_ ${c}${k===on?' on':''}"><button data-a="tool" data-v="${k}" ${k===on?'aria-current="true"':''}><span class="txt"><b>${t}</b>${html}</span></button>`;
  return`${card('depenses','eat','Dépenses',l.length?`<strong>${cash(total)}</strong><small>${l.length>1?`à ${WORDS_[l.length]||l.length}`:'pour toi seul'}</small>`:'<small>Qui a payé quoi, et qui doit combien à qui</small>')}</section>
  ${card('convert','in','Convertisseur',r?`<strong>${cash(20*10**digits(cur),cur,{maximumFractionDigits:0})} <i>=</i> ${cash(Math.round(20*r*100),'EUR',20*r>=10?{maximumFractionDigits:0}:{})}</strong>`:`<small>${esc(cap(curName(cur)))} en euros</small>`)}</section>
- ${card('liste','sun','À préparer',`<small>${left.length?`Il reste ${few(left.length,'une chose','choses')} à faire`:'Tout est prêt'}</small>`)}${left.slice(0,4).map(x=>checkBox(x,done)).join('')}</section>`;
+ ${card('liste','sun','À préparer',`<small>${left.length?`Il reste ${few(left.length,'une chose','choses')} à faire`:'Tout est prêt'}</small>`)}${left.slice(0,4).map(x=>checkBox(x,done)).join('')}</section>
+ <section class="card_"><button data-a="xpall"><span class="txt"><b>Modèles</b><small>Des journées toutes faites, à voir sur la carte</small></span></button></section>`;
 }
 function renderTools(){
  const wide=wideScreen.matches,k=tool||(wide?'depenses':''),[html,side='']=k?({liste:listTool,convert:convTool}[k]||billTool)():[];

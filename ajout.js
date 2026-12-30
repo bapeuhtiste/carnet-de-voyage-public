@@ -6,7 +6,7 @@ const addTo=(short)=>adding.wish?'Garder dans mes envies':`Ajouter au ${short?fr
 const addFood=k=>FOOD.includes(k);
 function addSheet(d,wish=false){
  closeNear();const a=adding=around={kind:'tout',list:[],date:d.date,wish,trip:id,lat:0,lng:0},on=likesOf(),all=Object.keys(LIKES);
- const kinds=[['tout','Tout'],...on.map(k=>[k,LIKES[k][0]]),['resto','Restaurants'],['cafe','Cafés'],...all.filter(k=>!on.includes(k)).map(k=>[k,LIKES[k][0]])];
+ pubLoad();const kinds=[['tout','Tout'],...on.map(k=>[k,LIKES[k][0]]),...(xpPlaces(d).length?[['modele','Dans les modèles']]:[]),['resto','Restaurants'],['cafe','Cafés'],...all.filter(k=>!on.includes(k)).map(k=>[k,LIKES[k][0]])];
  S.innerHTML=`<div id="nearmap"></div><div class="near ajout"><h2 class="sr" tabindex="-1" autofocus>Ajouter un step</h2><div class="ntop"><div class="nhead"><div class="asearch"><label>${ic('find',21)}<input name="name" data-addr="place" value="" autocomplete="off" enterkeyhint="search" aria-label="Chercher ou écrire un lieu" placeholder="Chercher ou écrire un lieu"></label><div class="adrop" hidden><button type="button" class="aown" data-a="addown">${ic('edit',19)}<span></span></button><div class="sugg"></div></div></div><input type="hidden" name="address">${crossBtn()}</div>
   <div class="nkinds"><div class="row"><label class="chip aday"><span class="sr">Quel jour ?</span><select>${T.days.map(x=>`<option value="${x.date}">${esc(fr(x.date,{weekday:'short',day:'numeric'}))}</option>`).join('')}<option value="envie">Mes envies</option></select>${ic('down',16)}</label>${kinds.map(([k,t])=>`<button data-a="addkind" data-v="${k}" class="chip">${t}</button>`).join('')}</div></div><button class="chip nhere" data-a="addhere" hidden>${ic('near',18)} Chercher ici</button></div>
   <i class="aim" aria-hidden="true">${ic('pin',30)}</i>
@@ -72,7 +72,7 @@ async function addLoad(k,from){
  const base=baseOf(d);if(!from&&!base&&(T.country||!placed(T))&&!(addFood(k)&&addMapStart()))return addSay(`<p>Choisis la ville de ce jour pour voir des idées.</p><button data-a="daycity">Choisir la ville</button>`);
  try{
   let l;
-  if(addFood(k)){
+  if(k==='modele')l=xpPlaces(d);else if(addFood(k)){
    const c=a.from=from||addMapStart()||await pointOf(d);if(!alive())return;if(!c)throw Error('ville');
    const r=await nearbyPlaces(k,(+c.lat).toFixed(3),(+c.lng).toFixed(3));if(!alive())return;
    l=r.l.filter(x=>x.g.name).map(x=>({...x,n:x.g.name,name:x.g.name,sort:KINDS[k][0],about:aboutOf(x,k)}));l.forEach(x=>x.step=()=>foundStep(x,k));
@@ -94,7 +94,7 @@ function addCard(x,i){
 }
 const addButton=(x,i)=>x.done?`<p class="planned">${ic('check',20)} <span>${esc(x.done)}</span></p>`:`<button class="add big" data-a="addit" data-v="${i}" aria-label="${esc(addTo()+' : '+x.name)}">${ic('more',20)}<span>${addTo(innerWidth<700)}</span></button>`;
 function addCards(keep){
- const b=$('#found'),a=adding,was=keep?nearAt:0;b.innerHTML=`<div class="ncards">${a.list.map(addCard).join('')}</div>${addMine()}<p class="fine"><small>${addFood(a.kind)?'Lieux : © OpenStreetMap, à vérifier sur place.':a.found?'':'Textes : Wikipédia (CC BY-SA). Photos : Wikipédia et Wikimedia Commons.'}</small></p>`;
+ const b=$('#found'),a=adding,was=keep?nearAt:0;b.innerHTML=`<div class="ncards">${a.list.map(addCard).join('')}</div>${addMine()}<p class="fine"><small>${addFood(a.kind)||a.kind==='modele'?'Lieux : © OpenStreetMap, à vérifier sur place.':a.found?'':'Textes : Wikipédia (CC BY-SA). Photos : Wikipédia et Wikimedia Commons.'}</small></p>`;
  photos();addPaint(Math.max(0,was));if(!a.found)addPhotos();
 }
 function addPaint(i=0){

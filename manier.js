@@ -48,7 +48,7 @@ new MutationObserver(()=>{const t=S.querySelector('h1,h2')?.textContent.trim();i
 
 /* ---- retour en arrière du téléphone : la fenêtre, puis l'écran d'avant, puis « Mes voyages » ---- */
 let trapHeld=!!history.state?.mapstep,trapHush=0,trapT=0,dayTab='jour';
-const inside_=()=>S.open||!!T;
+const inside_=()=>S.open||!!T||tab==='explorer';
 function trapBack(){
  if(onDay())dayTab=tab;clearTimeout(trapT);trapT=setTimeout(()=>{if(trapHush)return;
   if(inside_()&&!trapHeld){history.pushState({mapstep:1},'');trapHeld=true}
@@ -62,7 +62,7 @@ function stepBack(){
  if(mapAll){mapAll=false;return render()}
  if(onDay()&&pickOf(curDay())>=0)return unpick();
  if(tab==='outils'&&tool&&!wideScreen.matches){if(toolFrom)return outToTrip();tool='';render();return scrollTo(0,0)}
- if(tab==='explorer'&&xpOpen)return xpActions.xpback();
+ if(tab==='explorer')return xpOpen?xpActions.xpback():xpLeave();
  if(tab==='voyage'&&part)return viewActions.part(null,'');
  if(!onDay()){part='';tab=dayTab;render();return scrollTo(0,0)}
  home();scrollTo(0,0);

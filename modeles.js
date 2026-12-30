@@ -1,4 +1,4 @@
-/* Modèles de journées proposés dans l'onglet « Explorer ». Lieux et rues : © les contributeurs d'OpenStreetMap.
+/* Modèles de journées proposés par Mapstep. Lieux et rues : © les contributeurs d'OpenStreetMap.
    Un step : [nom, type, latitude, longitude, heure, durée, conseil, à réserver].
    chemins : la rue suivie jusqu'au step suivant (tracé compressé), et sa longueur en km ; vide quand on prend un transport. */
 const MODELES=[

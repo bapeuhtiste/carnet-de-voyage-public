@@ -1,4 +1,4 @@
-/* Modèles publiés par les utilisateurs, montrés dans « Explorer ».
+/* Modèles publiés par les utilisateurs, montrés avec ceux de Mapstep.
    Ne part que ce que la personne a relu : nom, type, position, heure et durée de lieux publics, un titre, une ville et un pseudo.
    Jamais l'hôtel, les transports, les dates, les réservations, les notes, les prix, les photos ni les prénoms.
    La base range à part, hors de vue des autres, quel compte a publié quoi. */
@@ -34,10 +34,19 @@ function pubLoad(force){
 /* de nouveaux modèles : la carte et la bande se complètent, sauf si un modèle est ouvert */
 /* ce que montre la bande : modèles, ordre et totaux */
 const pubSig=()=>xpAll.map(m=>m.id+':'+pubCount(m)).join();
-function pubShow(){xpSet();if(tab!=='explorer'||!T||!$('.xp_'))return;if(xpOpen&&xpOf(xpOpen)){pubButton();return pubHeart()}pubButton();/* rien de nouveau : on ne touche pas à la bande */if(!$('.xp_').matches('.open')&&pubDrawn===pubSig())return;xpKey='';renderExplorer()}
+function pubShow(){
+ xpSet();xpOffer();pubEnd();
+ /* une journée vide a gagné ou perdu des propositions */
+ if(T&&onDay()&&!edit&&!mapAll&&!S.open&&!curDay().steps.length&&xpPlans(curDay()).length!==+(V.querySelector('[data-a=ready]')?.dataset.n||0))return render();
+ if(tab!=='explorer'||!$('.xp_'))return;if(xpOpen&&xpOf(xpOpen)){pubButton();return pubHeart()}pubButton();/* rien de nouveau : on ne touche pas à la bande */if(!$('.xp_').matches('.open')&&pubDrawn===pubSig())return;xpKey='';renderExplorer()}
 function pubButton(){
  const e=$('.xp_pub');if(!e)return;const n=pubFlags?Object.keys(pubFlags).filter(k=>pubs.some(m=>m.key===k)).length:0;
- e.hidden=!pubOn||!!xpOf(xpOpen);e.innerHTML=`${n?`<button data-a="pubflags" aria-label="${n>1?n+' modèles signalés':'Un modèle signalé'}">${n}</button>`:''}<button data-a="pubstart">${ic('more',20)} Publier</button>`;
+ e.hidden=!pubOn||!T||!!xpOf(xpOpen);e.innerHTML=`${n?`<button data-a="pubflags" aria-label="${n>1?n+' modèles signalés':'Un modèle signalé'}">${n}</button>`:''}<button data-a="pubstart">${ic('more',20)} Publier</button>`;
+}
+/* voyage terminé : proposer de le publier, sauf l'exemple ou s'il l'est déjà */
+function pubEnd(){
+ const e=$('#pubend');if(!e)return;const on=pubOn&&!T.sample&&!pubMine.includes(ls.get('modele-'+id,''))&&pubDays().length>0;
+ if(on!==!!e.firstChild)e.innerHTML=on?`<button class="info" data-a="pubtrip">${ic('trip')}<span><b>Publier ce voyage</b><small>Sans hôtel, dates ni notes</small></span>${ic('next',18)}</button>`:'';
 }
 /* ---- choisir quoi publier ---- */
 const pubPlace=s=>placed(s)&&!sleeps(s)&&typeOf(s)!=='move'&&PUBCATS.includes(s.cat);
@@ -52,13 +61,13 @@ const pubWhole=l=>l.length>1&&l.length<15&&l.every(d=>{const a=baseOf(l[0]),b=ba
 /* k : modèle déjà publié dont on remplace le contenu */
 function pubStart(k=''){
  if(!account())return sheetWith('Il te faut un compte','<p>Crée un compte gratuit pour publier un modèle. Tu pourras le retirer quand tu veux.</p><button class="big" data-a="signup">Créer un compte</button>');
- const m=k&&xpOf('c-'+k),l=pubDays().filter(d=>!m||placed(baseOf(d))&&km(baseOf(d),m)<40);if(m&&!l.length)return sheetWith('Rien à reprendre ici',`<p>Ouvre un voyage à ${esc(m.city)} avec au moins deux lieux publics dans une journée, puis reviens sur ton modèle.</p>`);if(!l.length)return sheetWith('Rien à publier pour l’instant',`<p>Il faut une journée avec au moins deux lieux publics placés sur la carte. L’hôtel et les transports ne comptent pas.</p>`);
+ const m=k&&xpOf('c-'+k),l=(T?pubDays():[]).filter(d=>!m||placed(baseOf(d))&&km(baseOf(d),m)<40);if(m&&!l.length)return sheetWith('Rien à reprendre ici',`<p>Ouvre un voyage à ${esc(m.city)} avec au moins deux lieux publics dans une journée, puis reviens sur ton modèle.</p>`);if(!l.length)return sheetWith('Rien à publier pour l’instant',`<p>Il faut une journée avec au moins deux lieux publics placés sur la carte. L’hôtel et les transports ne comptent pas.</p>`);
  if(l.length===1)return pubReview([l[0]],k);
  sheetWith(m?'Que veux-tu reprendre ?':'Que veux-tu publier ?',`<div class="menu_">${pubWhole(l)?`<button class="info" data-a="pubpick" data-k="${k}" data-v="">${ic('trip')}<span><b>Tout le voyage</b><small>${cap(few(l.length,'un jour','jours'))}</small></span></button>`:''}${l.map(d=>`<button class="info" data-a="pubpick" data-k="${k}" data-v="${d.date}">${ic('days')}<span><b>${cap(fr(d.date))}</b><small>${esc(d.steps.filter(pubPlace).slice(0,3).map(s=>s.name).join(', '))}</small></span></button>`).join('')}</div>`);
 }
 /* ---- relecture ---- */
 function pubReview(l,k=''){
- const m=k&&xpOf('c-'+k),b=baseOf(l[0]),city=m?m.city:b.name;pubNow={key:k,city,base:b,cc:T.cc,cur:T.currency,days:l.map(d=>{const at=schedule(d);return d.steps.map((s,i)=>({s,h:at[i],no:pubDoubt(s)})).filter(x=>pubPlace(x.s)).slice(0,20)})};
+ const m=k&&xpOf('c-'+k),b=baseOf(l[0]),city=m?m.city:b.name;pubNow={key:k,trip:id,whole:l.length===pubDays().length,city,base:b,cc:T.cc,cur:T.currency,days:l.map(d=>{const at=schedule(d);return d.steps.map((s,i)=>({s,h:at[i],no:pubDoubt(s)})).filter(x=>pubPlace(x.s)).slice(0,20)})};
  const kept=l.flatMap(d=>d.steps).filter(s=>!pubPlace(s)).length;
  pubForm(m?m.title:l.length>1?`${cap(few(l.length,'un jour','jours'))} à ${city}`:`Une journée à ${city}`,m?m.by:ls.get('pseudo',''),kept);
 }
@@ -97,11 +106,11 @@ async function pubSend(e){
   const o={t,v:pubText(w.city,60),p,la:old?old.lat:+(+c.lat).toFixed(4),lo:old?old.lng:+(+c.lng).toFixed(4),j:JSON.stringify(out),...(/^[A-Z]{2}$/.test(cc)?{c:cc}:{}),...(/^[A-Z]{3}$/.test(cur)?{u:cur}:{})},k=w.key||hex(16),m=pubRead(k,o);
   if(!m||o.j.length>2e4)throw refuse('Ce modèle est trop grand ou ses lieux sont trop éloignés. Publie plutôt une seule journée.');
   if(old){const r=await data_(`modeles/${k}`,o);if(r.status===401)throw refuse('La modification a été refusée pour ce compte.');if(!r.ok)throw Error('base '+r.status);
-   pubs=pubs.map(x=>x.key===k?m:x);xpSet();if(f.isConnected&&S.open)S.close();xpKey='';if(tab==='explorer'&&T){if(xpOpen===m.id)xpDay=0;render()}return toast('Ton modèle est modifié.')}
+   pubs=pubs.map(x=>x.key===k?m:x);xpSet();if(f.isConnected&&S.open)S.close();xpKey='';if(tab==='explorer'){if(xpOpen===m.id)xpDay=0;render()}return toast('Ton modèle est modifié.')}
   const me=account().uid,mine=await must(data_(`miens/${me}`))||{};/* modèle supprimé par la gestion : sa case redevient libre */
   await Promise.all(Object.keys(mine).map(async i=>{if((await data_(`proprio/${mine[i]}`)).status===401)delete mine[i]}));const free=Array.from({length:PUBMAX},(_,i)=>String(i)).find(i=>!mine[i]);if(free==null)throw refuse(`Tu as déjà ${PUBMAX} modèles. Retires-en un pour publier celui-ci.`);
   const r=await data_('',{[`modeles/${k}`]:o,[`proprio/${k}`]:{u:me,n:free},[`miens/${me}/${free}`]:k},'PATCH');if(r.status===401)throw refuse('La publication a été refusée pour ce compte.');if(!r.ok)throw Error('base '+r.status);
-  pubs.push(m);pubMine.push(k);xpSet();if(!f.isConnected||!S.open)return pubShow();S.close();tab='explorer';xpActions.xpopen(null,m.id);toast('Ton modèle est publié.',()=>pubDrop(k));
+  pubs.push(m);pubMine.push(k);xpSet();if(w.trip&&w.whole)ls.set('modele-'+w.trip,k);if(!f.isConnected||!S.open)return pubShow();S.close();if(tab==='explorer')xpActions.xpopen(null,m.id);else xpGo({id:m.id});toast('Ton modèle est publié.',()=>pubDrop(k));
  }catch(x){go.disabled=false;go.textContent=w.key?'Enregistrer':'Publier';say(whyNot(x))}
 }
 /* ---- retirer, signaler ---- */
@@ -149,4 +158,4 @@ async function pubJudge(b,v){
   const u=v==='bloquer'&&(await must(data_(`proprio/${k}`)))?.u;await must(data_('',{[`modeles/${k}`]:null,[`proprio/${k}`]:null,[`signalements/${k}`]:null,...(pubLikes?{[`coeurs/${k}`]:null}:{}),...(u?{[`bloques/${u}`]:true}:{})},'PATCH'));pubGone(k);toast('Modèle supprimé.')}catch(e){b.disabled=false;toast(whyNot(e))}
 }
 const pubTools=m=>!m.key?'':`<div class="xp_more">${pubMine.includes(m.key)?`<button class="plain" data-a="pubedit" data-v="${m.key}">Modifier mon modèle</button><button class="plain" data-a="pubdrop" data-v="${m.key}">Retirer mon modèle</button>`:`<button class="plain" data-a="pubreport">Signaler ce modèle</button>`}${pubFlags?`${pubFlags[m.key]?'<button class="plain" data-a="pubjudge" data-v="ok">Garder ce modèle</button>':''}<button class="plain" data-a="pubjudge" data-v="non">Supprimer pour tous</button><button class="plain" data-a="pubjudge" data-v="bloquer">Supprimer et bloquer l’auteur</button>`:''}</div>`;
-const pubActions={publike:pubLike,pubstart:()=>pubStart(),pubedit:(b,v)=>pubEdit(v),pubswap:(b,v)=>pubStart(v),pubpick:(b,v)=>{const m=b.dataset.k&&xpOf('c-'+b.dataset.k);pubReview(pubDays().filter(d=>v?d.date===v:!m||placed(baseOf(d))&&km(baseOf(d),m)<40),b.dataset.k)},pubdrop:(b,v)=>{if(confirm('Retirer ce modèle ? Plus personne ne le verra dans Explorer.'))pubDrop(v)},pubreport:pubReport,pubwhy:pubTell,pubflags:pubFlagsSheet,pubsee:(b,v)=>{S.close();xpActions.xpopen(b,v)},pubjudge:pubJudge};
+const pubActions={pubtrip:()=>{const l=pubDays();account()&&pubWhole(l)?pubReview(l):pubStart()},publike:pubLike,pubstart:()=>pubStart(),pubedit:(b,v)=>pubEdit(v),pubswap:(b,v)=>pubStart(v),pubpick:(b,v)=>{const m=b.dataset.k&&xpOf('c-'+b.dataset.k);pubReview(pubDays().filter(d=>v?d.date===v:!m||placed(baseOf(d))&&km(baseOf(d),m)<40),b.dataset.k)},pubdrop:(b,v)=>{if(confirm('Retirer ce modèle ? Plus personne ne le verra dans Explorer.'))pubDrop(v)},pubreport:pubReport,pubwhy:pubTell,pubflags:pubFlagsSheet,pubsee:(b,v)=>{S.close();xpActions.xpopen(b,v)},pubjudge:pubJudge};

@@ -86,14 +86,17 @@ const bookLine=(d,s,done)=>s.booking&&(done.includes(resa(d,s))||!bookGone(d,s))
 
 /* ---- cadre commun ---- */
 let lastView='';
-const TABS=[['jour','step','Step'],['voyage','days','Voyage'],['explorer','explore','Explorer'],['outils','tools','Outils']];
+const TABS=[['jour','step','Step'],['voyage','days','Voyage'],['outils','tools','Outils']];
 /* ancien nom d'un type (version 97) */
 const renamed=t=>[...t.days.flatMap(d=>d.steps),...t.wishes||[]].forEach(s=>{if(s.cat==='Épicerie')s.cat='Supermarché'});
-function render(){if(T)renamed(T);
+function render(){
+ /* les modèles, ouverts depuis « Nouveau voyage » : pas encore de voyage */
+ if(!T){if(tab!=='explorer')return home();N.innerHTML='';document.body.dataset.tab=tab;trapBack();return run++,renderExplorer()}
+ renamed(T);
  if(tab==='carte')tab='jour';trapBack();if(!onDay())closeMap();if(tab!=='explorer')closeExplorer();placing=null;sim=today_();
  /* fondu seulement quand on change d'écran ou de jour, pas à chaque mise à jour */
  arriving([tab,sel,edit].join());
- const d=T.days.find(x=>x.date===sel)||T.days[0],here=onDay()?'jour':tab;document.body.dataset.tab=tab;
+ const d=T.days.find(x=>x.date===sel)||T.days[0],here=onDay()||tab==='explorer'&&/jour|prog/.test(xpFrom.tab)?'jour':tab==='explorer'?xpFrom.tab:tab;document.body.dataset.tab=tab;
  N.innerHTML=TABS.map(([k,i,l])=>`<button data-a="tab" data-v="${k}" class="${k===here?'on':''}" ${k===here?'aria-current="page"':''}>${ic(i,24)}${l}</button>`).join('');
  requestAnimationFrame(placeToast);
  if(tab==='outils')return run++,renderTools();if(tab==='explorer')return run++,renderExplorer();
@@ -183,6 +186,8 @@ function homePhrase(l){
  return n>0?`${name}, ${key_('eat',n===1?'demain':`dans ${n} jours`)}.`:`${name}, ${key_('eat','en ce moment')}.`;
 }
 function home(){
+ /* une mise à jour du compte ne ferme pas les modèles */
+ if(!T&&tab==='explorer'&&!locked())return;if(tab==='explorer')tab='jour';
  run++;ls.set('last','');T=null;id='';trapBack();closeStream();closeMap();closeExplorer();N.innerHTML='';document.body.dataset.tab='home';if(locked())return loginPage();arriving('home');
  const now=today_(),all={...published,...local()},mine=Object.keys(local()).length,last=ls.get('backup',''),late=mine&&(!last||last<add(now,-30));
  const list=Object.entries(all).sort(([,a],[,b])=>{const x=a.days.at(-1).date<now,y=b.days.at(-1).date<now;return x-y||(x?-1:1)*a.days[0].date.localeCompare(b.days[0].date)});
