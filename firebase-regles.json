@@ -37,6 +37,61 @@
         "d": { ".validate": "newData.isString() && newData.val().length < 4000" },
         "$autre": { ".validate": false }
       }
+    },
+    "modeles": {
+      ".read": "query.limitToFirst <= 150",
+      "$id": {
+        ".write": "auth != null && $id.matches(/^[a-f0-9]{32}$/) && (newData.exists() ? (!data.exists() && newData.parent().parent().child('proprio').child($id).child('u').val() === auth.uid && !root.child('bloques').child(auth.uid).exists()) : (root.child('proprio').child($id).child('u').val() === auth.uid || root.child('gestion').child(auth.uid).val() === true))",
+        ".validate": "newData.hasChildren(['t', 'v', 'la', 'lo', 'p', 'j'])",
+        "t": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60" },
+        "v": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60" },
+        "p": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 24" },
+        "j": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20000" },
+        "c": { ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{2}$/)" },
+        "u": { ".validate": "newData.isString() && newData.val().matches(/^[A-Z]{3}$/)" },
+        "la": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
+        "lo": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
+        "$autre": { ".validate": false }
+      }
+    },
+    "proprio": {
+      "$id": {
+        ".read": "auth != null && (data.child('u').val() === auth.uid || root.child('gestion').child(auth.uid).val() === true)",
+        ".write": "auth != null && $id.matches(/^[a-f0-9]{32}$/) && (newData.exists() ? (!data.exists() && newData.child('u').val() === auth.uid && newData.parent().parent().child('miens').child(auth.uid).child(newData.child('n').val()).val() === $id) : (!newData.parent().parent().child('modeles').child($id).exists() && (data.child('u').val() === auth.uid || root.child('gestion').child(auth.uid).val() === true)))",
+        ".validate": "newData.hasChildren(['u', 'n'])",
+        "u": { ".validate": "newData.isString()" },
+        "n": { ".validate": "newData.isString() && newData.val().matches(/^1?[0-9]$/)" },
+        "$autre": { ".validate": false }
+      }
+    },
+    "miens": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$n": {
+          ".write": "auth != null && auth.uid === $uid && $n.matches(/^1?[0-9]$/) && (!data.exists() || data.val() === newData.val() || !newData.parent().parent().parent().child('proprio').child(data.val()).exists())",
+          ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{32}$/)"
+        }
+      }
+    },
+    "signalements": {
+      ".read": "auth != null && root.child('gestion').child(auth.uid).val() === true",
+      "$id": {
+        ".write": "auth != null && root.child('gestion').child(auth.uid).val() === true && !newData.exists()",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && newData.exists() && root.child('modeles').child($id).exists()",
+          ".validate": "newData.isString() && newData.val().matches(/^[1-4]$/)"
+        }
+      }
+    },
+    "bloques": {
+      ".read": "auth != null && root.child('gestion').child(auth.uid).val() === true",
+      "$uid": {
+        ".write": "auth != null && root.child('gestion').child(auth.uid).val() === true",
+        ".validate": "newData.val() === true"
+      }
+    },
+    "gestion": {
+      "$uid": { ".read": "auth != null && auth.uid === $uid" }
     }
   }
 }

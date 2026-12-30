@@ -331,10 +331,10 @@ async function signOut(b){
  if(!ok&&!confirm('Certaines modifications n’ont pas pu être envoyées. Si tu continues, elles seront perdues.'))return;
  await guarding;clearDevice();home();toast('Tu es déconnecté.');
 }
-function deleteAccountForm(){secureForm('Supprimer mon compte','<p>Ton compte et ses voyages seront effacés de nos serveurs. Ils seront aussi retirés de cet appareil. Les voyages partagés restent chez les autres membres.</p><p>Pour en garder une copie, touche d’abord « Sauvegarder » sur « Mes voyages ».</p>'+pwField('pw','Mot de passe','current-password'),'Supprimer définitivement',async v=>{
+function deleteAccountForm(){secureForm('Supprimer mon compte','<p>Ton compte, ses voyages et les modèles que tu as publiés seront effacés de nos serveurs. Ils seront aussi retirés de cet appareil. Les voyages partagés restent chez les autres membres.</p><p>Pour en garder une copie, touche d’abord « Sauvegarder » sur « Mes voyages ».</p>'+pwField('pw','Mot de passe','current-password'),'Supprimer définitivement',async v=>{
  await guarding;const c=account();await signIn(c.email,v.pw);const r=await must(data_(`users/${c.uid}/vault`)),all=r?await openBox(box_(c),r.d):c.base;
  for(const x of Object.values(all.trips))if(x.solo)await call(x.id,null,'DELETE');
- if(all.code)await modernise(c,all.code);await must(data_(`users/${c.uid}`,null,'DELETE'));await authCall('delete',{idToken:await token()});
+ if(all.code)await modernise(c,all.code);await pubForget(c.uid);await must(data_(`users/${c.uid}`,null,'DELETE'));await authCall('delete',{idToken:await token()});
  clearDevice();home();return()=>toast('Compte supprimé.')})}
 const accountActions={
  account:accountSheet,signin:signInForm,signup:signUpForm,forgot:forgotForm,retryreset:followReset,signout:signOut,delaccount:deleteAccountForm,
