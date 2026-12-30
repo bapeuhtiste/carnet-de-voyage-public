@@ -74,6 +74,7 @@ function showPin(d,i){
  placePics();
 }
 const pinIcon=(d,i,c)=>{const x=d.steps[i],s=c?'':stepState(d,i),t=typeOf(x);return L.divIcon({className:'pinbox',html:c?`<span class="pin" style="--c:${c}"></span>`:`<span class="pin st ${t} ${s}${pickOf(d)===i?' sel':''}"><em>${i+1}</em></span><span class="bub"><u>${i+1}</u>${thumb(x,'rond')}<b class="${s==='done'?'':s==='go'?'go':t}">${s==='done'?'Fait':s==='here'?'Sur place':hm(fixedTime(d,i))||hm(Math.round(schedule(d)[i]/5)*5%1440)}</b></span>`,iconSize:[44,44],iconAnchor:[22,22],popupAnchor:[0,-14]})};
+const pinSays=(d,i)=>{const s=mapAll?'':stepState(d,i),h=hm(fixedTime(d,i))||(mapAll?'':hm(Math.round(schedule(d)[i]/5)*5%1440));return`Step ${i+1}, ${d.steps[i].name}${mapAll?`, ${fr(d.date)}`:''}${s==='done'?', fait':s==='here'?', sur place':h?`, ${h}`:''}`};
 
 function drawMap(d,cur=-1){
  const groups=(mapAll?T.days:[d]).map(day=>({day,c:mapAll?colors[T.days.indexOf(day)%5]:wayColor(),di:T.days.indexOf(day)}));
@@ -92,7 +93,7 @@ function drawMap(d,cur=-1){
 
  if(!shown.length&&everywhere.length&&target.length&&!towns.length){
   everywhere.forEach(x=>L.circleMarker(at(x),{radius:6,color:'#fff',weight:2,fillColor:'#7f8f80',fillOpacity:1}).bindTooltip(esc(x.name)).addTo(over));
-  if(!noTiles&&!placing)notice('Aucun step de ce jour n’est placé. Les points gris sont les autres jours.');
+  if(!noTiles&&!placing&&(mapAll||d.steps.length))notice('Aucun step de ce jour n’est placé. Les points gris sont les autres jours.');
  }
  /* rues réelles à pied quand elles sont connues, lignes de transport à leur couleur, sinon pointillés (voir traits.js) */
  const legs=L.layerGroup().addTo(over);
@@ -111,6 +112,8 @@ function drawMap(d,cur=-1){
  for(const{day,c,di}of groups)day.steps.forEach((x,i)=>{if(!placed(x))return;const k=di+'-'+i;
   pins[k]=L.marker(at(x),{title:x.name,zIndexOffset:mapAll?0:i===pickOf(day)?1200:i===cur?900:0,icon:pinIcon(day,i,mapAll?c:'')})
    .addTo(over);popPin(pins[k],i);
+  /* lu par VoiceOver : le numéro seul ne dit pas de quel step il s'agit */
+  pins[k].getElement()?.setAttribute('aria-label',pinSays(day,i));
   /* « Tout » : une bulle ; sur une journée, la carte de l'étape */
   if(!mapAll){const go=e=>{if(!placing)pick(i,{focus:e.type==='keypress'})};pins[k].on('click',go).on('keypress',e=>e.originalEvent.key==='Enter'&&go(e));return}
   pins[k].bindPopup(`<b>${esc(x.name)}</b>${x.time?`<small>${esc(hm(x.time))}</small>`:''}<div class="row"><a class="btn" target="_blank" rel="noopener" href="${goto_(x,GMODE[leg(before_(day,i),x)?.mode]||'transit')}">Y aller</a><button data-a="mapstep" data-v="${k}">La fiche</button></div>`,pop)});

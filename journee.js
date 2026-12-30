@@ -31,7 +31,7 @@ const bigBtn=(a,t,v='',c='')=>`<button class="big ${c}" data-a="${a}" data-v="${
 function leadOf(d){
  const a=T.days[0].date,z=T.days.at(-1).date,n=Math.round((day_(a)-day_(sim))/864e5),today=d.date===sim,i=today?nextIndex(d):-1,c=today?nowIndex(d):-1,k=T.days.indexOf(d),next=T.days[k+1];
  const when=n>0?n===1?'On part demain':`On part dans ${n} jours`:sim>z?'Voyage terminé':'';
- if(mapAll)return{top:when,h:`${esc(T.name)}, ${key_('out',days_(T.days.length))}.`,go:bigBtn('tab','Voir le programme','voyage')};
+ if(mapAll)return{top:when,h:`${esc(T.name)}, ${key_('out',days_(T.days.length))}.`,go:bigBtn('tab','Voir le voyage','voyage')};
  if(i>=0)return{top:c>=0?`<button class="plain nowline" data-a="step" data-v="${c}">En ce moment : <b>${esc(d.steps[c].name)}</b>, ${untilText(d,c)}</button>`:'',h:nextPhrase(d,i),sub:nextWhere(d,i),al:i};
  if(today&&d.steps.length&&timed(d)){const s=d.steps[c];
   return{top:'',h:s?`${key_(typeOf(s),esc(s.name))}, ${untilText(d,c)}.`:next?`${doneText(d)}. ${next.date===add(sim,1)?'Demain':cap(fr(next.date))}, ${key_('eat',esc(next.title)||'la suite')}.`:`${key_('eat','Voyage terminé')}, bon retour.`,go:next?bigBtn('openday',next.date===add(sim,1)?'Voir demain':'Voir la suite',next.date):'',home:true}}
@@ -93,7 +93,7 @@ function program(d){
 const dayKeys=()=>`<div class="daykeys">${T.days.map((x,i)=>`<button data-a="day" data-v="${x.date}"><i style="background:${colors[i%5]}"></i>${cap(fr(x.date,{weekday:'short',day:'numeric'}))}</button>`).join('')}</div>`;
 
 /* ---- écran ---- */
-const strip=d=>`<div class="days">${T.days.map(x=>{const on=x===d&&!mapAll;return`<button data-a="day" data-v="${esc(x.date)}" class="${on?'on':''}" aria-label="${fr(x.date)}" ${on?'aria-current="true"':''}>${on?`${x.date===sim?'Auj.':cap(fr(x.date,{weekday:'short'}))} `:''}<b>${day_(x.date).getDate()}</b></button>`}).join('')}${T.days.length>1?`<button data-a="mapall" class="${mapAll?'on':''}">Tout</button>`:''}</div>`;
+const strip=d=>`<div class="days">${T.days.map(x=>{const on=x===d&&!mapAll;return`<button data-a="day" data-v="${esc(x.date)}" class="${on?'on':''}" aria-label="${on&&x.date===sim?`Auj. ${day_(x.date).getDate()}, `:''}${fr(x.date)}" ${on?'aria-current="true"':''}>${on?`${x.date===sim?'Auj.':cap(fr(x.date,{weekday:'short'}))} `:''}<b>${day_(x.date).getDate()}</b></button>`}).join('')}${T.days.length>1?`<button data-a="mapall" class="${mapAll?'on':''}">Tout</button>`:''}</div>`;
 /* un seul bouton : il mène à l'autre vue */
 const switcher=()=>{const up=tab==='prog';return`<button class="flip" data-a="view" data-v="${up?'jour':'prog'}" aria-label="${up?'Carte':'Ligne'} : changer de vue">${ic(up?'map':'line',21)}${up?'Carte':'Ligne'}</button>`};
 

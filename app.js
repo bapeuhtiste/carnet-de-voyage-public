@@ -366,9 +366,11 @@ let timerToast;
 function toast(msg,before,partout){
  document.querySelector('#toast')?.remove();clearTimeout(timerToast);
  const el=document.createElement('div'),b=document.createElement('button'),trip=T,m=document.createElement('span');el.id='toast';m.textContent=msg;el.append(m);b.textContent=before?'Annuler':'OK';
- b.onclick=()=>{el.remove();if(!before||T!==trip&&!partout)return;if(typeof before==='function')return before();T.days=before;save();render()};el.append(b);(S.open?S:document.body).append(el);timerToast=setTimeout(()=>el.remove(),partout?10000:7000);
+ b.onclick=()=>{el.remove();if(!before||T!==trip&&!partout)return;if(typeof before==='function')return before();T.days=before;save();render()};el.append(b);(S.open?S:document.body).append(el);placeToast();timerToast=setTimeout(()=>el.remove(),partout?10000:7000);
 }
-S.addEventListener('close',()=>{const e=$('#toast');if(e&&S.contains(e))document.body.append(e)});
+/* sur la carte, le message se pose au-dessus de « Pars dans… » au lieu de le cacher */
+function placeToast(){const e=$('#toast');if(!e)return;const r=!S.contains(e)&&tab==='jour'&&T&&!wideScreen.matches?$('.dock')?.getBoundingClientRect():null;e.style.bottom=r?.height&&r.top>innerHeight*.25?innerHeight-r.top+8+'px':''}
+S.addEventListener('close',()=>{const e=$('#toast');if(e&&S.contains(e)){document.body.append(e);placeToast()}});
 const pt=s=>s.lat!=null?`${s.lat},${s.lng}`:s.address||`${s.name}, ${whereOf(dayOf(s))}`;
 function routes(to,from){
  const q=encodeURIComponent,d=q(pt(to)),o=from?q(pt(from)):'';
@@ -405,7 +407,7 @@ async function receive(){
 
 const swap_=(d,i,j)=>{const a=d.steps;if(j>=0&&j<a.length){reorder(d,()=>{[a[i],a[j]]=[a[j],a[i]]},a[i]);save();render()}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v,d=T&&(T.days.find(x=>x.date===sel)||T.days[0]);if(accountFirst(a))return;
- ({home,new:newTrip,open:()=>open_(v),close:()=>S.close(),tab:()=>{const again=onDay(),e=$('#toast');/* un simple avis ne suit pas d'un écran à l'autre ; « Annuler » reste */if(e?.lastChild.textContent==='OK')e.remove();tab=v;edit=false;part='';if(v==='jour'){mapAll=false;picked=null;lastDay='';/* un second appui ramène à aujourd'hui */if(again&&T.days.some(x=>x.date===today_()))sel=today_()}if(v==='outils')tool='';render();scrollTo(0,0)},day:()=>{sel=v;mapAll=false;render()},mode:()=>{edit=!edit;tab='prog';render()},
+ ({home,new:newTrip,open:()=>open_(v),close:()=>S.close(),tab:()=>{const again=onDay(),e=$('#toast');/* un simple avis ne suit pas d'un écran à l'autre ; « Annuler » reste */if(e?.lastChild.textContent==='OK')e.remove();tab=v;edit=false;part='';if(v==='jour'){mapAll=false;picked=null;lastDay='';/* un second appui ramène à aujourd'hui */if(again&&T.days.some(x=>x.date===today_()))sel=today_()}toolFrom=false;if(v==='outils')tool='';render();scrollTo(0,0)},day:()=>{sel=v;mapAll=false;render()},mode:()=>{edit=!edit;tab='prog';render()},
  step:()=>edit?stepForm(d,d.steps[+v]):sheet(d,+v),edit:()=>{S.close();stepForm(d,d.steps[+v])},
  del:()=>{{const before=structuredClone(T.days);reorder(d,()=>d.steps.splice(d.steps.indexOf(S.current.s),1));S.close();save();render();toast('Step supprimé.',before)}},
  up:()=>swap_(d,+v,+v-1),down:()=>swap_(d,+v,+v+1),

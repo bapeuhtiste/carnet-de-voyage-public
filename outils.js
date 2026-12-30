@@ -60,7 +60,8 @@ function kindSheet(k){
 
 /* ---- écran ---- */
 /* tool vide : l'accueil des outils, avec un aperçu de chacun. Sur grand écran, l'aperçu reste à gauche. */
-let tool='',convPick={};
+/* toolFrom : l'outil a été ouvert depuis l'onglet Voyage, le retour y ramène */
+let tool='',toolFrom=false,convPick={};
 /* la phrase du haut : ce que l'on doit, sinon ce qu'il reste à préparer */
 function toolPhrase(){
  const me=myself(),left=todos().filter(x=>!x.past&&!checks().includes(x.k)).length;
@@ -73,13 +74,14 @@ function toolCards(){
  const card=(k,c,t,html)=>`<section class="card_ ${c}${k===on?' on':''}"><button data-a="tool" data-v="${k}" ${k===on?'aria-current="true"':''}><span class="txt"><b>${t}</b>${html}</span></button>`;
  return`${card('depenses','eat','Dépenses',l.length?`<strong>${cash(total)}</strong><small>${l.length>1?`à ${WORDS_[l.length]||l.length}`:'pour toi seul'}</small>`:'<small>Qui a payé quoi, et qui doit combien à qui</small>')}</section>
  ${card('convert','in','Convertisseur',r?`<strong>${cash(20*10**digits(cur),cur,{maximumFractionDigits:0})} <i>=</i> ${cash(Math.round(20*r*100),'EUR',20*r>=10?{maximumFractionDigits:0}:{})}</strong>`:`<small>${esc(cap(curName(cur)))} en euros</small>`)}</section>
- ${card('liste','sun','Liste',`<small>${left.length?`Il reste ${few(left.length,'une chose','choses')} à préparer`:'Tout est prêt'}</small>`)}${left.slice(0,4).map(x=>checkBox(x,done)).join('')}</section>`;
+ ${card('liste','sun','À préparer',`<small>${left.length?`Il reste ${few(left.length,'une chose','choses')} à faire`:'Tout est prêt'}</small>`)}${left.slice(0,4).map(x=>checkBox(x,done)).join('')}</section>`;
 }
 function renderTools(){
  const wide=wideScreen.matches,k=tool||(wide?'depenses':''),[html,side='']=k?({liste:listTool,convert:convTool}[k]||billTool)():[];
- V.innerHTML=`${sampleBar()}<div class="toolbox${k?' open':''}">${!k||wide?`<section class="hub"><small>Outils</small><h1>${toolPhrase()}</h1>${toolCards()}</section>`:''}${k?`<div class="tool"><section>${wide?'':`<button class="plain backto" data-a="tool" data-v="">${ic('back',20)} Outils</button>`}${html}</section>${side}</div>`:''}</div>`;
+ V.innerHTML=`${sampleBar()}<div class="toolbox${k?' open':''}">${!k||wide?`<section class="hub"><small>Outils</small><h1>${toolPhrase()}</h1>${toolCards()}</section>`:''}${k?`<div class="tool"><section>${wide?'':`<button class="plain backto" data-a="${toolFrom?'tooltrip':'tool'}" data-v="">${ic('back',20)} ${toolFrom?'Voyage':'Outils'}</button>`}${html}</section>${side}</div>`:''}</div>`;
  if(k==='liste')count();if(k==='convert')converter(convCur());
 }
+const outToTrip=()=>{toolFrom=false;tool='';tab='voyage';render();scrollTo(0,0)};
 function listTool(){
  const l=todos(),done=checks(),open=$('.gonelist')?.open,show_=l=>l.map(x=>checkBox(x,done,true)).join(''),book=l.filter(x=>x.i==null),next_=book.filter(x=>!x.past),past=book.filter(x=>x.past);
  return[`<div id="prep"><h2>À préparer <small id="done"></small></h2>${show_(l.filter(x=>x.i!=null))}<button class="wide" data-a="item">${ic('more',20)} Ajouter à la liste</button><button class="wide" data-a="packs">${ic('check',20)} Listes toutes prêtes</button></div>`,
@@ -229,10 +231,11 @@ function repayForm(c){
 function dropBill(u){const c=(T.costs||[]).find(x=>x.uid===u);if(!c)return;T.costs=T.costs.filter(x=>x!==c);save();render();toast(c.kind==='remb'?'Remboursement supprimé.':'Dépense supprimée.',()=>putBill(c))}
 const toolActions={
  newme:()=>form('Ton prénom',[['name','Prénom',myself()?'':myName()]],v=>{const n=v.name.trim().slice(0,30);if(!n)return;const p=addPerson(n);ls.set('moi-'+id,p.uid);if(!myName())setName(n);save();render()},'','Rejoindre les comptes'),
- tobills:()=>{tab='outils';tool='depenses';render();scrollTo(0,0)},
+ tooltrip:outToTrip,
+ tobills:()=>{toolFrom=false;tab='outils';tool='depenses';render();scrollTo(0,0)},
  stepcost:()=>{const{s,d}=S.staying||{};if(!s)return;S.close();costForm(null,{what:s.name,type:stepKind(s),date:d.date<today_()?d.date:today_()})},
  recap:()=>{const text=recapText();if(navigator.share)navigator.share({text}).catch(()=>{});else navigator.clipboard.writeText(text).then(()=>toast('Récapitulatif copié.')).catch(()=>toast('Copie impossible sur cet appareil.'))},
- tool:(b,v)=>{tool=v;render();scrollTo(0,0)},
+ tool:(b,v)=>{toolFrom=false;tool=v;render();scrollTo(0,0)},
  costnew:()=>costForm(),spendkind:(b,v)=>kindSheet(v),cost:(b,v)=>{const c=bills().find(x=>x.uid===v);if(S.open)S.close();if(c)(c.kind==='remb'?repayForm:costForm)(c)},
  delcost:(b,v)=>{S.close();dropBill(v)},
  paid:(b,v)=>{const[from,to,n]=v.split('|'),c=refund(from,to,+n);putBill(c);if(!settle(balances()).length)party();toast(`Remboursement de ${cash(+n)} noté.`,()=>{T.costs=T.costs.filter(x=>x.uid!==c.uid);save();render()})},

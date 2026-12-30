@@ -43,6 +43,8 @@ S.addEventListener('cancel',e=>{if(e.target===S)keepDraft()});
  S.close=()=>{if(S.open)keepDraft();shut();trapBack()};
  S.showModal=()=>{S.style.translate=S.style.transition='';S.classList.remove('sec','tire');if(!S.open)show();else S.querySelector('[autofocus]')?.focus({preventScroll:true});trapBack()};}
 S.addEventListener('close',()=>trapBack());
+/* la fenêtre s'annonce par son titre (lecteurs d'écran), même quand son contenu change */
+new MutationObserver(()=>{const t=S.querySelector('h1,h2')?.textContent.trim();if(t){if(S.getAttribute('aria-label')!==t)S.setAttribute('aria-label',t)}else S.removeAttribute('aria-label')}).observe(S,{childList:true,subtree:true});
 
 /* ---- retour en arrière du téléphone : la fenêtre, puis l'écran d'avant, puis « Mes voyages » ---- */
 let trapHeld=!!history.state?.mapstep,trapHush=0,trapT=0,dayTab='jour';
@@ -59,7 +61,7 @@ function stepBack(){
  if(edit){edit=false;return render()}
  if(mapAll){mapAll=false;return render()}
  if(onDay()&&pickOf(curDay())>=0)return unpick();
- if(tab==='outils'&&tool&&!wideScreen.matches){tool='';render();return scrollTo(0,0)}
+ if(tab==='outils'&&tool&&!wideScreen.matches){if(toolFrom)return outToTrip();tool='';render();return scrollTo(0,0)}
  if(tab==='voyage'&&part)return viewActions.part(null,'');
  if(!onDay()){part='';tab=dayTab;render();return scrollTo(0,0)}
  home();scrollTo(0,0);
