@@ -49,20 +49,29 @@ function pubDoubt(s){
 }
 const pubDays=()=>T.days.filter(d=>baseOf(d)&&d.steps.filter(pubPlace).length>1);
 const pubWhole=l=>l.length>1&&l.length<15&&l.every(d=>{const a=baseOf(l[0]),b=baseOf(d);return placed(a)&&placed(b)?km(a,b)<40:norm(a.name)===norm(b.name)});
-function pubStart(){
+/* k : modèle déjà publié dont on remplace le contenu */
+function pubStart(k=''){
  if(!account())return sheetWith('Il te faut un compte','<p>Crée un compte gratuit pour publier un modèle. Tu pourras le retirer quand tu veux.</p><button class="big" data-a="signup">Créer un compte</button>');
- const l=pubDays();if(!l.length)return sheetWith('Rien à publier pour l’instant',`<p>Il faut une journée avec au moins deux lieux publics placés sur la carte. L’hôtel et les transports ne comptent pas.</p>`);
- if(l.length===1)return pubReview([l[0]]);
- sheetWith('Que veux-tu publier ?',`<div class="menu_">${pubWhole(l)?`<button class="info" data-a="pubpick" data-v="">${ic('trip')}<span><b>Tout le voyage</b><small>${cap(few(l.length,'un jour','jours'))}</small></span></button>`:''}${l.map(d=>`<button class="info" data-a="pubpick" data-v="${d.date}">${ic('days')}<span><b>${cap(fr(d.date))}</b><small>${esc(d.steps.filter(pubPlace).slice(0,3).map(s=>s.name).join(', '))}</small></span></button>`).join('')}</div>`);
+ const m=k&&xpOf('c-'+k),l=pubDays().filter(d=>!m||placed(baseOf(d))&&km(baseOf(d),m)<40);if(m&&!l.length)return sheetWith('Rien à reprendre ici',`<p>Ouvre un voyage à ${esc(m.city)} avec au moins deux lieux publics dans une journée, puis reviens sur ton modèle.</p>`);if(!l.length)return sheetWith('Rien à publier pour l’instant',`<p>Il faut une journée avec au moins deux lieux publics placés sur la carte. L’hôtel et les transports ne comptent pas.</p>`);
+ if(l.length===1)return pubReview([l[0]],k);
+ sheetWith(m?'Que veux-tu reprendre ?':'Que veux-tu publier ?',`<div class="menu_">${pubWhole(l)?`<button class="info" data-a="pubpick" data-k="${k}" data-v="">${ic('trip')}<span><b>Tout le voyage</b><small>${cap(few(l.length,'un jour','jours'))}</small></span></button>`:''}${l.map(d=>`<button class="info" data-a="pubpick" data-k="${k}" data-v="${d.date}">${ic('days')}<span><b>${cap(fr(d.date))}</b><small>${esc(d.steps.filter(pubPlace).slice(0,3).map(s=>s.name).join(', '))}</small></span></button>`).join('')}</div>`);
 }
 /* ---- relecture ---- */
-function pubReview(l){
- const city=baseOf(l[0]).name;pubNow={trip:T,city,days:l.map(d=>({d,at:schedule(d),rows:d.steps.map((s,i)=>({s,i})).filter(x=>pubPlace(x.s)).slice(0,20)}))};
+function pubReview(l,k=''){
+ const m=k&&xpOf('c-'+k),b=baseOf(l[0]),city=m?m.city:b.name;pubNow={key:k,city,base:b,cc:T.cc,cur:T.currency,days:l.map(d=>{const at=schedule(d);return d.steps.map((s,i)=>({s,h:at[i],no:pubDoubt(s)})).filter(x=>pubPlace(x.s)).slice(0,20)})};
  const kept=l.flatMap(d=>d.steps).filter(s=>!pubPlace(s)).length;
- S.innerHTML=`<form class="pubform"><h2 tabindex="-1" autofocus>Vérifie avant de publier</h2><p>Tout le monde verra ces lieux, avec l’heure et la durée. Décoche ce qui est privé.</p>${pubNow.days.map(({rows},k)=>`<fieldset>${l.length>1?`<legend>Jour ${k+1}</legend>`:'<legend class="sr">Lieux publiés</legend>'}${rows.map(({s},i)=>{const w=pubDoubt(s);return`<label class="pub_row"><input type="checkbox" name="s${k}-${i}" ${w?'':'checked'}><span><b>${esc(s.name)}</b>${w?'<small>Semble privé, donc décoché</small>':''}</span></label>`}).join('')}</fieldset>`).join('')}
- <div class="pubkeep">${ic('lock',20)}<p><b>Ces infos restent chez toi :</b> hôtel, transports, dates, réservations, notes, dépenses, photos et prénoms.${kept?` ${cap(few(kept,'un step est déjà mis','steps sont déjà mis'))} de côté.`:''}</p></div>
- <label class="field"><span>Titre du modèle</span><input name="t" maxlength="60" value="${esc(l.length>1?`${cap(few(l.length,'un jour','jours'))} à ${city}`:`Une journée à ${city}`).slice(0,60)}" required></label><label class="field"><span>Ton pseudo, visible par tous</span><input name="p" maxlength="24" value="${esc(ls.get('pseudo',''))}" autocomplete="off" required placeholder="Évite ton nom complet"></label>
- <p class="warn" role="alert" hidden></p><div class="foot"><button class="big">Publier</button></div><button type="button" class="ghost" data-a="close">Annuler</button></form>`;
+ pubForm(m?m.title:l.length>1?`${cap(few(l.length,'un jour','jours'))} à ${city}`:`Une journée à ${city}`,m?m.by:ls.get('pseudo',''),kept);
+}
+/* mon modèle, tel qu'il est publié */
+function pubEdit(k){
+ const m=xpOf('c-'+k);if(!m)return;pubNow={key:k,city:m.city,edit:true,days:m.days.map(d=>xpSteps(d).map((s,i)=>({s,h:toMin(s.time),n:i,way:d.chemins[i]})))};pubForm(m.title,m.by,0);
+}
+function pubForm(title,by,kept){
+ const w=pubNow,l=w.days;
+ S.innerHTML=`<form class="pubform"><h2 tabindex="-1" autofocus>${w.edit?'Modifier mon modèle':'Vérifie avant de publier'}</h2><p>${w.edit?'Décoche les lieux à enlever. Tes « J’aime » restent.':'Tout le monde verra ces lieux, avec l’heure et la durée. Décoche ce qui est privé.'}</p>${l.map((rows,k)=>`<fieldset>${l.length>1?`<legend>Jour ${k+1}</legend>`:'<legend class="sr">Lieux publiés</legend>'}${rows.map(({s,no},i)=>`<label class="pub_row"><input type="checkbox" name="s${k}-${i}" ${no?'':'checked'}><span><b>${esc(s.name)}</b>${no?'<small>Semble privé, donc décoché</small>':''}</span></label>`).join('')}</fieldset>`).join('')}
+ ${w.edit?`<button type="button" class="wide" data-a="pubswap" data-v="${w.key}">${ic('days',20)} Reprendre une journée de mon voyage</button>`:`<div class="pubkeep">${ic('lock',20)}<p><b>Ces infos restent chez toi :</b> hôtel, transports, dates, réservations, notes, dépenses, photos et prénoms.${kept?` ${cap(few(kept,'un step est déjà mis','steps sont déjà mis'))} de côté.`:''}</p></div>`}
+ <label class="field"><span>Titre du modèle</span><input name="t" maxlength="60" value="${esc(title.slice(0,60))}" required></label><label class="field"><span>Ton pseudo, visible par tous</span><input name="p" maxlength="24" value="${esc(by)}" autocomplete="off" required placeholder="Évite ton nom complet"></label>
+ <p class="warn" role="alert" hidden></p><div class="foot"><button class="big">${w.key?'Enregistrer':'Publier'}</button></div><button type="button" class="ghost" data-a="close">Annuler</button></form>`;
  S.staying=null;S.querySelector('form').onsubmit=pubSend;if(!S.open)S.showModal();S.scrollTop=0;
 }
 /* tracé compressé, l'inverse de unpack ; environ 5 m près */
@@ -78,20 +87,22 @@ async function pubWay(a,b){
 async function pubSend(e){
  e.preventDefault();const f=e.target,go=f.querySelector('.big'),bad=f.querySelector('.warn'),w=pubNow,say=t=>{bad.textContent=t;bad.hidden=false;bad.scrollIntoView({block:'nearest'})};bad.hidden=true;if(go.disabled)return;
  const t=pubText(f.t.value,60),p=pubText(f.p.value,24);if(t.length<3)return say('Donne un titre à ton modèle.');if(p.length<2)return say('Choisis un pseudo d’au moins deux lettres.');if(OURS.test(p))return say('Ce pseudo est réservé à Mapstep.');if(LINKY.test(t)||LINKY.test(p))return say('Pas de lien, d’e-mail ni de numéro de téléphone dans le titre ou le pseudo.');
- const days=w.days.map(({at:h,rows},k)=>rows.filter((x,i)=>f[`s${k}-${i}`].checked).map(({s,i})=>({s,h:h[i]}))).filter(l=>l.length);
- if(!days.length||days.some(l=>l.length<2))return say(days.length>1||w.days.length>1?'Garde au moins deux lieux par jour, ou décoche tout le jour.':'Garde au moins deux lieux.');
+ const days=w.days.map((rows,k)=>rows.filter((x,i)=>f[`s${k}-${i}`].checked)).filter(l=>l.length);
+ if(!days.length||days.some(l=>l.length<2))return say(w.days.length>1?'Garde au moins deux lieux par jour, ou décoche tout le jour.':'Garde au moins deux lieux.');
  go.disabled=true;go.textContent='Un instant…';ls.set('pseudo',p);
  try{
-  const out=[];for(const l of days){const ways=[];for(let i=1;i<l.length;i++)ways.push(await pubWay(l[i-1].s,l[i].s));
+  const out=[];for(const l of days){const ways=[];for(let i=1;i<l.length;i++){const a=l[i-1],z=l[i];/* deux lieux toujours voisins : le chemin publié est gardé */ways.push(a.way&&z.n===a.n+1?a.way:await pubWay(a.s,z.s))}
    out.push([l.map(({s,h})=>[pubText(s.name,80),s.cat,+(+s.lat).toFixed(5),+(+s.lng).toFixed(5),clock(Math.round(h/5)*5%1440),Math.max(5,Math.min(720,stay(s)||45))]),ways])}
-  const base=baseOf(w.days[0].d),mid=k=>out.flatMap(d=>d[0]).reduce((n,s)=>n+s[k],0)/out.flatMap(d=>d[0]).length,c=placed(base)?base:{lat:mid(2),lng:mid(3)},cc=String(w.trip.cc||'').toUpperCase(),cur=w.trip.currency;
-  const o={t,v:pubText(w.city,60),p,la:+(+c.lat).toFixed(4),lo:+(+c.lng).toFixed(4),j:JSON.stringify(out),...(/^[A-Z]{2}$/.test(cc)?{c:cc}:{}),...(/^[A-Z]{3}$/.test(cur)?{u:cur}:{})},k=hex(16),m=pubRead(k,o);
+  const old=w.key&&xpOf('c-'+w.key);if(w.key&&!old)throw refuse('Ce modèle n’est plus publié.');const base=old||w.base,mid=k=>out.flatMap(d=>d[0]).reduce((n,s)=>n+s[k],0)/out.flatMap(d=>d[0]).length,c=placed(base)?base:{lat:mid(2),lng:mid(3)},cc=String((old?old.cc:w.cc)||'').toUpperCase(),cur=old?old.cur:w.cur;
+  const o={t,v:pubText(w.city,60),p,la:old?old.lat:+(+c.lat).toFixed(4),lo:old?old.lng:+(+c.lng).toFixed(4),j:JSON.stringify(out),...(/^[A-Z]{2}$/.test(cc)?{c:cc}:{}),...(/^[A-Z]{3}$/.test(cur)?{u:cur}:{})},k=w.key||hex(16),m=pubRead(k,o);
   if(!m||o.j.length>2e4)throw refuse('Ce modèle est trop grand ou ses lieux sont trop éloignés. Publie plutôt une seule journée.');
+  if(old){const r=await data_(`modeles/${k}`,o);if(r.status===401)throw refuse('La modification a été refusée pour ce compte.');if(!r.ok)throw Error('base '+r.status);
+   pubs=pubs.map(x=>x.key===k?m:x);xpSet();if(f.isConnected&&S.open)S.close();xpKey='';if(tab==='explorer'&&T){if(xpOpen===m.id)xpDay=0;render()}return toast('Ton modèle est modifié.')}
   const me=account().uid,mine=await must(data_(`miens/${me}`))||{};/* modèle supprimé par la gestion : sa case redevient libre */
   await Promise.all(Object.keys(mine).map(async i=>{if((await data_(`proprio/${mine[i]}`)).status===401)delete mine[i]}));const free=Array.from({length:PUBMAX},(_,i)=>String(i)).find(i=>!mine[i]);if(free==null)throw refuse(`Tu as déjà ${PUBMAX} modèles. Retires-en un pour publier celui-ci.`);
   const r=await data_('',{[`modeles/${k}`]:o,[`proprio/${k}`]:{u:me,n:free},[`miens/${me}/${free}`]:k},'PATCH');if(r.status===401)throw refuse('La publication a été refusée pour ce compte.');if(!r.ok)throw Error('base '+r.status);
   pubs.push(m);pubMine.push(k);xpSet();if(!f.isConnected||!S.open)return pubShow();S.close();tab='explorer';xpActions.xpopen(null,m.id);toast('Ton modèle est publié.',()=>pubDrop(k));
- }catch(x){go.disabled=false;go.textContent='Publier';say(whyNot(x))}
+ }catch(x){go.disabled=false;go.textContent=w.key?'Enregistrer':'Publier';say(whyNot(x))}
 }
 /* ---- retirer, signaler ---- */
 async function pubDrop(k){
@@ -137,5 +148,5 @@ async function pubJudge(b,v){
  try{if(v==='ok'){await must(data_(`signalements/${k}`,null,'DELETE'));delete pubFlags[k];xpKey='';render();return toast('Modèle gardé.')}
   const u=v==='bloquer'&&(await must(data_(`proprio/${k}`)))?.u;await must(data_('',{[`modeles/${k}`]:null,[`proprio/${k}`]:null,[`signalements/${k}`]:null,...(pubLikes?{[`coeurs/${k}`]:null}:{}),...(u?{[`bloques/${u}`]:true}:{})},'PATCH'));pubGone(k);toast('Modèle supprimé.')}catch(e){b.disabled=false;toast(whyNot(e))}
 }
-const pubTools=m=>!m.key?'':`<div class="xp_more">${pubMine.includes(m.key)?`<button class="plain" data-a="pubdrop" data-v="${m.key}">Retirer mon modèle</button>`:`<button class="plain" data-a="pubreport">Signaler ce modèle</button>`}${pubFlags?`${pubFlags[m.key]?'<button class="plain" data-a="pubjudge" data-v="ok">Garder ce modèle</button>':''}<button class="plain" data-a="pubjudge" data-v="non">Supprimer pour tous</button><button class="plain" data-a="pubjudge" data-v="bloquer">Supprimer et bloquer l’auteur</button>`:''}</div>`;
-const pubActions={publike:pubLike,pubstart:pubStart,pubpick:(b,v)=>pubReview(v?pubDays().filter(d=>d.date===v):pubDays()),pubdrop:(b,v)=>{if(confirm('Retirer ce modèle ? Plus personne ne le verra dans Explorer.'))pubDrop(v)},pubreport:pubReport,pubwhy:pubTell,pubflags:pubFlagsSheet,pubsee:(b,v)=>{S.close();xpActions.xpopen(b,v)},pubjudge:pubJudge};
+const pubTools=m=>!m.key?'':`<div class="xp_more">${pubMine.includes(m.key)?`<button class="plain" data-a="pubedit" data-v="${m.key}">Modifier mon modèle</button><button class="plain" data-a="pubdrop" data-v="${m.key}">Retirer mon modèle</button>`:`<button class="plain" data-a="pubreport">Signaler ce modèle</button>`}${pubFlags?`${pubFlags[m.key]?'<button class="plain" data-a="pubjudge" data-v="ok">Garder ce modèle</button>':''}<button class="plain" data-a="pubjudge" data-v="non">Supprimer pour tous</button><button class="plain" data-a="pubjudge" data-v="bloquer">Supprimer et bloquer l’auteur</button>`:''}</div>`;
+const pubActions={publike:pubLike,pubstart:()=>pubStart(),pubedit:(b,v)=>pubEdit(v),pubswap:(b,v)=>pubStart(v),pubpick:(b,v)=>{const m=b.dataset.k&&xpOf('c-'+b.dataset.k);pubReview(pubDays().filter(d=>v?d.date===v:!m||placed(baseOf(d))&&km(baseOf(d),m)<40),b.dataset.k)},pubdrop:(b,v)=>{if(confirm('Retirer ce modèle ? Plus personne ne le verra dans Explorer.'))pubDrop(v)},pubreport:pubReport,pubwhy:pubTell,pubflags:pubFlagsSheet,pubsee:(b,v)=>{S.close();xpActions.xpopen(b,v)},pubjudge:pubJudge};

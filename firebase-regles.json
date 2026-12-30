@@ -41,7 +41,7 @@
     "modeles": {
       ".read": "query.limitToFirst <= 150",
       "$id": {
-        ".write": "auth != null && $id.matches(/^[a-f0-9]{32}$/) && (newData.exists() ? (!data.exists() && newData.parent().parent().child('proprio').child($id).child('u').val() === auth.uid && !root.child('bloques').child(auth.uid).exists()) : (root.child('proprio').child($id).child('u').val() === auth.uid || root.child('gestion').child(auth.uid).val() === true))",
+        ".write": "auth != null && $id.matches(/^[a-f0-9]{32}$/) && (newData.exists() ? (newData.parent().parent().child('proprio').child($id).child('u').val() === auth.uid && (!data.exists() || (newData.child('v').val() === data.child('v').val() && newData.child('la').val() === data.child('la').val() && newData.child('lo').val() === data.child('lo').val())) && !root.child('bloques').child(auth.uid).exists()) : (root.child('proprio').child($id).child('u').val() === auth.uid || root.child('gestion').child(auth.uid).val() === true))",
         ".validate": "newData.hasChildren(['t', 'v', 'la', 'lo', 'p', 'j'])",
         "t": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60" },
         "v": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60" },
