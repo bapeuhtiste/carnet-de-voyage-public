@@ -194,18 +194,21 @@ const poster=(()=>{
   /* vidéo pas encore prête : on la finit, puis le partage s'ouvre */
   if(vid()&&!reel){if(want)return;want=true;say_();if(filling){const f=filling;setTimeout(()=>{if(filling===f){turn++;filling=null;if(want)shoot()}},6e3)}else if(!live||live!==job)shoot();return}
   try{const film_=vid(),b=film_?reel:await picture(),name=`mapstep-${norm(st.what==='tout'?T.name:label(T.days.find(d=>d.date===st.what))).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'voyage'}.${film_?'mp4':b.type==='image/jpeg'?'jpg':'png'}`,file=new File([b],name,{type:b.type});
-   if(navigator.canShare?.({files:[file]}))try{return await navigator.share({files:[file]})}catch(e){if(e.name==='AbortError')return;if(e.name==='NotAllowedError'&&film_){const g=$('#go_');if(g){g.textContent='C’est prêt : partager';g.parentNode.focus({preventScroll:true})}return}}
-   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);toast(film_?'Vidéo enregistrée.':'Image enregistrée.');
+   if(navigator.canShare?.({files:[file]}))try{await navigator.share({files:[file]});mark(st.what);return}catch(e){if(e.name==='AbortError')return;if(e.name==='NotAllowedError'&&film_){const g=$('#go_');if(g){g.textContent='C’est prêt : partager';g.parentNode.focus({preventScroll:true})}return}}
+   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();mark(st.what);setTimeout(()=>URL.revokeObjectURL(a.href),6e4);toast(film_?'Vidéo enregistrée.':'Image enregistrée.');
   }catch{toast(vid()?'La vidéo n’a pas pu être partagée. Réessaie.':'L’image n’a pas pu être créée. Réessaie.')}
  }
- const copy=()=>navigator.clipboard.write([new ClipboardItem({'image/png':picture()})]).then(()=>toast('Autocollant copié. Colle-le dans ta story.')).catch(()=>toast('Copie impossible ici. Utilise « Partager ».'));
+ const copy=()=>navigator.clipboard.write([new ClipboardItem({'image/png':picture()})]).then(()=>{mark(st.what);toast('Autocollant copié. Colle-le dans ta story.')}).catch(()=>toast('Copie impossible ici. Utilise « Partager ».'));
  /* le tracé en tout petit, pour la carte de fin de journée ; quatre jours au plus pour un voyage */
  function mini(c){
   const l=c.dataset.mini==='tout'?days().slice(0,4):T.days.filter(d=>d.date===c.dataset.mini&&good(d)),was=[cv,x,film],n=l.length>1?2:1,s=168/n,p=n>1?16:30;if(!l.length)return;
   cv=c;x=c.getContext('2d');film=null;try{x.clearRect(0,0,168,168);l.forEach((d,i)=>trace(d,{x:i%n*s+p,y:Math.floor(i/n)*s+p+(l.length===2?s/2:0),w:s-p*2,h:s-p*2},{p:1,w:n>1?7:11,line:'#fff',hole:'#ff5a4e',end:'#1b2a1c',mid:'#fff',small:true}))}finally{[cv,x,film]=was}
  }
+ /* journées déjà partagées ou écartées sur cet appareil : on ne les propose plus le lendemain */
+ const seen=v=>ls.get('partages',[]).includes(id+v),mark=v=>{if(!seen(v))ls.set('partages',[...ls.get('partages',[]),id+v].slice(-40))};
+ const later=()=>{if(T&&!S.open&&onDay()&&!edit&&$('.hier_'))render()};
  const turn_=()=>change('format',st.format==='story'?'carre':'story');
- S.addEventListener('close',()=>{if(!cv||S.open)return;turn++;job++;clearTimeout(soon);cancelAnimationFrame(raf);cv=x=photo=reel=film=filling=null;want=false;tint(false);if(cut_&&T&&onDay()&&!edit&&!mapAll)measureDay(curDay());cut_=false});
- return{open,good,any:()=>days().length>0,send,copy,mini,turn:turn_};
+ S.addEventListener('close',()=>{if(!cv||S.open)return;turn++;job++;clearTimeout(soon);cancelAnimationFrame(raf);cv=x=photo=reel=film=filling=null;want=false;tint(false);if(cut_&&T&&onDay()&&!edit&&!mapAll)measureDay(curDay());cut_=false;later()});
+ return{open,good,any:()=>days().length>0,send,copy,mini,seen,skip:v=>{mark(v);render();$('#phrase')?.scrollIntoView({block:'nearest'})},turn:turn_};
 })();
-Object.assign(groupActions,{poster:(b,v)=>poster.open(v),postersend:poster.send,postercopy:poster.copy,posterturn:poster.turn});
+Object.assign(groupActions,{poster:(b,v)=>poster.open(v),postersend:poster.send,postercopy:poster.copy,posterturn:poster.turn,hierno:(b,v)=>poster.skip(v)});

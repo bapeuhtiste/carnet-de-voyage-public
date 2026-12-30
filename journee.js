@@ -78,7 +78,14 @@ function dayLine(d,done,first){
 /* journée finie, ou voyage terminé : une carte avec le tracé en miniature propose de le partager */
 const doneToday=d=>d.date===sim&&d.steps.length>0&&!!timed(d)&&nextIndex(d)<0&&nowIndex(d)<0;
 const sharing=d=>!mapAll&&!edit&&(T.days.at(-1).date<sim?poster.any()&&'tout':doneToday(d)&&poster.good(d)&&d.date);
-const shareCard=d=>{const v=sharing(d);if(!v)return'';const all=v==='tout';return`<button class="partage_" data-a="poster" data-v="${v}"><canvas width="168" height="168" data-mini="${v}" aria-hidden="true"></canvas><span><b>${all?'Partager mon voyage':'Partager ma journée'}</b><small>${all?'En une seule affiche':'Prête pour ta story'}</small></span>${ic('next',18)}</button>`};
+const shareBtn=(v,t,sub,end='')=>`<button class="partage_" data-a="poster" data-v="${v}"><canvas width="168" height="168" data-mini="${v}" aria-hidden="true"></canvas><span><b>${t}</b><small>${sub}</small></span>${end}</button>`;
+/* le lendemain, jusqu'au premier step : la journée d'hier, si elle n'a été ni partagée ni écartée */
+const hier=d=>{if(mapAll||edit||d.date!==sim||lastNight()||d.steps.some((s,i)=>!sleeps(s)&&/done|here/.test(stepState(d,i))))return null;const y=T.days.find(x=>x.date===add(sim,-1));return y&&poster.good(y)&&!poster.seen(y.date)?y:null};
+const shareCard=d=>{
+ const v=sharing(d),y=v?null:hier(d);
+ if(y)return`<div class="hier_">${shareBtn(y.date,'Ta journée d’hier','Partager '+esc(y.title||placeName(y)||fr(y.date,{weekday:'long',day:'numeric'})))}<button class="x_" data-a="hierno" data-v="${y.date}" aria-label="Ne pas partager hier">${ic('close',18)}</button></div>`;
+ return v?shareBtn(v,v==='tout'?'Partager mon voyage':'Partager ma journée',v==='tout'?'En une seule affiche':'Prête pour ta story',ic('next',18)):'';
+};
 function program(d){
  const done=checks(),first=(s=d.steps[0])=>s.tip||s.booking?`<div class="way startnote a-${seg(d,1)}">${s.tip?`<small class="tip">${esc(s.tip)}</small>`:''}${bookLine(d,s,done)}</div>`:'';
  /* « Organiser » en tête de journée ; « Terminé » prend sa place, et reste aussi en bas de la liste */
@@ -147,8 +154,8 @@ function renderDay(d){
  const on=$('.days .on');if(on)on.parentNode.scrollLeft=on.offsetLeft-on.parentNode.clientWidth/2+on.offsetWidth/2;edgeDays();slid();
  try{drawMap(d,nextIndex(d))}catch(e){console.error(e);closeMap();notice('La carte n’a pas pu s’afficher. <button data-a="mapretry">Réessayer</button>')}
  const p=$('.pane');p.scrollTop=kept;
- /* la ligne s'ouvre là où en est la journée, avec l'étape d'avant pour repère */
- if(fresh&&line&&!edit){const w=$('.walker,.here .dot,.homestop.go'),b=p.getBoundingClientRect();if(w){const r=w.getBoundingClientRect().top-b.top,top=parseFloat(getComputedStyle(p).paddingTop);if(r>p.clientHeight*.45)p.scrollTop=r-top-90}}
+ /* le matin rien n'est encore fait : elle reste en haut si la carte d'hier y est ; sinon la ligne s'ouvre là où en est la journée, avec l'étape d'avant pour repère */
+ if(fresh&&line&&!edit&&!$('.hier_')){const w=$('.walker,.here .dot,.homestop.go'),b=p.getBoundingClientRect();if(w){const r=w.getBoundingClientRect().top-b.top,top=parseFloat(getComputedStyle(p).paddingTop);if(r>p.clientHeight*.45)p.scrollTop=r-top-90}}
  if(line&&!edit)traceLine();if(line&&!edit)lineAfter(d,elastic);else wasLine=null;livePass();if(!mapAll&&!edit)stepOn(d);
 }
 /* l'heure avance : met à jour la phrase, ou tout l'écran si l'étape a changé */
