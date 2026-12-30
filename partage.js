@@ -1,5 +1,6 @@
 /* Partager une journée ou le voyage en image ou en vidéo : le tracé, dessiné sur l'appareil. Rien n'est envoyé ni gardé.
-   L'hôtel n'apparaît jamais : le trait commence au premier step et finit au dernier. */
+   L'hôtel n'apparaît jamais : le trait commence au premier step et finit au dernier.
+   Plein écran : la création au centre, les réglages posés dessus ; la vidéo se prépare seule pendant qu'on regarde. */
 const poster=(()=>{
  const W=720,ZOOM=1.5,DAYS=['#ff5a4e','#7d9bff','#35c98b','#ffc84d','#ff9d5c'];
  /* fond, encre, trait, creux du départ, arrivée, cœur de l'arrivée, étiquette, son encre */
@@ -7,7 +8,7 @@ const poster=(()=>{
  const st={sortie:'image',what:'',style:'couleur',fond:'corail',format:'story',noms:true,chiffres:true};
  let cv=null,x=null,photo=null,px=.5,py=.5,prog=1,raf=0,turn=0,cut_=false;
  /* film : null pour l'image ; en vidéo, l'instant dessiné. codec : null si l'appareil ne sait pas créer de vidéo */
- const FPS=30,DRAWN=.7,HOLD=2.1;let film=null,codec=null,reel=null,busy=false,filling=null;
+ const FPS=30,DRAWN=.7,HOLD=2.1;let film=null,codec=null,reel=null,job=0,live=0,filling=null,want=false,far=0,soon=0;
  /* ---- ce que l'on montre ---- */
  const stops=d=>nearby(d.steps.filter(s=>placed(s)&&!sleeps(s)&&typeOf(s)!=='move'));
  const good=d=>!!d&&new Set(stops(d).map(near5)).size>1,days=()=>T.days.filter(good);
@@ -61,15 +62,16 @@ const poster=(()=>{
   seen.line.forEach((p,i)=>{const a=seen.line[i-1];if(!a)return;const n=Math.ceil(hyp(a,p)/12);for(let k=1;k<=n;k++)road.push([a[0]+(p[0]-a[0])*k/n,a[1]+(p[1]-a[1])*k/n])});
   /* longueur de tracé cachée par le nom : la place qui en cache le moins est la meilleure */
   const hides=(q,w)=>road.reduce((n,p)=>n+(p[0]>q[0]-9&&p[0]<q[0]+w+9&&p[1]>q[1]-9&&p[1]<q[1]+49?1:0),0);
-  for(const s of seen){if(!s.on)continue;const t=short(s.s.name),w=x.measureText(t).width+28,[a,b]=s.p,side=a>W/2?[a-w-32,a+32]:[a+32,a-w-32];
+  for(const s of seen){if(!s.on)continue;const t=short(s.s.name.split(/\s+[:(–]/)[0]||s.s.name),w=x.measureText(t).width+28,[a,b]=s.p;
    const hit=q=>q[1]<box.y-60||q[1]+40>box.y+box.h+78||put.some(r=>q[0]<r[0]+r[2]+6&&q[0]+w+6>r[0]&&q[1]<r[1]+46&&q[1]+46>r[1])||seen.some(z=>z.p[0]>q[0]-20&&z.p[0]<q[0]+w+20&&z.p[1]>q[1]-20&&z.p[1]<q[1]+60);
-   const q=[[side[0],b-20],[a-w/2,b+34],[a-w/2,b-74],[side[1],b-20],[side[0],b-62],[side[0],b+22],[side[1],b-62],[side[1],b+22],[a-w/2,b+80],[a-w/2,b-120]].map(q=>[Math.max(18,Math.min(W-w-18,q[0])),q[1]]).filter(q=>!hit(q)).map((q,i)=>[...q,hides(q,w)+i*.6]).sort((m,n)=>m[2]-n[2])[0];
+   /* autour du step, le plus près possible, sans cacher le trait */
+   const q=[-w-32,32,-w/2,-w+22,-22].flatMap((i,k)=>[-20,-34,-6,34,48,62,-74,-88,80,-104,96].map((j,n)=>[Math.max(18,Math.min(W-w-18,a+i)),b+j,k+n*.2+(k<2&&(a>W/2)!==!k?2:0)])).filter(q=>!hit(q)).map(q=>[...q,hides(q,w)*4+q[2]+Math.hypot(Math.max(q[0]-a,0,a-q[0]-w),Math.max(q[1]-b,0,b-q[1]-40))*.25]).sort((m,n)=>m[3]-n[3])[0];
    if(!q)continue;put.push([q[0],q[1],w]);if(s.pop<=0)continue;x.save();if(s.pop<1){const z=.7+.3*bounce(s.pop),m=[q[0]+w/2,q[1]+20];x.globalAlpha=Math.min(1,s.pop*2);x.translate(...m);x.scale(z,z);x.translate(-m[0],-m[1])}x.fillStyle=tag;x.beginPath();x.roundRect(q[0],q[1],w,40,20);x.fill();x.fillStyle=ink_;x.textAlign='left';x.fillText(t,q[0]+14,q[1]+28);x.restore()}
   x.textAlign='center';
  }
  /* ---- l'image ---- */
  function draw(){
-  if(!cv?.isConnected||!T)return;const all=st.what==='tout',d=T.days.find(y=>y.date===st.what),l=all?days():[d].filter(good);if(!l.length)return;
+  if(!cv||!T)return;const all=st.what==='tout',d=T.days.find(y=>y.date===st.what),l=all?days():[d].filter(good);if(!l.length)return;
   const stick=st.style==='colle',ph=st.style==='photo',H=stick?760:st.format==='story'?1280:900,c=LOOK[ph||stick?'nuit':st.fond];
   if(cv.width!==W*ZOOM||cv.height!==H*ZOOM){cv.width=W*ZOOM;cv.height=H*ZOOM}x.setTransform(ZOOM,0,0,ZOOM,0,0);x.clearRect(0,0,W,H);x.textBaseline='alphabetic';x.textAlign='center';x.shadowBlur=0;
   if(!stick){x.fillStyle=c[1];x.fillRect(0,0,W,H)}
@@ -100,49 +102,69 @@ const poster=(()=>{
  /* la vidéo : le titre arrive, le trait se dessine, puis l'image finale reste */
  const lasts=()=>DRAWN+(st.what==='tout'?Math.min(7,4+days().length*.4):4.6)+HOLD;
  function frame(s){film=s;const t=Math.max(0,(s-DRAWN)/(lasts()-DRAWN-HOLD)),e=t<1?t<.15?t*t/.255:t>.85?1-(1-t)**2/.255:(t-.075)/.85:1;prog=t<1?e:1+Math.min(.06,(t-1)*.35);draw()}
- function loop(){if(geste.calm.matches)return frame(lasts());const t0=performance.now(),f=n=>{if(!cv?.isConnected||busy)return;frame(Math.max(0,n-t0)/1e3%(lasts()+.4));raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)}
- function play(){cancelAnimationFrame(raf);if(busy)return;reel=null;if(st.sortie==='video'){paint();return loop()}film=null;if(geste.calm.matches){prog=1;return draw()}const t0=performance.now(),D=st.what==='tout'?2600:1600,f=n=>{const t=Math.max(0,Math.min(1,(n-t0)/D));prog=t<.5?4*t*t*t:1-(-2*t+2)**3/2;draw();if(t<1&&cv?.isConnected)raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)}
+ function loop(){if(geste.calm.matches)return frame(lasts());const t0=performance.now(),f=n=>{if(!cv?.isConnected)return;frame(Math.max(0,n-t0)/1e3%(lasts()+.4));raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)}
+ function play(){cancelAnimationFrame(raf);if(st.sortie==='video')return loop();film=null;if(geste.calm.matches){prog=1;return draw()}const t0=performance.now(),D=st.what==='tout'?2600:1600,f=n=>{const t=Math.max(0,Math.min(1,(n-t0)/D));prog=t<.5?4*t*t*t:1-(-2*t+2)**3/2;draw();if(t<1&&cv?.isConnected)raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)}
  /* trajets pas encore connus : demandés un par un, le trait prend alors la forme des rues */
- const fill=()=>filling=fill_();
+ const fill=()=>{const f=filling=fill_();f.then(()=>{if(filling!==f)return;filling=null;if(want)shoot();else later_()})};
  async function fill_(){
   const me=++turn,miss=(st.what==='tout'?days():T.days.filter(d=>d.date===st.what)).flatMap(d=>pairs(d).map(p=>[...p,d])).filter(([a,b])=>linked(a,b)&&km(a,b)>.03&&!trips_[legKey(a,b)]).slice(0,40);if(!miss.length||!navigator.onLine)return;run++;cut_=true;
-  for(const[a,b,d]of miss){try{keepLeg(legKey(a,b),await measure(a,b,d.date))}catch{return}if(me!==turn||!cv?.isConnected||!T)return;if(reel){reel=null;paint()}if(st.sortie!=='video')draw();await new Promise(r=>setTimeout(r,1100));if(me!==turn)return}
+  for(const[a,b,d]of miss){try{keepLeg(legKey(a,b),await measure(a,b,d.date))}catch{return}if(me!==turn||!cv?.isConnected||!T)return;if(st.sortie!=='video')draw();await new Promise(r=>setTimeout(r,1100));if(me!==turn)return}
  }
  /* ---- la fenêtre ---- */
- const canCopy=()=>!!(window.ClipboardItem&&navigator.clipboard?.write);
+ const canCopy=()=>!!(window.ClipboardItem&&navigator.clipboard?.write),vid=()=>st.sortie==='video',need=()=>st.style==='photo'&&!photo;
+ const dayName=d=>cap(fr(d.date,{weekday:'long',day:'numeric'}));
+ const go_=()=>`<button class="big" data-a="postersend">${ic('share',20)} <span id="go_">Partager</span></button>`;
  function paint(){
-  const w=$('#poster');if(!w)return;const vid=st.sortie==='video',s=st.style,need=s==='photo'&&!photo;w.dataset.style=s;w.querySelector('.reglages_').inert=busy;w.querySelector('.sortie_').hidden=!codec;w.querySelector('.reglages_ label:has([value=colle])').hidden=vid;w.querySelector('.fonds_').hidden=s!=='couleur';w.querySelector('.forme_').hidden=s==='colle';w.querySelector('.nomme_').hidden=s==='colle';w.querySelector('.change_').hidden=s!=='photo'||!photo;
-  w.querySelector('.note_').textContent=s==='colle'?'L’image n’a pas de fond. Copie-la, puis colle-la sur ta photo dans ta story.':s==='photo'?photo?'Fais glisser la photo pour la cadrer. Elle reste sur ton appareil.':'Ta photo reste sur ton appareil.':'';
-  w.querySelector('.envoi_').innerHTML=busy?`<button class="big" disabled><span role="status" id="filme_">Création de la vidéo…</span></button>`:vid&&!need?reel?`<button class="big" data-a="postersend">Partager la vidéo</button>`:`<button class="big" data-a="posterfilm">Créer la vidéo</button>`:need?'<label class="btn big pick_" for="photo_">Choisir une photo</label>':s==='colle'&&canCopy()?`<button class="big" data-a="postercopy">Copier l’autocollant</button><button class="wide" data-a="postersend">${ic('share',20)} Partager</button>`:`<button class="big" data-a="postersend">Partager l’image</button>`;
-  const v=photo&&photo.height/photo.width>(st.format==='story'?16/9:1.25);cv.style.touchAction=s!=='photo'||!photo?'':v?'none':'pan-y';
-  cv.setAttribute('aria-label',`Aperçu de ${vid?'la vidéo':'l’image'} : ${st.what==='tout'?T.name:label(T.days.find(d=>d.date===st.what))}`);
+  const w=$('#poster');if(!w)return;const s=st.style,q=k=>w.querySelector(k),sq=st.format==='carre';w.dataset.style=s;w.style.setProperty('--r',s==='colle'?720/760:sq?.8:9/16);
+  q('.sortie_').hidden=!codec;q('.fonds_ label:has([value=colle])').hidden=vid();q('.nomme_').hidden=s==='colle';q('.forme_').hidden=q('.tourne_').hidden=s==='colle';
+  q('.tourne_').dataset.f=st.format;q('.tourne_').setAttribute('aria-label',sq?'Format publication. Passer en story':'Format story. Passer en publication');q(`[name=format][value=${st.format}]`).checked=true;
+  const c=q('.quel_ b');if(c)c.textContent=st.what==='tout'?'Tout le voyage':dayName(T.days.find(d=>d.date===st.what));
+  const n=s==='colle'?'Sans fond. Copie-le, puis colle-le sur ta photo dans ta story.':s==='photo'&&photo?'Glisse pour cadrer. Retouche la vignette pour changer de photo.':'';q('.note_').textContent=n;q('.note_').hidden=!n;
+  const kind=need()?'photo':s==='colle'&&canCopy()?'copie':'envoi',e=q('.envoi_');if(e.dataset.k!==kind){e.dataset.k=kind;e.innerHTML=kind==='photo'?'<label class="btn big pick_" for="photo_">Choisir une photo</label>':kind==='copie'?`<button class="big" data-a="postercopy">Copier l’autocollant</button><button class="envoi2_" data-a="postersend" aria-label="Partager l’autocollant">${ic('share',20)}</button>`:go_()}
+  say_();const v=photo&&photo.height/photo.width>(sq?1.25:16/9);cv.style.touchAction=s!=='photo'||!photo?'':v?'none':'pan-y';
+  cv.setAttribute('aria-label',`Aperçu de ${vid()?'la vidéo':'l’image'} : ${st.what==='tout'?T.name:label(T.days.find(d=>d.date===st.what))}`);
  }
+ /* le bouton dit où en est la vidéo seulement si on l'attend */
+ function say_(){const e=$('#go_');if(e)e.textContent=want?far?`Encore un instant… ${far} %`:'Encore un instant…':'Partager'}
+ /* un réglage changé : la vidéo prête ne vaut plus rien, une autre se prépare dès que les réglages ne bougent plus */
+ function later_(){clearTimeout(soon);job++;reel=null;want=false;far=0;say_();if(vid()&&codec&&!need()&&!filling)soon=setTimeout(shoot,900)}
+ function change(k,v){
+  st[k]=v;if(k==='sortie'&&v==='video'&&st.style==='colle')style_(st.fond);paint();later_();if(k==='what'){play();fill()}else if(vid()||k==='sortie')play();else{cancelAnimationFrame(raf);film=null;prog=1;draw()}
+ }
+ const style_=v=>{st.style=LOOK[v]?'couleur':v;if(LOOK[v])st.fond=v;$(`#poster [name=fond][value=${v}]`).checked=true};
+ const thumb_=()=>{const e=$('#poster .vignette_');if(!e||!photo)return;const c=document.createElement('canvas'),k=Math.max(96/photo.width,96/photo.height);c.width=c.height=96;c.getContext('2d').drawImage(photo,(96-photo.width*k)/2,(96-photo.height*k)/2,photo.width*k,photo.height*k);e.style.backgroundImage=`url(${c.toDataURL('image/jpeg',.8)})`;e.innerHTML=''};
+ /* la barre de l'heure prend la couleur de l'écran */
+ const tint=on=>document.querySelectorAll('meta[name=theme-color]').forEach(m=>{m.dataset.was??=m.content;m.content=on?'#121c14':m.dataset.was});
+ const eye='<svg class="ic" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="non_" d="M4 20 20 4"/></svg>';
  function open(what){
   const l=days();if(!l.length)return toast('Place au moins deux steps sur la carte pour avoir un tracé.');
-  st.what=what==='tout'?'tout':l.some(d=>d.date===what)?what:l[0].date;prog=0;
-  S.innerHTML=`<h2 tabindex="-1" autofocus>Partager le tracé</h2><div id="poster"><canvas width="1080" height="1920" role="img"></canvas><div class="reglages_">
-  <div class="field sortie_" hidden><span>Je partage</span>${chips('sortie',[['image','Une image'],['video','Une vidéo']],st.sortie)}</div>
-  ${l.length>1?`<div class="field"><span>Quoi</span><div class="defile_">${chips('what',[['tout','Tout le voyage'],...l.map(d=>[d.date,d.title||cap(fr(d.date,{weekday:'short',day:'numeric'}))])],st.what)}</div></div>`:''}
-  <div class="field"><span>Style</span>${chips('style',[['couleur','Couleur'],['photo','Ma photo'],['colle','Autocollant']],st.style)}<p class="note_ sub"></p><label class="plain btn change_" for="photo_">Changer de photo</label><input id="photo_" type="file" accept="image/*" aria-label="Choisir une photo" tabindex="-1"></div>
-  <div class="field fonds_"><span>Couleur</span><div class="chips">${Object.entries(LOOK).map(([k,c])=>`<label><input type="radio" name="fond" value="${k}" aria-label="${c[0]}" ${k===st.fond?'checked':''}><span style="background:${c[1]}"></span></label>`).join('')}</div></div>
-  <div class="field"><span>À montrer</span><div class="chips"><label class="nomme_"><input type="checkbox" name="noms" ${st.noms?'checked':''}><span>Les noms</span></label><label><input type="checkbox" name="chiffres" ${st.chiffres?'checked':''}><span>Les chiffres</span></label></div></div>
-  <div class="field forme_"><span>Format</span>${chips('format',[['story','Story'],['carre','Publication']],st.format)}</div></div><div class="envoi_"></div></div><button class="ghost" data-a="close">Fermer</button>`;
-  S.staying=null;if(!S.open)S.showModal();S.scrollTop=0;cv=$('#poster canvas');x=cv.getContext('2d');const w=$('#poster');
-  w.querySelectorAll('.field').forEach(f=>{const g=f.querySelector('.chips');g?.setAttribute('role','group');g?.setAttribute('aria-label',f.querySelector('span').textContent)});
+  st.what=what==='tout'?'tout':l.some(d=>d.date===what)?what:l[0].date;prog=0;const now=st.style==='couleur'?st.fond:st.style;
+  S.innerHTML=`<div id="poster"><h2 class="sr" tabindex="-1" autofocus>Partager le tracé</h2>${crossBtn()}
+  <div class="sortie_" hidden role="group" aria-label="Je partage">${chips('sortie',[['image','Image'],['video','Vidéo']],st.sortie)}</div>
+  <button class="tourne_" data-a="posterturn"><i></i></button>
+  <div class="scene_x"><div class="cadre_"><canvas width="1080" height="1920" role="img"></canvas><div class="poses_">
+   ${l.length>1?`<label class="reglo_ quel_"><b></b>${ic('down',16)}<select name="what" aria-label="Journée à partager"><option value="tout" ${st.what==='tout'?'selected':''}>Tout le voyage</option>${l.map(d=>`<option value="${d.date}" ${d.date===st.what?'selected':''}>${esc(dayName(d)+(d.title?`, ${d.title}`:''))}</option>`).join('')}</select></label>`:''}
+   <div class="textes_" role="group" aria-label="À montrer"><label class="reglo_ nomme_"><input type="checkbox" name="noms" ${st.noms?'checked':''}>${eye}<span>Noms</span></label><label class="reglo_"><input type="checkbox" name="chiffres" ${st.chiffres?'checked':''}>${eye}<span>Chiffres</span></label></div></div></div></div>
+  <div class="forme_" role="group" aria-label="Format">${[['story','Story'],['carre','Publication']].map(([k,t])=>`<label data-f="${k}"><input type="radio" name="format" value="${k}"><i></i><span>${t}</span></label>`).join('')}</div>
+  <p class="note_" role="status" hidden></p>
+  <div class="fonds_" role="group" aria-label="Fond">${Object.entries(LOOK).map(([k,c])=>`<label><input type="radio" name="fond" value="${k}" aria-label="${c[0]}" ${k===now?'checked':''}><span style="background:${c[1]}"></span></label>`).join('')}<label><input type="radio" name="fond" value="photo" aria-label="Ma photo" ${now==='photo'?'checked':''}><span class="vignette_">${ic('photo',20)}</span></label><label><input type="radio" name="fond" value="colle" aria-label="Autocollant, sans fond" ${now==='colle'?'checked':''}><span class="damier_"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="6" cy="18" r="2.500"/><circle cx="18" cy="6" r="2.500"/><path d="M8.500 18H14a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h5.500"/></svg></span></label></div>
+  <div class="envoi_"></div><input id="photo_" type="file" accept="image/*" aria-label="Choisir une photo" tabindex="-1"></div>`;
+  S.staying=null;if(!S.open)S.showModal();S.scrollTop=0;tint(true);cv=$('#poster canvas');x=cv.getContext('2d');const w=$('#poster');
   w.onchange=e=>{const f=e.target;
-   if(f.id==='photo_'){const file=f.files[0];if(file)load(file);return}
-   if(f.type==='checkbox')st[f.name]=f.checked;else st[f.name]=f.value;paint();if(f.name==='sortie'&&f.value==='video'&&st.style==='colle'){st.style='couleur';w.querySelector('[name=style][value=couleur]').checked=true;paint()}
-   if(f.name==='what'){play();fill()}else if(st.sortie==='video'||f.name==='sortie')play();else{cancelAnimationFrame(raf);film=null;prog=1;draw()}
-   if(f.name==='style'&&f.value==='photo'&&!photo)$('#photo_').click()};
+   if(f.id==='photo_'){const file=f.files[0];f.value='';if(file)load(file);return}
+   if(f.name!=='fond')return change(f.name,f.type==='checkbox'?f.checked:f.value);
+   style_(f.value);change('style',st.style);if(f.value==='photo'&&!photo)$('#photo_').click()};
+  /* la vignette déjà choisie rouvre les photos */
+  let same=false;const ph=w.querySelector('[name=fond][value=photo]');ph.parentNode.addEventListener('pointerdown',()=>{same=ph.checked});ph.onclick=()=>{if(same)$('#photo_').click();same=false};
   /* cadrer la photo au doigt ; ailleurs, le geste ferme la fenêtre comme d'habitude */
   let grab=null;const held=()=>st.style==='photo'&&photo;cv.addEventListener('touchstart',e=>{if(held())e.stopPropagation()},{passive:true});
-  cv.onpointerdown=e=>{if(!held()||busy)return;grab=[e.clientX,e.clientY,px,py];cv.setPointerCapture(e.pointerId)};
-  cv.onpointermove=e=>{if(!grab)return;const b=cv.getBoundingClientRect(),H=cv.height/ZOOM,r=Math.max(W/photo.width,H/photo.height),k=W/b.width,go=(v,m,room)=>room<1?v:Math.max(0,Math.min(1,v-m*k/room));px=go(grab[2],e.clientX-grab[0],photo.width*r-W);py=go(grab[3],e.clientY-grab[1],photo.height*r-H);if(reel){reel=null;paint()}draw()};
-  cv.onpointerup=cv.onpointercancel=()=>{grab=null};
-  busy=false;reel=film=null;if(st.sortie==='video'&&!codec)st.sortie='image';paint();draw();ready_().then(()=>$('#poster')&&paint());Promise.all([document.fonts.load('700 40px Gabarito'),document.fonts.load('500 26px Gabarito')]).catch(()=>{}).then(()=>{play();fill()});
+  cv.onpointerdown=e=>{if(!held())return;grab=[e.clientX,e.clientY,px,py,false];cv.setPointerCapture(e.pointerId)};
+  cv.onpointermove=e=>{if(!grab)return;grab[4]=true;const b=cv.getBoundingClientRect(),H=cv.height/ZOOM,r=Math.max(W/photo.width,H/photo.height),k=W/b.width,go=(v,m,room)=>room<1?v:Math.max(0,Math.min(1,v-m*k/room));px=go(grab[2],e.clientX-grab[0],photo.width*r-W);py=go(grab[3],e.clientY-grab[1],photo.height*r-H);if(!vid())draw()};
+  cv.onpointerup=()=>{if(grab?.[4])later_();grab=null};cv.onpointercancel=()=>{grab=null};
+  film=null;filling=null;if(vid()&&!codec)st.sortie='image';paint();later_();thumb_();draw();ready_().then(()=>$('#poster')&&paint());Promise.all([document.fonts.load('700 40px Gabarito'),document.fonts.load('500 26px Gabarito')]).catch(()=>{}).then(()=>{if(!$('#poster'))return;play();fill()});
  }
  function load(file){
-  const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{const k=Math.min(1,2200/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);photo=c;px=py=.5;paint();play()};
+  const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{const k=Math.min(1,2200/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);if(!$('#poster'))return;photo=c;px=py=.5;style_('photo');thumb_();change('style','photo');play()};
   i.onerror=()=>{URL.revokeObjectURL(u);toast('Cette photo ne s’ouvre pas. Choisis-en une autre.')};i.src=u;
  }
  /* ---- la vidéo : dessinée image par image sur l'appareil, au format que lisent les réseaux ---- */
@@ -150,29 +172,34 @@ const poster=(()=>{
  const plan=(c,h)=>({codec:c,width:1080,height:h,bitrate:8e6,framerate:FPS,avc:{format:'avc'}});
  let muxed=null;const loadMux=()=>muxed??=new Promise((ok,ko)=>{const s=document.createElement('script');s.src='vendor/mp4-muxer/mp4-muxer.js';s.onload=ok;s.onerror=()=>{muxed=null;s.remove();ko(Error('mp4'))};document.head.append(s)});
  const wait_=n=>new Promise(r=>setTimeout(r,n));
+ /* sur une toile à part : l'aperçu continue de tourner */
  async function shoot(){
-  if(busy||!codec)return;busy=true;cancelAnimationFrame(raf);paint();const me=cv,here=()=>cv===me&&me.isConnected&&S.open,say=t=>{const e=$('#filme_');if(e)e.textContent=t};let enc=null;
+  clearTimeout(soon);if(!codec||!vid()||need()||!T)return;const me=++job,here=()=>me===job&&S.open&&!!$('#poster');let enc=null,bad=null;live=me;reel=null;far=0;
   try{
-   await loadMux();if(filling){say('Derniers trajets…');await Promise.race([filling,wait_(15e3)]);turn++}if(!here())return;
-   frame(lasts());const H=me.height,out=new Mp4Muxer.ArrayBufferTarget(),mux=new Mp4Muxer.Muxer({target:out,video:{codec:'avc',width:1080,height:H,frameRate:FPS},fastStart:'in-memory'});let bad=null;
+   await loadMux();if(!here())return;const H=st.format==='carre'?1350:1920,c=document.createElement('canvas'),g=c.getContext('2d');c.width=1080;c.height=H;
+   const shot=t=>{const was=[cv,x,film,prog];cv=c;x=g;try{frame(t)}finally{[cv,x,film,prog]=was}};
+   const out=new Mp4Muxer.ArrayBufferTarget(),mux=new Mp4Muxer.Muxer({target:out,video:{codec:'avc',width:1080,height:H,frameRate:FPS},fastStart:'in-memory'});
    enc=new VideoEncoder({output:(c,m)=>mux.addVideoChunk(c,m),error:e=>{bad=e}});enc.configure(plan(codec,H));const n=Math.round(lasts()*FPS);
    for(let i=0;i<n;i++){
-    if(!here())return;if(bad)throw bad;frame(i/FPS);const v=new VideoFrame(me,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});enc.encode(v,{keyFrame:i%60===0});v.close();
-    if(i%6===0){say(`Création de la vidéo… ${Math.round(i/n*100)}\u00a0%`);await wait_(0)}while(enc.encodeQueueSize>5&&!bad&&here())await wait_(8);
+    if(bad)throw bad;shot(i/FPS);const v=new VideoFrame(c,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});enc.encode(v,{keyFrame:i%60===0});v.close();
+    if(i%3===2||want===false){far=Math.round(i/n*100);if(want)say_();await wait_(0)}while(enc.encodeQueueSize>5&&!bad&&here())await wait_(8);if(!here())return;
    }
-   await enc.flush();if(bad)throw bad;mux.finalize();if(here())reel=new Blob([out.buffer],{type:'video/mp4'});
-  }catch{if(here())toast('La vidéo n’a pas pu être créée. Réessaie, ou partage une image.')}
-  finally{if(enc&&enc.state!=='closed')enc.close();if(cv===me||!cv){busy=false;if(here()){paint();loop();if(reel)$('#poster [data-a=postersend]')?.focus({preventScroll:true})}}}
+   await enc.flush();if(bad)throw bad;mux.finalize();if(!here())return;reel=new Blob([out.buffer],{type:'video/mp4'});if(want){want=false;say_();send()}
+  }catch{if(here()&&want){want=false;say_();toast('La vidéo n’a pas pu être créée. Réessaie, ou partage une image.')}}
+  finally{if(enc&&enc.state!=='closed')enc.close();if(live===me)live=0}
  }
  const picture=()=>new Promise((ok,no)=>{cancelAnimationFrame(raf);film=null;prog=1;draw();const jpg=st.style==='photo';cv.toBlob(b=>b?ok(b):no(Error('image')),jpg?'image/jpeg':'image/png',.92)});
  async function send(){
-  try{const vid=st.sortie==='video',b=vid?reel:await picture(),name=`mapstep-${norm(st.what==='tout'?T.name:label(T.days.find(d=>d.date===st.what))).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'voyage'}.${vid?'mp4':b.type==='image/jpeg'?'jpg':'png'}`,file=new File([b],name,{type:b.type});
-   if(navigator.canShare?.({files:[file]}))try{return await navigator.share({files:[file]})}catch(e){if(e.name==='AbortError')return}
-   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);toast(vid?'Vidéo enregistrée.':'Image enregistrée.');
-  }catch{toast(st.sortie==='video'?'La vidéo n’a pas pu être partagée. Réessaie.':'L’image n’a pas pu être créée. Réessaie.')}
+  /* vidéo pas encore prête : on la finit, puis le partage s'ouvre */
+  if(vid()&&!reel){if(want)return;want=true;say_();if(filling){const f=filling;setTimeout(()=>{if(filling===f){turn++;filling=null;if(want)shoot()}},6e3)}else if(!live||live!==job)shoot();return}
+  try{const film_=vid(),b=film_?reel:await picture(),name=`mapstep-${norm(st.what==='tout'?T.name:label(T.days.find(d=>d.date===st.what))).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'voyage'}.${film_?'mp4':b.type==='image/jpeg'?'jpg':'png'}`,file=new File([b],name,{type:b.type});
+   if(navigator.canShare?.({files:[file]}))try{return await navigator.share({files:[file]})}catch(e){if(e.name==='AbortError')return;if(e.name==='NotAllowedError'&&film_){const g=$('#go_');if(g){g.textContent='C’est prêt : partager';g.parentNode.focus({preventScroll:true})}return}}
+   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);toast(film_?'Vidéo enregistrée.':'Image enregistrée.');
+  }catch{toast(vid()?'La vidéo n’a pas pu être partagée. Réessaie.':'L’image n’a pas pu être créée. Réessaie.')}
  }
  const copy=()=>navigator.clipboard.write([new ClipboardItem({'image/png':picture()})]).then(()=>toast('Autocollant copié. Colle-le dans ta story.')).catch(()=>toast('Copie impossible ici. Utilise « Partager ».'));
- S.addEventListener('close',()=>{if(!cv||S.open)return;turn++;cancelAnimationFrame(raf);cv=x=photo=reel=film=null;busy=false;if(cut_&&T&&onDay()&&!edit&&!mapAll)measureDay(curDay());cut_=false});
- return{open,good,any:()=>days().length>0,send,copy,shoot};
+ const turn_=()=>change('format',st.format==='story'?'carre':'story');
+ S.addEventListener('close',()=>{if(!cv||S.open)return;turn++;job++;clearTimeout(soon);cancelAnimationFrame(raf);cv=x=photo=reel=film=filling=null;want=false;tint(false);if(cut_&&T&&onDay()&&!edit&&!mapAll)measureDay(curDay());cut_=false});
+ return{open,good,any:()=>days().length>0,send,copy,turn:turn_};
 })();
-Object.assign(groupActions,{poster:(b,v)=>poster.open(v),postersend:poster.send,postercopy:poster.copy,posterfilm:poster.shoot});
+Object.assign(groupActions,{poster:(b,v)=>poster.open(v),postersend:poster.send,postercopy:poster.copy,posterturn:poster.turn});
