@@ -129,7 +129,8 @@ const poster=(()=>{
  /* un réglage changé : la vidéo prête ne vaut plus rien, une autre se prépare dès que les réglages ne bougent plus */
  function later_(){clearTimeout(soon);job++;reel=null;want=false;far=0;say_();if(vid()&&codec&&!need()&&!filling)soon=setTimeout(shoot,900)}
  function change(k,v){
-  st[k]=v;if(k==='sortie'&&v==='video'&&st.style==='colle')style_(st.fond);paint();later_();if(k==='what'){play();fill()}else if(vid()||k==='sortie')play();else{cancelAnimationFrame(raf);film=null;prog=1;draw()}
+  st[k]=v;if(k==='sortie'&&v==='video'&&st.style==='colle')style_(st.fond);paint();later_();/* la nouvelle forme est dessinée tout de suite, sinon l'ancienne s'étire un instant */
+  if(vid())frame(0);if(k==='what'){play();fill()}else if(vid()||k==='sortie')play();else{cancelAnimationFrame(raf);film=null;prog=1;draw()}
  }
  const style_=v=>{st.style=LOOK[v]?'couleur':v;if(LOOK[v])st.fond=v;$(`#poster [name=fond][value=${v}]`).checked=true};
  const thumb_=()=>{const e=$('#poster .vignette_');if(!e||!photo)return;const c=document.createElement('canvas'),k=Math.max(96/photo.width,96/photo.height);c.width=c.height=96;c.getContext('2d').drawImage(photo,(96-photo.width*k)/2,(96-photo.height*k)/2,photo.width*k,photo.height*k);e.style.backgroundImage=`url(${c.toDataURL('image/jpeg',.8)})`;e.innerHTML=''};
