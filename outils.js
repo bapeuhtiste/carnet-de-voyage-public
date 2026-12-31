@@ -74,18 +74,18 @@ function toolCards(){
  const card=(k,c,t,html)=>`<section class="card_ ${c}${k===on?' on':''}"><button data-a="tool" data-v="${k}" ${k===on?'aria-current="true"':''}><span class="txt"><b>${t}</b>${html}</span></button>`;
  return`${card('depenses','eat','Dépenses',l.length?`<strong>${cash(total)}</strong><small>${l.length>1?`à ${WORDS_[l.length]||l.length}`:'pour toi seul'}</small>`:'<small>Qui a payé quoi, et qui doit combien à qui</small>')}</section>
  ${card('convert','in','Convertisseur',r?`<strong>${cash(20*10**digits(cur),cur,{maximumFractionDigits:0})} <i>=</i> ${cash(Math.round(20*r*100),'EUR',20*r>=10?{maximumFractionDigits:0}:{})}</strong>`:`<small>${esc(cap(curName(cur)))} en euros</small>`)}</section>
- ${card('liste','sun','À préparer',`<small>${left.length?`Il reste ${few(left.length,'une chose','choses')} à faire`:'Tout est prêt'}</small>`)}${left.slice(0,4).map(x=>checkBox(x,done)).join('')}</section>
+ ${card('liste','sun','À préparer',`<small>${left.length?`Il reste ${few(left.length,'une chose','choses')} à faire`:allReady()?leaveIn():'Tout est prêt'}</small>`)}${left.slice(0,4).map(x=>checkBox(x,done)).join('')}</section>
  <section class="card_"><button data-a="xpall"><span class="txt"><b>Modèles</b><small>Des journées toutes faites, à voir sur la carte</small></span></button></section>`;
 }
 function renderTools(){
  const wide=wideScreen.matches,k=tool||(wide?'depenses':''),[html,side='']=k?({liste:listTool,convert:convTool}[k]||billTool)():[];
- V.innerHTML=`${sampleBar()}<div class="toolbox${k?' open':''}">${!k||wide?`<section class="hub"><small>Outils</small><h1>${toolPhrase()}</h1>${toolCards()}</section>`:''}${k?`<div class="tool"><section>${wide?'':`<button class="plain backto" data-a="${toolFrom?'tooltrip':'tool'}" data-v="">${ic('back',20)} ${toolFrom?'Voyage':'Outils'}</button>`}${html}</section>${side}</div>`:''}</div>`;
+ V.innerHTML=`${sampleBar()}<div class="toolbox${k?' open':''}">${!k||wide?`<section class="hub"><small>Outils</small><h1>${toolPhrase()}</h1>${/prêt/.test(toolPhrase())&&allReady()?readyArt():''}${toolCards()}</section>`:''}${k?`<div class="tool"><section>${wide?'':`<button class="plain backto" data-a="${toolFrom?'tooltrip':'tool'}" data-v="">${ic('back',20)} ${toolFrom?'Voyage':'Outils'}</button>`}${html}</section>${side}</div>`:''}</div>`;
  if(k==='liste')count();if(k==='convert')converter(convCur());
 }
 const outToTrip=()=>{toolFrom=false;tool='';tab='voyage';render();scrollTo(0,0)};
 function listTool(){
  const l=todos(),done=checks(),open=$('.gonelist')?.open,show_=l=>l.map(x=>checkBox(x,done,true)).join(''),book=l.filter(x=>x.i==null),next_=book.filter(x=>!x.past),past=book.filter(x=>x.past);
- return[`<div id="prep"><h2>À préparer <small id="done"></small></h2>${show_(l.filter(x=>x.i!=null))}<button class="wide" data-a="item">${ic('more',20)} Ajouter à la liste</button><button class="wide" data-a="packs">${ic('check',20)} Listes toutes prêtes</button></div>`,
+ return[`${wideScreen.matches?'':`<div id="pret">${allReady()?readyArt():''}</div>`}<div id="prep"><h2>À préparer <small id="done"></small></h2>${show_(l.filter(x=>x.i!=null))}<button class="wide" data-a="item">${ic('more',20)} Ajouter à la liste</button><button class="wide" data-a="packs">${ic('check',20)} Listes toutes prêtes</button></div>`,
  book.length?`<section class="ledger"><h2>Réservations</h2>${show_(next_)||'<p class="sub">Plus rien à réserver.</p>'}${past.length?`<details class="more gonelist" ${open?'open':''}><summary>Jours passés</summary>${show_(past)}</details>`:''}</section>`:''];
 }
 /* monnaie du convertisseur : celle choisie, sinon celle du voyage ou de la dernière dépense */
@@ -129,14 +129,14 @@ function billTool(){
  const line=c=>`<button class="info cost" data-a="cost" data-v="${esc(c.uid)}">${ic(c.kind==='remb'?'check':SPEND[kindOf(c)][1])}<span><b>${c.kind==='remb'?`${esc(whoIs(c.by))} a remboursé ${esc(whoIs(Object.keys(c.split.parts)[0]))}`:esc(c.what||'Dépense')}</b>${c.kind==='remb'?'':`<small>Payé par ${named(c.by)}, ${forWho(c)}</small>`}</span><em>${cash(c.sum.eur)}${c.sum.cur==='EUR'?'':`<small>${cash(c.sum.n,c.sum.cur)}</small>`}</em></button>`;
  const dates=[...new Set(all.map(c=>c.date))];
  const status=l.length<2?'':!me?`<p>Qui es-tu ?</p><div class="row">${l.map(p=>`<button class="chip" data-a="whoami" data-v="${esc(p.uid)}">${esc(p.name)}</button>`).join('')}<button class="chip" data-a="newme">Quelqu’un d’autre</button></div>`:!all.length?'':`<p class="owed ${mine>0?'plus':mine<0?'minus':''}">${mine>0?`On te doit <b>${cash(mine)}</b>`:mine<0?`Tu dois <b>${cash(-mine)}</b>`:'<b>Tu es à l’équilibre</b>'}</p>`;
- return[`<h2>Dépenses</h2>${l.length?`${status}
+ return[`${l.length?`<h2>Dépenses</h2>${status}
   ${total?`<p class="sub">${cash(total)} dépensés au total${me&&l.length>1?`, dont ${cash(part)} pour toi`:''}</p>`:''}
   <button class="big" data-a="costnew">${ic('more',20)} Ajouter une dépense</button>
   ${l.length>1&&all.length?`<h3>Qui doit combien à qui</h3>${pay.length?payLines(pay,me):'<p>Tout le monde est à l’équilibre.</p>'}
   <h3>Équilibre de chacun</h3><dl class="balance">${l.map(p=>`<div><dt>${you(p)}</dt><dd class="${b[p.uid]>0?'plus':b[p.uid]<0?'minus':''}">${cash(b[p.uid],'EUR',{signDisplay:'exceptZero'})}</dd></div>`).join('')}</dl><button class="plain" data-a="repay">${ic('more',18)} Noter un autre remboursement</button><button class="wide" data-a="recap">${ic('people',20)} Envoyer le récapitulatif</button>`:''}
   ${lineBtn('folk','people','Participants',l.map(you).join(', '))}
   ${SYNC&&!shared(id)&&l.length>1?lineBtn('group','people','Noter à plusieurs','Invite les membres : chacun ajoute ses dépenses depuis son téléphone.'):''}`
-  :`<p>Note qui a payé quoi pendant le voyage. Mapstep calcule qui doit combien à qui.</p><button class="big" data-a="addfolk">Commencer</button>`}`,
+  :billsArt()}`,
  l.length?`<section class="ledger">${kindBox()}<h2>Toutes les dépenses</h2>${dates.map(d=>`<h3>${cap(fr(d))}</h3>${all.filter(c=>c.date===d).map(line).join('')}`).join('')||'<p class="sub">Rien pour l’instant.</p>'}</section>`:''];
 }
 
@@ -144,12 +144,12 @@ function billTool(){
 const lines=x=>String(x||'').split(/[\n,;]+/).map(s=>s.trim().slice(0,30)).filter(Boolean);
 /* le même prénom ajouté sur deux appareils donne la même personne */
 function addPerson(name){const same_=folk().find(p=>norm(p.name)===norm(name));if(same_)return same_;let u='p-'+norm(name).replace(/[^\p{L}\p{N}]+/gu,'-');if((T.people||[]).some(p=>p.uid===u))u+='-'+hex(3);const p={uid:u,name};(T.people??=[]).push(p);return p}
-function folkForm(){
+function folkForm(then){
  const first=!folk().length;
  form(first?'Qui participe ?':'Ajouter des participants',[...(first?[['name','Ton prénom',myName()]]:[]),['others',first?'Les autres, un prénom par ligne':'Un prénom par ligne','','area'],...(first?[]:[{html:'<p><small>Les dépenses déjà notées ne changent pas.</small></p>'}])],v=>{
   if(first&&!v.name.trim())return;
   if(first){const p=addPerson(v.name.trim().slice(0,30));ls.set('moi-'+id,p.uid);if(!myName())setName(p.name)}
-  lines(v.others).forEach(addPerson);save();render()},'',first?'Continuer':'Ajouter');
+  lines(v.others).forEach(addPerson);save();render();then&&setTimeout(then)},'',first?'Continuer':'Ajouter');
 }
 function folkSheet(){
  const me=myself();
@@ -240,6 +240,6 @@ const toolActions={
  costnew:()=>costForm(),spendkind:(b,v)=>kindSheet(v),cost:(b,v)=>{const c=bills().find(x=>x.uid===v);if(S.open)S.close();if(c)(c.kind==='remb'?repayForm:costForm)(c)},
  delcost:(b,v)=>{S.close();dropBill(v)},
  paid:(b,v)=>{const[from,to,n]=v.split('|'),c=refund(from,to,+n);putBill(c);if(!settle(balances()).length)party();toast(`Remboursement de ${cash(+n)} noté.`,()=>{T.costs=T.costs.filter(x=>x.uid!==c.uid);save();render()})},
- repay:()=>repayForm(),folk:folkSheet,addfolk:()=>{S.close();folkForm()},person:(b,v)=>personForm(v),whoami:(b,v)=>{ls.set('moi-'+id,v);render()},
+ repay:()=>repayForm(),folk:folkSheet,addfolk:()=>{S.close();folkForm()},firstcost:()=>folkForm(()=>costForm()),person:(b,v)=>personForm(v),whoami:(b,v)=>{ls.set('moi-'+id,v);render()},
  delperson:(b,v)=>{S.close();if(usedIn(v))return;const p=T.people.find(x=>x.uid===v);T.people=T.people.filter(x=>x!==p);save();render();toast(`${p.name} ne participe plus.`,()=>{T.people.push(p);save();render()})}
 };

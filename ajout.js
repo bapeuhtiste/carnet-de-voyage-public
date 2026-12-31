@@ -4,7 +4,7 @@ let adding=null,addPins=null,addRun=0;
 const addDay=()=>T.days.find(x=>x.date===adding.date)||T.days[0];
 const addTo=(short)=>adding.wish?'Garder dans mes envies':`Ajouter au ${short?fr(adding.date,{weekday:'short',day:'numeric'}):shortDay(adding.date)}`;
 const addFood=k=>FOOD.includes(k);
-function addSheet(d,wish=false){
+function addSheet(d,wish=false,kind='tout'){
  closeNear();const a=adding=around={kind:'tout',list:[],date:d.date,wish,trip:id,lat:0,lng:0},on=likesOf(),all=Object.keys(LIKES);
  pubLoad();const kinds=[['tout','Tout'],...on.map(k=>[k,LIKES[k][0]]),...(xpPlaces(d).length?[['modele','Dans les modèles']]:[]),['resto','Restaurants'],['cafe','Cafés'],...all.filter(k=>!on.includes(k)).map(k=>[k,LIKES[k][0]])];
  S.innerHTML=`<div id="nearmap"></div><div class="near ajout"><h2 class="sr" tabindex="-1" autofocus>Ajouter un step</h2><div class="ntop"><div class="nhead"><div class="asearch"><label>${ic('find',21)}<input name="name" data-addr="place" value="" autocomplete="off" enterkeyhint="search" aria-label="Chercher ou écrire un lieu" placeholder="Chercher ou écrire un lieu"></label><div class="adrop" hidden><button type="button" class="aown" data-a="addown">${ic('edit',19)}<span></span></button><div class="sugg"></div></div></div><input type="hidden" name="address">${crossBtn()}</div>
@@ -19,7 +19,7 @@ function addSheet(d,wish=false){
  i.addEventListener('input',typed_);i.addEventListener('focus',typed_);
  i.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();if(i.value.trim())(drop.querySelector('.sugg button')||drop.querySelector('.aown')).click()});
  pick.onchange=()=>{a.wish=pick.value==='envie';if(!a.wish)a.date=pick.value;sel=a.date;addMarks();if(a.pin)addPinCard();else if(a.found)addCards();else addLoad(a.kind)};
- addMap();addLoad('tout');
+ addMap();addLoad(kind);
 }
 /* la recherche se replie quand on touche ailleurs */
 S.addEventListener('pointerdown',e=>{const x=S.querySelector('.adrop');if(x&&!x.hidden&&!e.target.closest('.asearch')){x.hidden=true;S.querySelector('.asearch input').blur()}});
@@ -135,7 +135,7 @@ function addPut(o){
 function addMore(pre={}){const d=addDay(),wish=adding.wish;if(adding.changed){adding.changed=false;render()}S.close();closeNear();stepForm(d,null,wish,pre)}
 function addListBtn(){const on=$('.ajout').classList.contains('liste'),b=S.querySelector('[data-a=addlist]');b.setAttribute('aria-pressed',on);b.innerHTML=`${ic(on?'map':'rows',20)} <span>${on?'Carte':'Liste'}</span>`}
 const addActions={
- add:()=>addSheet(curDay()),newwish:()=>addSheet(curDay(),true),
+ add:()=>addSheet(curDay()),newwish:(b,v)=>addSheet(curDay(),true,v||'tout'),
  addkind:(b,v)=>{S.querySelector('.asearch input').value='';addLoad(v)},
  addhere:()=>{const c=nearM.getCenter();addLoad(adding.kind,{lat:c.lat,lng:c.lng})},
  addlist:(b,v)=>{const on=$('.ajout').classList.toggle('liste');$('#found').classList.remove('vaste');addListBtn();S.querySelectorAll('[data-a=nearmore]').forEach(x=>{x.textContent='Détails';x.setAttribute('aria-expanded',false)});$('#found').scrollTop=0;if(!on&&nearAt>=0)nearPick(nearAt,true);if(on&&!lessMotion.matches)$('#found').animate?.([{translate:'0 40%'},{translate:'0 -8px',offset:.6},{translate:'0'}],{duration:420,easing:'ease-out'});if(adding.found||adding.list.length)addFit()},

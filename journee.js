@@ -35,7 +35,7 @@ function leadOf(d){
  if(i>=0)return{top:c>=0?`<button class="plain nowline" data-a="step" data-v="${c}">En ce moment : <b>${esc(d.steps[c].name)}</b>, ${untilText(d,c)}</button>`:'',h:nextPhrase(d,i),sub:nextWhere(d,i),al:i};
  if(today&&d.steps.length&&timed(d)){const s=d.steps[c];
   return{top:'',h:s?`${key_(typeOf(s),esc(s.name))}, ${untilText(d,c)}.`:next?`${doneText(d)}. ${next.date===add(sim,1)?'Demain':cap(fr(next.date))}, ${key_('eat',esc(next.title)||'la suite')}.`:`${key_('eat','Voyage terminé')}, bon retour.`,go:next?bigBtn('openday',next.date===add(sim,1)?'Voir demain':'Voir la suite',next.date):'',home:true}}
- return{top:when,h:dayPhrase(d),go:d.steps.length||wideScreen.matches?'':bigBtn('add','Ajouter un step'),empty:!d.steps.length,end:sim>z};
+ return{top:when,h:dayPhrase(d),go:d.steps.length||wideScreen.matches?'':bigBtn('add',d.date<sim?'Ajouter un step':'Choisir le premier step'),empty:!d.steps.length,end:sim>z};
 }
 const put=(e,h)=>{if(e&&e._h!==h){e._h=h;e.innerHTML=h}};
 function paintLead(d){
@@ -95,7 +95,7 @@ function program(d){
   <div class="line compact">${d.steps.map((s,i)=>sortRow(d,i)).join('')||'<p>Journée libre pour l’instant.</p>'}</div>
   <button class="big" data-a="mode">Terminé</button><div class="actions_"><button class="ghost" data-a="quick">Coller une liste de lieux</button><button class="ghost" data-a="title">Titre de la journée</button><button class="ghost" data-a="daycity">Ville de la journée</button></div>${dayButton(d)}`;
  return`${facts}${moveRow(d)}${dayLine(d,done,first)}
-  ${d.steps.length?`<button class="plain addstep" data-a="add">${ic('more',20)} Ajouter un step</button>`:`${wideScreen.matches?'<button class="big" data-a="add">Ajouter un step</button>':''}${readyBox(d)}${ideaBox()}<button class="wide" data-a="quick">${ic('paste',20)} Coller une liste de lieux</button>`}
+  ${d.steps.length?`<button class="plain addstep" data-a="add">${ic('more',20)} Ajouter un step</button>`:`${wideScreen.matches?bigBtn('add',d.date<sim?'Ajouter un step':'Choisir le premier step'):''}${readyBox(d)}${ideaBox()}<button class="wide" data-a="quick">${ic('paste',20)} Coller une liste de lieux</button>`}
   <div class="two"><button data-a="aroundme">${ic('near',20)} Autour de moi</button>${poster.good(d)&&!sharing(d)?`<button data-a="poster" data-v="${d.date}">${ic('share',20)} Partager</button>`:''}</div>${dayWishes(d)}${d.steps.some((x,i)=>linked(prior(d,i),x))||townMove(d)?credits():''}`;
 }
 /* « Tout » : les jours et leur couleur sur la carte */

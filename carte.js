@@ -82,14 +82,14 @@ function drawMap(d,cur=-1){
  const m=map||newMap();over?.remove();over=L.layerGroup();pins={};ways=[];
  const everywhere=T.days.flatMap(x=>x.steps).filter(placed),back=!mapAll?homeOf(d):null,beds=[...groups.map(g=>origin(g.day)),back&&!back.listed&&!d.steps.some(x=>placed(x)&&near5(x)===near5(back.to))?back.to:null].filter(Boolean),shown=[...beds,...groups.flatMap(g=>g.day.steps).filter(placed)];
  /* voyage de ville en ville : « Tout » montre toutes les villes, sans les gares et aéroports de départ */
- const towns=mapAll?T.days.filter(x=>x.city&&placed(x)):[],target=towns.length?[...towns,...shown.filter(x=>x.cat!=='Transport')]:nearby(shown.length?shown:placed(baseOf(d)||{})&&d.city?[]:everywhere);
+ const towns=mapAll?T.days.filter(x=>x.city&&placed(x)):[],start=startPoint(d),target=towns.length?[...towns,...shown.filter(x=>x.cat!=='Transport')]:nearby(shown.length?shown:placed(baseOf(d)||{})&&d.city?[]:start?[start,...everywhere.filter(x=>km(x,start)<15)]:everywhere);
  /* l'hôtel n'est dans le premier cadrage que s'il ne tasse pas les étapes ; « Tout voir » le montre toujours */
  const wide=l=>l.length>1?Math.max(...l.map(a=>km(a,l[0]))):0,main=nearby(groups.flatMap(g=>g.day.steps).filter(placed)),first=main.length>2&&wide(target)>wide(main)*1.5?main:target;
- fit=(l=target)=>{if(l.length)m.fitBounds(l.map(at),{...room(),maxZoom:16,animate:false}),fitZoom=m.getZoom();else m.setView(...(()=>{const b=!mapAll&&baseOf(d);return b&&placed(b)?[at(b),12]:placed(T)?[at(T),T.country?5:12]:[[48.85,2.35],4]})(),{animate:false})};
+ fit=(l=target)=>{if(l.length)m.fitBounds(l.map(at),{...(start?startRoom():room()),maxZoom:start?14:16,animate:false}),fitZoom=m.getZoom();else if(start)m.fitBounds([at(start)],{...startRoom(),maxZoom:14,animate:false});else m.setView(...(()=>{const b=!mapAll&&baseOf(d);return b&&placed(b)?[at(b),12]:placed(T)?[at(T),T.country?5:12]:[[48.85,2.35],4]})(),{animate:false})};
  /* même jour, mêmes lieux : la carte garde la vue choisie par la personne */
  const key=[id,mapAll||d.date,tab==='prog'&&!wideScreen.matches,...target.map(near5),T.lat,d.city].join();if(key!==mapKey){mapKey=key;mapBorn=performance.now();fit(first)}
- if(!target.length&&!placed(baseOf(d)||T))pointOf(d).then(c=>{if(c&&map===m){save();fit();document.querySelector('.lost:is([data-a=where],[data-a=daycity])')?.remove()}}).catch(()=>{});
- over.addTo(m);
+ if(!target.length&&!placed(baseOf(d)||T))pointOf(d).then(c=>{if(c&&map===m){save();fit();startPin(d,over);document.querySelector('.lost:is([data-a=where],[data-a=daycity])')?.remove()}}).catch(()=>{});
+ over.addTo(m);startPin(d,over);
 
  if(!shown.length&&everywhere.length&&target.length&&!towns.length){
   everywhere.forEach(x=>L.circleMarker(at(x),{radius:6,color:'#fff',weight:2,fillColor:'#7f8f80',fillOpacity:1}).bindTooltip(esc(x.name)).addTo(over));
